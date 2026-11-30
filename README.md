@@ -22,6 +22,7 @@ A Sheep-a-Sheep style matching game. Collect the 4 cards of one homologous serie
 | `js/molview.js` | Draws skeletal and expanded structures |
 | `js/cloud.js` | Google sign-in and cloud save (Firebase project orgo-go-5a04b); Firebase loads only for players who sign in |
 | `firestore.rules` | Database rules to paste into Firebase › Firestore › Rules: each player can only read and write their own progress, username and class |
+| `js/vision.js` | Orgo-Snap! photo check: asks Gemini (Firebase AI Logic, protected by App Check / reCAPTCHA Enterprise) whether a photo shows the mission item; falls back to accepting the photo if unavailable |
 | `js/quiz.js` | ? block questions (SK025 Chapter 4 multiple choice) and boss picking |
 | `tests/engine.test.js` | Logic tests: `node tests/engine.test.js` |
 
@@ -31,6 +32,7 @@ A Sheep-a-Sheep style matching game. Collect the 4 cards of one homologous serie
 - **Board shapes** (Square, Diamond, Pyramid, Circle, Hexagon, Flask – one picked at random each round): add more in `SHAPES` in `js/engine.js`.
 - **Bench items / sky:** edit `ITEMS` and `skySvg` in `js/scene.js`.
 - **Ranks, XP and Today's Experiment types:** `RANKS`, `WIN_XP` and `DAILY_TYPES` at the top of `js/ui.js`.
+- **Orgo-Snap! items:** add them to `SNAP` in `tools/chem_build.py` (compound, structure, functional groups and a fun fact per group), then rebuild `js/chem.js`. Marks and power-ups: `SNAP_PTS` and `SNAP_BANK_MAX` in `js/ui.js`.
 - **Boss bonus and timing:** `BOSS_BASE`, `BOSS_FULL_S`, `BOSS_LOW_S` in `js/ui.js`.
 - **? block rules (2-minute limit, +30 s per wrong, 4 wrong = lose) and Extreme settings:** `Q_TIME_LIMIT_MS`, `Q_WRONG_PENALTY_MS`, `Q_MAX_WRONG` and `MODES.extreme` in `js/engine.js`.
 - **New boss molecules or question compounds:** add them to `tools/chem_build.py` and run `python3 tools/chem_build.py js/chem.js` (needs `pip install rdkit`); it refuses to build if a formula or functional group is wrong.

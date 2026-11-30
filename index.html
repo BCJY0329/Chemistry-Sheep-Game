@@ -26,6 +26,7 @@
       <div class="stack">
         <div class="card labid" id="labid"></div>
         <div class="card daily" id="daily"></div>
+        <div class="card snapcard" id="snapcard"></div>
         <div class="card play-card">
           <div class="seg" id="mode-seg" role="tablist" aria-label="Difficulty"></div>
           <p class="mode-note" id="mode-note"></p>
@@ -65,6 +66,14 @@
         <button class="act" id="btn-hint"><i class="ico" data-ico="hint"></i><span>Hint</span><small><b id="cnt-hint">3</b> left</small></button>
         <button class="act" id="btn-shuffle"><i class="ico" data-ico="shuffle"></i><span>Shuffle</span><small><b id="cnt-shuffle">1</b> left</small></button>
       </div>
+    </div>
+  </section>
+
+  <!-- ============ ORGO-SNAP! ============ -->
+  <section id="screen-snap" class="screen page-screen">
+    <div class="scroll">
+      <div class="scene-band page-band"><div class="scene"></div><div class="page-title"><h2>Orgo-Snap!</h2><p>Find the chemistry in your home</p></div></div>
+      <div class="stack" id="snap-body"></div>
     </div>
   </section>
 
@@ -125,6 +134,7 @@
   <script src="js/molview.js"></script>
   <script src="js/quiz.js"></script>
   <script src="js/cloud.js"></script>
+  <script src="js/vision.js"></script>
   <script src="js/ui.js"></script>
   <script>
     /* Installable app: offline support + "Install app" button (needs http/https, not a double-clicked file) */

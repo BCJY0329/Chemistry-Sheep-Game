@@ -57,6 +57,8 @@
     sun: svgI('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>'),
     sound: svgI('<path d="M11 5L6 9H2v6h4l5 4zM15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>'),
     phone: svgI('<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/>'),
+    camera: svgI('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),
+    upload: svgI('<path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/>'),
     pin: svgI('<path d="M12 22s7-7 7-12a7 7 0 0 0-14 0c0 5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/>'),
     flame: '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="flame" d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-4-1-6 1-10z" fill="#F2A23B"/></svg>'
   };
@@ -101,7 +103,7 @@
   /* ---------------- Account & cloud save ----------------
      Only progress is synced (never sound, weather location or other device settings).
      Merging keeps the best of both copies, so playing offline on two devices loses nothing important. */
-  var C = window.OrgoCloud, SYNC_KEYS = ['wins', 'best', 'history', 'xp', 'streak', 'daily', 'mastery'];
+  var C = window.OrgoCloud, SYNC_KEYS = ['wins', 'best', 'history', 'xp', 'streak', 'daily', 'mastery', 'snap'];
   function progressOf(s) { var o = {}; SYNC_KEYS.forEach(function (k) { o[k] = s[k]; }); return JSON.parse(JSON.stringify(o)); }
   function mergeProgress(a, b) {
     if (!b) return a; if (!a) return b;
@@ -119,6 +121,9 @@
     var sa = a.streak || { days: 0, last: null }, sb = b.streak || { days: 0, last: null };
     m.streak = (sa.last || '') > (sb.last || '') ? sa : (sb.last || '') > (sa.last || '') ? sb : { days: Math.max(sa.days, sb.days), last: sa.last };
     var da = (a.daily || {}).done || '', db = (b.daily || {}).done || ''; m.daily = { done: (da > db ? da : db) || null };
+    var na = a.snap || {}, nb = b.snap || {};
+    m.snap = { done: Math.max(na.done || 0, nb.done || 0), points: Math.max(na.points || 0, nb.points || 0), recent: na.recent || nb.recent || [],
+      bankHints: Math.max(na.bankHints || 0, nb.bankHints || 0), bankShuffles: Math.max(na.bankShuffles || 0, nb.bankShuffles || 0), tutorial: !!(na.tutorial || nb.tutorial) };
     m.mastery = {}; Object.keys(Object.assign({}, a.mastery, b.mastery)).forEach(function (k) { m.mastery[k] = Math.max((a.mastery || {})[k] || 0, (b.mastery || {})[k] || 0); });
     return m;
   }
@@ -308,13 +313,14 @@
     $('#screen-' + name).classList.add('active');
     current = name;
     document.body.classList.toggle('in-game', name === 'game');
-    document.querySelectorAll('#tabbar [data-go]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-go') === name); });
+    document.querySelectorAll('#tabbar [data-go]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-go') === (name === 'snap' ? 'home' : name)); });
     var sc = $('#screen-' + name + ' .scroll'); if (sc) sc.scrollTop = 0;
     window.scrollTo(0, 0);
     if (name === 'home') renderHome();
     if (name === 'notes') renderNotes();
     if (name === 'tutorial') renderTutorial();
     if (name === 'records') renderRecords();
+    if (name === 'snap') openSnap();
     if (name !== 'game') paintScenes();
   }
   document.addEventListener('click', function (e) {
@@ -360,6 +366,7 @@
       '<button class="go' + (d.done ? ' done' : '') + '" id="btn-daily">' + (d.done ? 'Replay' : 'Start') + '</button></div>';
     $('#btn-daily').addEventListener('click', function () { startGame(d.opts.mode, d.opts); });
 
+    renderSnapCard();
     renderModeSeg();
     var shelf = $('#shelf'), got = 0;
     shelf.innerHTML = D.SERIES.map(function (sr) {
@@ -406,6 +413,148 @@
       '<div class="result-grid"><div><small>Functional group</small><b>' + D.fmt(sr.fg) + '</b></div><div><small>General formula</small><b>' + D.fmt(sr.gf) + '</b></div></div>' +
       '<p>Examples: ' + sr.ex.map(function (x) { return '<b>' + D.fmt(x[0]) + '</b> (' + x[1] + ')'; }).join(', ') + '</p>', [{ label: 'OK' }]);
   });
+
+  /* ---------------- Orgo-Snap! ----------------
+     Unlimited missions: find an everyday item, snap or upload a photo, see the main organic
+     compound inside it, then tick its functional groups for bonus marks and bonus hints/shuffles.
+     Photos stay on this device: they are only shown on the card and never uploaded or saved. */
+  var SNAP = (window.CHEM_EXTRA || {}).snap || [];
+  var SNAP_CHIPS = [['hydroxyl', 'Hydroxyl', '–OH'], ['carboxylic', 'Carboxylic acid', '–COOH'], ['ester', 'Ester', '–COO–'], ['ether', 'Ether', 'C–O–C'],
+    ['aldehyde', 'Aldehyde', '–CHO'], ['ketone', 'Ketone', 'C=O'], ['alkene', 'Alkene', 'C=C'], ['alkyne', 'Alkyne', 'C≡C'], ['arene', 'Arene', '[ring]'],
+    ['amine', 'Amine', '–NH_2'], ['amide', 'Amide', '–CONH–'], ['haloalkane', 'Haloalkane', 'C–X'], ['nitrile', 'Nitrile', '–C≡N'], ['acylchloride', 'Acyl chloride', '–COCl']];
+  var SNAP_NAME = {}; SNAP_CHIPS.forEach(function (c) { SNAP_NAME[c[0]] = c[1]; });
+  var SNAP_PTS = { right: 20, wrong: 10, perfect: 20 }, SNAP_BANK_MAX = { hints: 3, shuffles: 2 };
+  var snap = { item: null, photo: null, picked: {}, stage: 'mission' };
+  function snapStore() { var s = load(); s.snap = s.snap || { done: 0, points: 0, recent: [], bankHints: 0, bankShuffles: 0, tutorial: false }; return s.snap; }
+  function renderSnapCard() {
+    var st = snapStore();
+    $('#snapcard').innerHTML = '<div class="in"><div class="snap-ico">' + ico('camera') + '</div><div><div class="eyebrow">Orgo-Snap!</div><h3>Find the chemistry at home</h3>' +
+      '<p>' + (st.done ? st.done + ' snap' + (st.done === 1 ? '' : 's') + ' · ' + st.points + ' bonus marks' : 'Snap everyday items · unlimited missions') +
+      (st.bankHints || st.bankShuffles ? ' · banked: ' + (st.bankHints ? '+' + st.bankHints + ' hint' + (st.bankHints > 1 ? 's' : '') : '') + (st.bankHints && st.bankShuffles ? ', ' : '') + (st.bankShuffles ? '+' + st.bankShuffles + ' shuffle' + (st.bankShuffles > 1 ? 's' : '') : '') : '') + '</p></div>' +
+      '<button class="go" id="btn-snap">Play</button></div>';
+    $('#btn-snap').addEventListener('click', function () { show('snap'); });
+  }
+  function snapTutorial(then) {
+    var steps = [
+      ['camera', 'Find it', 'Each mission names an everyday item, like toothpaste or vinegar. Find it at home, then take a photo or upload one. The game checks that it is the right item.'],
+      ['flask', 'Discover it', 'A Discovery Card shows the main organic compound inside that item and its structure.'],
+      ['tubes', 'Name the groups', 'Tick every functional group you can see in the structure. You get +' + SNAP_PTS.right + ' marks for each right group and −' + SNAP_PTS.wrong + ' for each wrong pick, plus +' + SNAP_PTS.perfect + ' if you get them all.'],
+      ['hint', 'Win power-ups', 'Get them all right for +1 hint and +1 shuffle in your next round. Get at least half right for +1 hint. Missions are unlimited!']];
+    openModal('<h2>How Orgo-Snap! works</h2><ol class="snap-steps">' + steps.map(function (x) { return '<li>' + ico(x[0]) + '<div><b>' + x[1] + '</b><p>' + x[2] + '</p></div></li>'; }).join('') + '</ol>' +
+      '<p class="small-note">To check that the photo shows the right item, a small copy is sent to Google\'s Gemini AI. Orgo-Go does not save your photos.</p>', [{ label: 'Start my first mission', onClick: then }]);
+    $('#modal').classList.add('wide');
+  }
+  function snapNext() {
+    var st = snapStore(), pool = SNAP.filter(function (x) { return st.recent.indexOf(x.item) < 0; });
+    if (!pool.length) { st.recent = []; pool = SNAP; }
+    snap.item = pool[Math.floor(Math.random() * pool.length)];
+    st.recent.push(snap.item.item); if (st.recent.length > 10) st.recent.shift(); save();
+    if (snap.photo) URL.revokeObjectURL(snap.photo);
+    snap.photo = null; snap.picked = {}; snap.stage = 'mission'; snap.verdict = null;
+    renderSnap();
+  }
+  function renderSnap() {
+    var st = snapStore(), it = snap.item, box = $('#snap-body');
+    if (!it) { snapNext(); return; }
+    if (snap.stage === 'checking') {
+      box.innerHTML = '<div class="card snap-mission snap-checking"><img class="snap-photo" src="' + snap.photo + '" alt="Your photo">' +
+        '<div class="spinner" aria-hidden="true"></div><h2>Checking your photo…</h2><p>Is it ' + it.item.toLowerCase() + '?</p>' +
+        '<button class="btn small alt" id="snap-cancel">Cancel</button></div>';
+      $('#snap-cancel').addEventListener('click', function () { snap.stage = 'mission'; snap.verdict = null; renderSnap(); });
+      return;
+    }
+    if (snap.stage === 'mission') {
+      var v = snap.verdict;
+      box.innerHTML = '<div class="card snap-mission"><div class="eyebrow">Mission ' + (st.done + 1) + '</div><h2>Find: ' + it.item + '</h2>' +
+        (v && v.status === 'nomatch' ? '<div class="q-feedback snap-nomatch">' + (snap.photo ? '<img class="snap-photo small" src="' + snap.photo + '" alt="">' : '') +
+          '<div>Hmm, that looks like <b>' + (v.seen || 'something else').replace(/</g, '') + '</b>, not ' + it.item.toLowerCase() + '. Try another photo, or skip to the next mission.</div></div>' : '') +
+        '<p>Look in the ' + it.where + '. Snap it to discover the chemistry inside.</p>' +
+        '<div class="snap-btns"><label class="btn">' + ico('camera') + ' Take photo<input type="file" accept="image/*" capture="environment" class="snap-file"></label>' +
+        '<label class="btn alt">' + ico('upload') + ' Upload image<input type="file" accept="image/*" class="snap-file"></label></div>' +
+        '<button class="btn small alt" id="snap-skip">Next mission</button>' +
+        '<p class="small-note">A small copy of your photo is sent to Google\'s Gemini AI only to check the item. Orgo-Go does not save your photos.</p></div>' +
+        '<button class="link-btn" id="snap-how">How Orgo-Snap! works</button>';
+      box.querySelectorAll('.snap-file').forEach(function (inp) {
+        inp.addEventListener('change', function () {
+          var f = inp.files && inp.files[0]; if (!f) return;
+          if (!/^image\//.test(f.type)) { toast('Please choose an image'); return; }
+          if (snap.photo) URL.revokeObjectURL(snap.photo);
+          snap.photo = URL.createObjectURL(f); snap.verdict = null; sfx.pick();
+          if (!window.OrgoVision || !OrgoVision.available()) { snap.verdict = { status: 'unavailable' }; snap.stage = 'quiz'; renderSnap(); return; }
+          snap.stage = 'checking'; renderSnap();
+          var want = snap.item;
+          OrgoVision.check(f, want.item).then(function (v) {
+            if (snap.item !== want || snap.stage !== 'checking') return;     // player moved on
+            snap.verdict = v;
+            if (v.status === 'nomatch') { snap.stage = 'mission'; sfx.bad(); }
+            else { snap.stage = 'quiz'; if (v.status === 'match') sfx.match(); }
+            renderSnap();
+          });
+        });
+      });
+      $('#snap-skip').addEventListener('click', function () { sfx.pick(); snapNext(); });
+      $('#snap-how').addEventListener('click', function () { snapTutorial(function () {}); });
+      return;
+    }
+    var done = snap.stage === 'result', res = snap.result;
+    var marks = [];
+    if (done) it.groups.forEach(function (g, gi) { (it.marks[g] || []).forEach(function (a) { marks.push({ atoms: a, color: MARK_COLORS[gi % MARK_COLORS.length] }); }); });
+    var big = it.mol.a.length > 16;
+    var vv = snap.verdict, badge = vv && vv.status === 'match' ? '<span class="verified">' + ico('check') + ' Photo checked: it\'s ' + it.item.toLowerCase() + '</span>'
+      : vv && vv.status === 'unavailable' ? '<span class="verified off">Photo not checked (offline or busy) – accepted</span>' : '';
+    var html = '<div class="card discovery"><div class="eyebrow">Discovery card · ' + it.item + '</div>' + badge +
+      '<div class="disc-top">' + (snap.photo ? '<img class="snap-photo" src="' + snap.photo + '" alt="Your photo of ' + it.item + '">' : '') +
+      '<div><small>Main organic compound</small><h2>' + it.compound + '</h2><div class="disc-formula">' + D.fmt(it.formula.replace(/(\d+)/g, '_{$1}')) + '</div></div></div>' +
+      '<div class="mol-box">' + MV.svg(it.mol, { width: 340, height: big ? 220 : 170, maxBond: big ? 30 : 44, marks: marks, title: it.compound + ' structure' }) + '<small>2D structural formula</small></div>';
+    if (!done) {
+      html += '<h3 class="snap-q">Which functional groups are in this structure? Tick all.</h3><div class="chips" id="snap-chips">' +
+        SNAP_CHIPS.map(function (c) { return '<button class="chip' + (snap.picked[c[0]] ? ' on' : '') + '" data-g="' + c[0] + '"><b>' + c[1] + '</b><small>' + D.fmt(c[2]) + '</small></button>'; }).join('') + '</div>' +
+        '<div class="btns"><button class="btn" id="snap-submit">Submit</button></div>';
+    } else {
+      html += '<div class="snap-score"><b>+' + res.points + '</b> bonus marks' + (res.reward ? '<span>' + res.reward + '</span>' : '') + '</div>' +
+        '<div class="chips">' + SNAP_CHIPS.map(function (c) {
+          var inIt = it.groups.indexOf(c[0]) >= 0, p = !!snap.picked[c[0]];
+          var cls = inIt && p ? 'right' : inIt ? 'missed' : p ? 'bad' : 'off';
+          return '<div class="chip ' + cls + '"><b>' + c[1] + '</b><small>' + D.fmt(c[2]) + (cls === 'missed' ? ' · missed' : cls === 'bad' ? ' · not here' : '') + '</small></div>'; }).join('') + '</div>' +
+        '<h3 class="snap-q">What these groups do in ' + it.item.toLowerCase() + '</h3><ul class="boss-legend">' +
+        it.groups.map(function (g, gi) { return '<li><i style="background:' + MARK_COLORS[gi % MARK_COLORS.length] + '"></i><div><b>' + SNAP_NAME[g] + '</b> – ' + D.fmt(it.facts[g]) + '</div></li>'; }).join('') + '</ul>' +
+        (it.phenol ? '<div class="q-why"><p><b>Good to know:</b> an –OH joined straight to a benzene ring is called a <b>phenol</b>. It is still a hydroxyl group.</p></div>' : '') +
+        '<div class="btns"><button class="btn" id="snap-next">Next mission</button></div>';
+    }
+    box.innerHTML = html + '</div>';
+    if (!done) {
+      $('#snap-chips').addEventListener('click', function (e) {
+        var c = e.target.closest('.chip'); if (!c) return;
+        var g = c.getAttribute('data-g'); snap.picked[g] = !snap.picked[g]; c.classList.toggle('on', snap.picked[g]); sfx.pick();
+      });
+      $('#snap-submit').addEventListener('click', snapSubmit);
+    } else $('#snap-next').addEventListener('click', function () { sfx.pick(); snapNext(); window.scrollTo(0, 0); $('#screen-snap .scroll').scrollTop = 0; });
+  }
+  function snapSubmit() {
+    var it = snap.item, sel = Object.keys(snap.picked).filter(function (g) { return snap.picked[g]; });
+    if (!sel.length) { toast('Tick at least one functional group'); return; }
+    var right = sel.filter(function (g) { return it.groups.indexOf(g) >= 0; }).length, wrong = sel.length - right;
+    var perfect = right === it.groups.length && !wrong;
+    var points = Math.max(0, right * SNAP_PTS.right - wrong * SNAP_PTS.wrong + (perfect ? SNAP_PTS.perfect : 0));
+    var st = snapStore(), reward = '';
+    if (perfect) {
+      var h = st.bankHints < SNAP_BANK_MAX.hints, sh = st.bankShuffles < SNAP_BANK_MAX.shuffles;
+      if (h) st.bankHints++; if (sh) st.bankShuffles++;
+      reward = h || sh ? 'All right! ' + [h ? '+1 hint' : '', sh ? '+1 shuffle' : ''].filter(Boolean).join(' and ') + ' for your next round' : 'All right! (Your power-up bank is full)';
+    } else if (right * 2 >= it.groups.length) {
+      if (st.bankHints < SNAP_BANK_MAX.hints) { st.bankHints++; reward = right + ' of ' + it.groups.length + ' right: +1 hint for your next round'; }
+      else reward = right + ' of ' + it.groups.length + ' right';
+    } else reward = right + ' of ' + it.groups.length + ' right – check the circled groups';
+    st.done++; st.points += points; load().xp += points; save();
+    snap.result = { points: points, reward: reward }; snap.stage = 'result';
+    if (perfect) sfx.win(); else if (right) sfx.match(); else sfx.bad();
+    renderSnap();
+  }
+  function openSnap() {
+    var st = snapStore();
+    if (!snap.item) snapNext(); else renderSnap();
+    if (!st.tutorial) { st.tutorial = true; save(); snapTutorial(function () {}); }
+  }
 
   /* ---------------- Settings (sound, real weather, install) ---------------- */
   function weatherDesc() {
@@ -594,6 +743,13 @@
     $('#hud-mode').textContent = ui.daily ? ui.dailyType.name : G.cfg.label + (mode === 'practice' ? '' : ' round');
     $('#hud-theme').textContent = ui.daily ? "Today's Experiment · " + G.cfg.label : E.SHAPES[G.shape].label + ' board';
     $('#time-label').textContent = G.timeLimitMs ? 'Left' : 'Time';
+    var sst = snapStore();
+    if (mode !== 'practice' && !opts.noHelp && (sst.bankHints || sst.bankShuffles)) {
+      G.hintsLeft += sst.bankHints; G.shufflesLeft += sst.bankShuffles;
+      var got = [sst.bankHints ? '+' + sst.bankHints + ' hint' + (sst.bankHints > 1 ? 's' : '') : '', sst.bankShuffles ? '+' + sst.bankShuffles + ' shuffle' + (sst.bankShuffles > 1 ? 's' : '') : ''].filter(Boolean).join(' and ');
+      sst.bankHints = 0; sst.bankShuffles = 0; save();
+      setTimeout(function () { toast('Orgo-Snap! power-ups: ' + got + ' this round', 2400); }, mode === 'easy' ? 1800 : 300);
+    }
     ui.elapsed = 0; ui.pendingTray = null; ui.pendingIds = null; ui.armed = null; ui.hintId = null;
     closeModal();
     show('game');
@@ -1150,6 +1306,6 @@
     document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', function () { if (current === 'game' && G) { renderBoard(); renderTray(); } });
   }
   // expose for debugging / automated tests
-  window.ChemSheep = { render: function () { render(); }, merge: mergeProgress, syncNow: syncNow, start: startGame, state: function () { return G; }, show: show, elapsed: elapsed, store: load, daily: dailyInfo, ui: ui,
+  window.ChemSheep = { snapState: function () { return snap; }, render: function () { render(); }, merge: mergeProgress, syncNow: syncNow, start: startGame, state: function () { return G; }, show: show, elapsed: elapsed, store: load, daily: dailyInfo, ui: ui,
                        reload: function () { store = null; return load(); } };
 })();
