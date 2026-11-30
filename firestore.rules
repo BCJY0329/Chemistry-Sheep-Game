@@ -5,8 +5,10 @@ service cloud.firestore {
     match /users/{uid} {
       allow read, delete: if request.auth != null && request.auth.uid == uid;
       allow create, update: if request.auth != null && request.auth.uid == uid
-        && request.resource.data.keys().hasOnly(['p', 'name', 'v', 'updatedAt'])
-        && request.resource.data.p is map;
+        && request.resource.data.keys().hasOnly(['p', 'name', 'v', 'updatedAt', 'username', 'className'])
+        && request.resource.data.p is map
+        && (!('username' in request.resource.data) || (request.resource.data.username is string && request.resource.data.username.size() <= 20))
+        && (!('className' in request.resource.data) || (request.resource.data.className is string && request.resource.data.className.size() <= 10));
     }
   }
 }

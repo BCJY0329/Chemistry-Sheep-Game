@@ -8,7 +8,7 @@ function ok(cond, msg) { checks++; if (!cond) { fails++; if (fails < 30) console
 
 // ---- 1. Content checks
 const S = Object.fromEntries(D.SERIES.map(s => [s.id, s]));
-ok(D.SERIES.length === 14, '14 series');
+ok(D.SERIES.length === 16, '16 series');
 ok(S.alcohol.gf === 'C_{n}H_{2n+1}OH', 'alcohol gf');
 ok(S.carboxylic.gf === 'C_{n}H_{2n+1}COOH', 'carboxylic gf');
 ok(S.ketone.fg === 'C=O', 'ketone fg');
@@ -25,7 +25,7 @@ D.SERIES.forEach(s => ok(s.ex.length >= 2, 'two examples ' + s.id));
 });
 
 // ---- 2. Board generation, layering, readability, solvability
-const expected = { easy: 5 * 4, medium: 9 * 4, hard: 14 * 4, practice: 8 };
+const expected = { easy: 5 * 4, medium: 9 * 4, hard: 13 * 4, practice: 8 };
 const sizes = {};
 for (const mode of Object.keys(expected)) for (const shape of Object.keys(E.SHAPES)) for (const cols of [5, 7, 13]) for (const aspect of [0.5, 1.4]) {
   for (let seed = 1; seed <= 40; seed++) {

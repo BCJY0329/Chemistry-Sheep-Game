@@ -57,16 +57,19 @@
   function signOut() { return auth ? auth.signOut() : Promise.resolve(); }
 
   function ref(uid) { return db.collection('users').doc(uid); }
+  /* Returns { p: progress, username, className } or null for a new player */
   function pull() {
     if (!user) return Promise.resolve(null);
-    return ref(user.uid).get().then(function (d) { return d.exists ? (d.data().p || null) : null; });
+    return ref(user.uid).get().then(function (d) {
+      if (!d.exists) return null;
+      var x = d.data(); return { p: x.p || null, username: x.username || '', className: x.className || '' };
+    });
   }
-  function push(progress) {
+  function push(progress, profile) {
     if (!user) return Promise.resolve(false);
-    return ref(user.uid).set({
-      p: progress, name: user.displayName || '', v: 1,
-      updatedAt: root.firebase.firestore.FieldValue.serverTimestamp()
-    }).then(function () { return true; });
+    var doc = { p: progress, name: user.displayName || '', v: 1, updatedAt: root.firebase.firestore.FieldValue.serverTimestamp() };
+    if (profile && profile.username) { doc.username = profile.username; doc.className = profile.className; }
+    return ref(user.uid).set(doc).then(function () { return true; });
   }
 
   /* Friendly messages for the errors players can actually hit */

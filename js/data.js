@@ -3,7 +3,7 @@
    ---------------------------------------------------------------------
    Notation:  _{...} = subscript   e.g. C_{n}H_{2n+1}OH  ->  CₙH₂ₙ₊₁OH
               _3     = single-character subscript
-   CONTENT SOURCE: the user's SK025 table (14 series). Keep it in sync with that table.
+   CONTENT SOURCE: the user's SK025 table (16 series; anhydride and arene added Nov 30). Keep it in sync with that table.
    Each series needs at least 2 examples (used for repeated sets).
    ===================================================================== */
 (function (root) {
@@ -45,7 +45,11 @@
     { id: 'amine',      name: 'Amine',           fg: '–C–N–',        gf: 'C_{n}H_{2n+1}NH_2',
       ex: [['CH_3CH_2NH_2', 'ethylamine'], ['CH_3NH_2', 'methylamine']] },
     { id: 'nitrile',    name: 'Nitrile',         fg: '–C≡N',         gf: 'C_{n}H_{2n+1}CN',
-      ex: [['CH_3CN', 'ethanenitrile'], ['CH_3CH_2CN', 'propanenitrile']] }
+      ex: [['CH_3CN', 'ethanenitrile'], ['CH_3CH_2CN', 'propanenitrile']] },
+    { id: 'anhydride',  name: 'Anhydride',       fg: '[anhydride]',    gf: '(C_{n}H_{2n+1}CO)_2O',
+      ex: [['(CH_3CO)_2O', 'ethanoic anhydride'], ['(CH_3CH_2CO)_2O', 'propanoic anhydride']] },
+    { id: 'arene',      name: 'Arene',           fg: '[ring]',       gf: 'C_{n}H_{2n−6}',
+      ex: [['C_6H_6', 'benzene'], ['C_6H_5CH_3', 'methylbenzene']] }
   ];
 
   /* Convert notation to HTML with <sub>. */
@@ -53,12 +57,22 @@
     return String(s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;')
       .replace(/_\{([^}]*)\}/g, '<sub>$1</sub>')
-      .replace(/_([0-9A-Za-z])/g, '<sub>$1</sub>');
+      .replace(/_([0-9A-Za-z])/g, '<sub>$1</sub>')
+      .replace(/\[ring\]/g, RING).replace(/\[anhydride\]/g, ANHYDRIDE);
   }
+  /* Anhydride functional group drawn like the SK025 table: O=C above each carbon, –C–O–C– below */
+  var ANHYDRIDE = '<svg class="anh" viewBox="0 0 76 40" width="3.4em" height="1.8em" aria-label="anhydride functional group" role="img" style="vertical-align:middle">' +
+    '<g font-family="Nunito, sans-serif" font-weight="800" font-size="14" fill="currentColor" text-anchor="middle">' +
+    '<text x="22" y="12">O</text><text x="54" y="12">O</text><text x="38" y="37">–C–O–C–</text></g>' +
+    '<path d="M19.5 15v9M24.5 15v9M51.5 15v9M56.5 15v9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+  /* Benzene ring (Kekulé structure, as in the SK025 table) for the arene functional group */
+  var RING = '<svg class="ring" viewBox="0 0 40 44" width="1.9em" height="2.1em" aria-label="benzene ring" role="img" style="vertical-align:middle">' +
+    '<path d="M20 3L37 13V31L20 41L3 31V13Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/>' +
+    '<path d="M8 15.5L19 9.2M33 15.5V28.5M19 34.8L8 28.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>';
   /* Approximate visual length (subscripts count ~0.6). */
   function visualLength(s) {
     var subs = 0, main = 0;
-    String(s).replace(/_\{([^}]*)\}/g, function (m, g) { subs += g.length; return ''; })
+    String(s).replace(/\[ring\]/g, 'XX').replace(/\[anhydride\]/g, 'XXXX').replace(/_\{([^}]*)\}/g, function (m, g) { subs += g.length; return ''; })
       .replace(/_([0-9A-Za-z])/g, function () { subs += 1; return ''; })
       .split('').forEach(function () { main += 1; });
     return main + subs * 0.62;

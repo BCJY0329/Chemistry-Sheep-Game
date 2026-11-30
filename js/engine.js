@@ -20,9 +20,11 @@
   var MODES = {
     easy:     { id: 'easy',     label: 'Easy',     series: 5,  repeats: 0, layers: 3, maxHeld: 4, undos: -1, hints: 3, shuffles: 1 },
     medium:   { id: 'medium',   label: 'Medium',   series: 9,  repeats: 0, layers: 4, maxHeld: 5, undos: -1, hints: 3, shuffles: 1 },
-    hard:     { id: 'hard',     label: 'Hard',     series: 14, repeats: 0, layers: 4, maxHeld: 6, undos: -1, hints: 3, shuffles: 1 },
+    /* Beginner: 3 series, and each set is only Name + Functional group + Example (3 cards) */
+    beginner: { id: 'beginner', label: 'Beginner', series: 3,  repeats: 0, layers: 2, maxHeld: 4, undos: -1, hints: 3, shuffles: 1, types: ['name', 'fg', 'ex'] },
+    hard:     { id: 'hard',     label: 'Hard',     series: 13, repeats: 0, layers: 4, maxHeld: 6, undos: -1, hints: 3, shuffles: 1 },
     /* Extreme = Hard plus "?" blocks that must be answered before the cards under them can be picked */
-    extreme:  { id: 'extreme',  label: 'Extreme',  series: 14, repeats: 0, layers: 4, maxHeld: 6, undos: -1, hints: 3, shuffles: 1, questions: 8 },
+    extreme:  { id: 'extreme',  label: 'Extreme',  series: 16, repeats: 0, layers: 4, maxHeld: 6, undos: -1, hints: 3, shuffles: 1, questions: 8 },
     practice: { id: 'practice', label: 'Practice', series: 2,  repeats: 0, layers: 2, maxHeld: 4, undos: -1, hints: 3, shuffles: 1 }
   };
   var UNDO_TIME_PENALTY_MS = 20000, UNDO_SCORE_PENALTY = 10;
@@ -151,9 +153,9 @@
   }
 
   /* ---------- Card sets ---------- */
-  function makeInstance(series, exIndex, instId) {
+  function makeInstance(series, exIndex, instId, types) {
     var cards = {};
-    TYPES.forEach(function (t) {
+    (types || TYPES).forEach(function (t) {
       var text = t === 'name' ? series.name : t === 'fg' ? series.fg : t === 'gf' ? series.gf : series.ex[exIndex][0];
       cards[t] = { series: series.id, type: t, text: text, inst: instId,
                    exName: t === 'ex' ? series.ex[exIndex][1] : null };
@@ -177,8 +179,8 @@
 
   /* Assign cards to a removal order so that following that order never
      holds more than `maxHeld` cards in the tray -> board is solvable.  */
-  function assignCards(order, openInit, unopenedInit, heldInit, maxHeld, rng, tries, traySize) {
-    tries = tries || 400; traySize = traySize || TRAY_SIZE;
+  function assignCards(order, openInit, unopenedInit, heldInit, maxHeld, rng, tries, traySize, types) {
+    tries = tries || 400; traySize = traySize || TRAY_SIZE; types = types || TYPES;
     for (var attempt = 0; attempt < tries; attempt++) {
       var sets = openInit.map(function (o) { return { cards: o.cards, missing: o.missing.slice() }; });
       var un = shuffled(unopenedInit, rng);
@@ -201,15 +203,15 @@
         if (!opts.length) { failed = true; break; }
         var o = weightedPick(opts, rng), pos = order[p];
         if (o.isNew) {
-          var inst = un.pop(), t0 = pick(TYPES, rng);
+          var inst = un.pop(), t0 = pick(types, rng);
           map[pos] = inst.cards[t0];
-          sets.push({ cards: inst.cards, missing: TYPES.filter(function (t) { return t !== t0; }) });
+          sets.push({ cards: inst.cards, missing: types.filter(function (t) { return t !== t0; }) });
           held++;
         } else {
           map[pos] = o.st.cards[o.t];
           o.st.missing.splice(o.st.missing.indexOf(o.t), 1);
           held++;
-          if (o.st.missing.length === 0) { held -= 4; sets.splice(sets.indexOf(o.st), 1); }
+          if (o.st.missing.length === 0) { held -= types.length; sets.splice(sets.indexOf(o.st), 1); }
         }
       }
       if (!failed && !un.length && !sets.length) return map;
@@ -217,9 +219,9 @@
     return null;
   }
 
-  function sequentialAssign(order, instances) {
+  function sequentialAssign(order, instances, types) {
     var map = {}, i = 0;
-    instances.forEach(function (inst) { TYPES.forEach(function (t) { map[order[i++]] = inst.cards[t]; }); });
+    instances.forEach(function (inst) { (types || TYPES).forEach(function (t) { map[order[i++]] = inst.cards[t]; }); });
     return map;
   }
 
@@ -242,15 +244,16 @@
       ? DATA.SERIES.filter(function (s) { return opts.seriesIds.indexOf(s.id) >= 0; })
       : shuffled(DATA.SERIES, rng).slice(0, mode.series);
     var repeatIds = shuffled(chosen, rng).slice(0, mode.repeats).map(function (s) { return s.id; });
+    var types = mode.types || TYPES;
     var instances = [], instId = 0;
     chosen.forEach(function (s) {
       var first = Math.floor(rng() * s.ex.length);
-      instances.push(makeInstance(s, first, instId++));
-      if (repeatIds.indexOf(s.id) >= 0) instances.push(makeInstance(s, (first + 1) % s.ex.length, instId++));
+      instances.push(makeInstance(s, first, instId++, types));
+      if (repeatIds.indexOf(s.id) >= 0) instances.push(makeInstance(s, (first + 1) % s.ex.length, instId++, types));
     });
 
     var qCount = mode.questions || 0;
-    var count = instances.length * 4 + qCount;
+    var count = instances.length * types.length + qCount;
     var shape = opts.shape || pick(Object.keys(SHAPES), rng);
     var theme = opts.theme || pick(THEMES, rng);
     var layout = buildLayout(count, mode.layers, cols, shape, rng, opts.aspect);
@@ -271,7 +274,7 @@
       spread.forEach(function (i) { qIds[i] = true; });
     }
     var cardOrder = order.filter(function (i) { return !qIds[i]; });
-    var map = assignCards(cardOrder, [], instances, 0, mode.maxHeld, rng, 400, traySize) || sequentialAssign(cardOrder, instances);
+    var map = assignCards(cardOrder, [], instances, 0, mode.maxHeld, rng, 400, traySize, types) || sequentialAssign(cardOrder, instances, types);
     Object.keys(qIds).forEach(function (i) { map[i] = { series: null, type: 'q', text: '?' }; });
     if (opts.nameIt) Object.keys(map).forEach(function (i) { if (map[i].type === 'ex') map[i] = { series: map[i].series, type: 'ex', text: map[i].exName, exName: map[i].exName }; });
 
@@ -284,7 +287,7 @@
     return {
       mode: mode.id, cfg: mode, seed: seed, theme: theme, shape: shape, cols: cols,
       gridW: layout.gridW, gridH: layout.gridH,
-      tiles: tiles, coveredBy: coveredBy, tray: [], solutionOrder: order, traySize: traySize,
+      tiles: tiles, coveredBy: coveredBy, tray: [], solutionOrder: order, traySize: traySize, types: types,
       qTotal: qCount, qWrong: 0, qRight: 0, qMaxWrong: Q_MAX_WRONG, timeLimitMs: opts.timeLimitMs || 0, lossReason: null,
       seriesIds: chosen.map(function (s) { return s.id; }),
       undosLeft: mode.undos, timePenaltyMs: 0, hintsLeft: mode.hints, shufflesLeft: mode.shuffles,
@@ -308,8 +311,8 @@
     trayTiles.forEach(function (t) { cardKeys(t.card).forEach(function (s) { if (candidates.indexOf(s) < 0) candidates.push(s); }); });
     for (var c = 0; c < candidates.length; c++) {
       var s = candidates[c], chosen = [];
-      for (var k = 0; k < TYPES.length; k++) {
-        var t = TYPES[k], found = null;
+      for (var k = 0; k < state.types.length; k++) {
+        var t = state.types[k], found = null;
         if (preferId != null && state.tiles[preferId].card.type === t && cardKeys(state.tiles[preferId].card).indexOf(s) >= 0 && state.tray.indexOf(preferId) >= 0) found = preferId;
         for (var i = 0; found == null && i < trayTiles.length; i++) {
           if (trayTiles[i].card.type === t && cardKeys(trayTiles[i].card).indexOf(s) >= 0) found = trayTiles[i].id;
@@ -317,7 +320,7 @@
         if (found == null) break;
         chosen.push(found);
       }
-      if (chosen.length === 4) return { series: s, ids: chosen };
+      if (chosen.length === state.types.length) return { series: s, ids: chosen };
     }
     return null;
   }
@@ -405,7 +408,7 @@
       cardKeys(t.card).forEach(function (s) {
         var have = trayTypes[s] ? Object.keys(trayTypes[s]).length : 0;
         var v;
-        if (have && !trayTypes[s][t.card.type]) v = have === 3 ? 1000 : 50 + have * 10;
+        if (have && !trayTypes[s][t.card.type]) v = have === state.types.length - 1 ? 1000 : 50 + have * 10;
         else if (!have) {
           var sameFree = {};
           free.forEach(function (o) { if (o.id !== t.id && cardKeys(o.card).indexOf(s) >= 0 && o.card.type !== t.card.type) sameFree[o.card.type] = true; });
@@ -435,7 +438,7 @@
     var bySeries = {};
     state.tiles.forEach(function (t) {
       if (t.where === 'gone' || t.card.type === 'q') return;
-      var g = (bySeries[t.card.series] = bySeries[t.card.series] || { fg: [], gf: [], ex: [], name: [] });
+      var g = (bySeries[t.card.series] = bySeries[t.card.series] || { fg: [], gf: [], ex: [], name: [] });   // unused types stay empty
       if (t.where === 'tray') g[t.card.type].unshift({ card: t.card, inTray: true });
       else g[t.card.type].push({ card: t.card, inTray: false });
     });
@@ -444,7 +447,7 @@
       var g = bySeries[s], n = g.fg.length;
       for (var i = 0; i < n; i++) {
         var cards = {}, missing = [], anyTray = false;
-        TYPES.forEach(function (t) { var e = g[t][i]; cards[t] = e.card; if (e.inTray) anyTray = true; else missing.push(t); });
+        state.types.forEach(function (t) { var e = g[t][i]; cards[t] = e.card; if (e.inTray) anyTray = true; else missing.push(t); });
         if (anyTray) open.push({ cards: cards, missing: missing }); else unopened.push({ cards: cards });
       }
     });
@@ -462,7 +465,7 @@
     }
     var cov = state.coveredBy.map(function (list, i) { return effCov(i, {}); });
     var order = removalOrder(boardIds, cov, rng);
-    var map = assignCards(order, open, unopened, state.tray.length, Math.min(6, state.traySize - 1), rng, 600, state.traySize);
+    var map = assignCards(order, open, unopened, state.tray.length, Math.min(6, state.traySize - 1), rng, 600, state.traySize, state.types);
     var guaranteed = !!map;
     if (!map) { // no solvable deal exists from here: plain random shuffle
       var cards = shuffled(boardIds.map(function (id) { return state.tiles[id].card; }), rng);

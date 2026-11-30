@@ -12,6 +12,8 @@ function play(g) {
   return g.status;
 }
 var opts = [
+  { mode: 'beginner' },
+  { mode: 'hard' },
   { mode: 'extreme' },
   { mode: 'medium', traySize: 6 },
   { mode: 'easy', noHelp: true },
@@ -29,6 +31,9 @@ opts.forEach(function (o) {
     if (o.nameIt) ok(g.tiles.filter(function (t) { return t.card.type === 'ex'; }).every(function (t) { return /[a-z]/.test(t.card.text) && t.card.text === t.card.exName; }), 'nameIt text');
     if (o.noHelp) ok(g.hintsLeft === 0 && g.shufflesLeft === 0 && g.cfg.undos === 0, 'noHelp');
     if (o.repeats) ok(g.totalSets === 8, 'repeats');
+    if (o.mode === 'beginner') ok(g.totalSets === 3 && g.tiles.length === 9 && g.tiles.every(function (t) { return t.card.type !== 'gf'; }), 'beginner: 3 series x Name/Group/Example');
+    if (o.mode === 'hard') ok(g.totalSets === 13 && g.tiles.length === 52, 'hard: 13 of 16 series');
+    if (o.mode === 'extreme') ok(g.totalSets === 16 && new Set(g.tiles.filter(function (t) { return t.card.series; }).map(function (t) { return t.card.series; })).size === 16, 'extreme: all 16 series');
     ok(g.traySize === (o.traySize || 7), 'tray size');
     // the planned order never overfills the tray
     var held = 0, maxH = 0, sim = E.newGame(Object.assign({ seed: seed, cols: 4 + seed % 6, aspect: 0.8 + (seed % 5) * 0.3 }, o));
@@ -77,6 +82,16 @@ for (var sd = 1; sd <= 150; sd++) {
     ok(g.status === 'won', 'shuffled extreme board still winnable seed ' + sd);
   }
 }
+// beginner: a set of 3 clears; shuffle keeps it solvable
+for (var bs = 1; bs <= 200; bs++) {
+  g = E.newGame({ mode: 'beginner', seed: bs });
+  for (var b = 0; b < 3; b++) E.pickTile(g, g.solutionOrder[b]);
+  var sh2 = E.shuffleBoard(g); ok(sh2.ok, 'beginner shuffle');
+  if (sh2.guaranteed) { sh2.order.forEach(function (i) { if (g.tiles[i].where === 'board') E.pickTile(g, i); }); ok(g.status === 'won', 'beginner shuffled board winnable ' + bs); }
+}
+g = E.newGame({ mode: 'beginner', seed: 77 });
+var first3 = []; g.solutionOrder.forEach(function (id) { if (g.status === 'playing') { var r = E.pickTile(g, id); if (r.matched && !first3.length) first3 = r.matched.ids; } });
+ok(first3.length === 3, 'beginner match is 3 cards');
 // countdown
 g = E.newGame({ mode: 'easy', seed: 5, timeLimitMs: 180000 });
 ok(!E.checkTimeLimit(g, 179000) && E.checkTimeLimit(g, 180000) && g.lossReason === 'time', 'countdown');

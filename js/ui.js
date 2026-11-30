@@ -9,16 +9,16 @@
   var D = window.CHEM_DATA, E = window.ChemEngine, S = window.ChemScene, Q = window.ChemQuiz, MV = window.MolView;
   var TYPE_LABEL = {}; D.CARD_TYPES.forEach(function (t) { TYPE_LABEL[t.id] = t.label; });
   var SHORT_LABEL = { fg: 'Group', gf: 'Formula', ex: 'Example', name: 'Name', q: 'Question' };
-  var MODE_ORDER = ['easy', 'medium', 'hard', 'extreme'];
+  var MODE_ORDER = ['beginner', 'easy', 'medium', 'hard', 'extreme'];
   var BOSS_MODES = { medium: 'medium', hard: 'hard', extreme: 'hard' };      // modes that end with a boss, and its tier
   var BOSS_BASE = { medium: 200, hard: 350, extreme: 500 };
   var BOSS_FULL_S = { medium: 20, hard: 30, extreme: 20 }, BOSS_LOW_S = { medium: 90, hard: 120, extreme: 80 };
   var SERIES_BY_ID = {}; D.SERIES.forEach(function (s) { SERIES_BY_ID[s.id] = s; });
   var SYMBOL = { alkane: 'Ak', alkene: 'Ae', alkyne: 'Ay', alcohol: 'Ol', carboxylic: 'Ca', ester: 'Es', haloalkane: 'Hx', aldehyde: 'Al',
-                 ketone: 'Ke', ether: 'Et', acylchloride: 'Ac', amide: 'Am', amine: 'An', nitrile: 'Ni' };
+                 ketone: 'Ke', ether: 'Et', acylchloride: 'Ac', amide: 'Am', amine: 'An', nitrile: 'Ni', anhydride: 'Ah', arene: 'Ar' };
   var RANKS = [[0, 'Lab Visitor'], [100, 'Lab Assistant'], [250, 'Lab Technician'], [450, 'Senior Technician'], [700, 'Research Assistant'],
                [1000, 'Chemist'], [1400, 'Senior Chemist'], [1900, 'Lab Manager'], [2500, 'Professor of Chemistry']];
-  var WIN_XP = { easy: 30, medium: 50, hard: 80, extreme: 120, practice: 10 };
+  var WIN_XP = { beginner: 20, easy: 30, medium: 50, hard: 80, extreme: 120, practice: 10 };
   /* Today's Experiment rotates through these, one per day. L = the player's level (easy/medium/hard). */
   var CLOCK_MS = { easy: 150000, medium: 270000, hard: 420000 };
   var DAILY_TYPES = [
@@ -80,6 +80,7 @@
     try { store = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { store = {}; }
     store.wins = store.wins || { easy: 0, medium: 0, hard: 0 };
     if (store.wins.extreme == null) store.wins.extreme = 0;
+    if (store.wins.beginner == null) store.wins.beginner = 0;
     store.recentBoss = store.recentBoss || [];
     store.best = store.best || {};
     store.history = store.history || [];
@@ -89,7 +90,7 @@
     store.daily = store.daily || { done: null };
     store.mastery = store.mastery || {};
     store.weather = store.weather || { on: false };
-    store.lastMode = store.lastMode || 'easy';
+    store.lastMode = store.lastMode || 'beginner';
     return store;
   }
   function save() {
@@ -125,22 +126,58 @@
   function schedulePush() {
     if (!C || !C.user() || syncing) return;
     clearTimeout(pushTimer);
-    pushTimer = setTimeout(function () { C.push(progressOf(store)).catch(function (e) { cloudError = C.explain(e); }); }, 1500);
+    pushTimer = setTimeout(function () { C.push(progressOf(store), store.profile).catch(function (e) { cloudError = C.explain(e); }); }, 1500);
   }
   var cloudError = '';
   function syncNow(first) {
     if (!C.user()) return Promise.resolve();
     syncing = true;
     return C.pull().then(function (remote) {
-      var merged = mergeProgress(progressOf(load()), remote);
+      var merged = mergeProgress(progressOf(load()), remote && remote.p);
       SYNC_KEYS.forEach(function (k) { store[k] = merged[k]; });
+      if (remote && remote.username) store.profile = { username: remote.username, className: remote.className };
       syncing = false; save();
-      return C.push(merged);
+      return C.push(merged, store.profile);
     }).then(function () {
       cloudError = '';
-      if (first) toast('Signed in as ' + firstName() + ' – progress saved to your account', 2400);
+      if (!store.profile || !store.profile.username) { askProfile(); return; }   // new student: username + class are required
+      if (first) toast('Signed in as ' + store.profile.username + ' – progress saved to your account', 2400);
       if (current === 'home') renderHome();
     }).catch(function (e) { syncing = false; cloudError = C.explain(e); if (first) toast(cloudError, 3600); });
+  }
+  function openWelcome() {
+    if (location.protocol === 'file:') { askProfile(true); return; }   // opened from a folder: Google sign-in can't work, so go straight to the guest form
+    openModal(bigIcon('flask') + '<h2>Welcome to Orgo-Go!</h2><p>Sign in with your Google (Gmail) account to save your progress and continue on any phone or computer.</p>', [
+      { label: GOOGLE_G + ' Sign in with Google', onClick: function () { var s = load(); s.welcomed = true; save(); doSignIn(); } },
+      { label: 'Play as guest', cls: 'alt', onClick: function () { askProfile(true); } }
+    ]);
+  }
+  /* Username + class: required for everyone (for record purposes). Guests keep them on this device only. */
+  function askProfile(guest) {
+    var m = openModal(bigIcon('learn') + '<h2>' + (guest ? 'Play as guest' : 'Finish signing up') + '</h2><p>Enter your username and class. Both are required.</p>' +
+      (guest ? '<div class="disclaimer"><b>Guest disclaimer:</b> your progress is saved on this device only. If you change to another device, your progress will be lost. Sign in with Google to keep it on every device.</div>' : '') +
+      '<form id="profile-form" class="profile-form" novalidate>' +
+      '<label for="pf-user">Username</label><input id="pf-user" type="text" maxlength="20" autocomplete="nickname" placeholder="e.g. bryan_c" required>' +
+      '<label for="pf-class">Class</label><input id="pf-class" type="text" maxlength="10" autocomplete="off" placeholder="e.g. H16" required>' +
+      '<p class="pf-err" id="pf-err" role="alert"></p></form>', [
+      { label: guest ? 'Start playing' : 'Continue', keepOpen: true, onClick: submit },
+      guest ? (location.protocol === 'file:' ? null : { label: 'Back', cls: 'alt', onClick: openWelcome }) : { label: 'Cancel and sign out', cls: 'alt', onClick: doSignOut }
+    ]);
+    var u = $('#pf-user', m), c = $('#pf-class', m), err = $('#pf-err', m);
+    u.focus();
+    c.addEventListener('input', function () { var p = c.selectionStart; c.value = c.value.toUpperCase(); c.setSelectionRange(p, p); });
+    $('#profile-form', m).addEventListener('submit', function (e) { e.preventDefault(); submit(); });
+    function submit() {
+      var un = u.value.trim(), cl = c.value.trim().toUpperCase();
+      if (!/^[A-Za-z0-9 _.\-]{2,20}$/.test(un)) { err.textContent = 'Username: 2–20 letters, numbers, spaces, _ . or -'; u.focus(); return; }
+      if (!/^[A-Z0-9\-]{1,10}$/.test(cl)) { err.textContent = 'Class: letters and numbers only, e.g. H16'; c.focus(); return; }
+      store.profile = { username: un, className: cl }; store.welcomed = true; save();
+      if (guest) { closeModal(); toast('Welcome, ' + un + ' (' + cl + ')! Playing as a guest on this device', 2600); renderHome(); return; }
+      C.push(progressOf(store), store.profile).then(function () {
+        closeModal(); toast('Welcome, ' + un + ' (' + cl + ')! Your progress is saved to your account', 2600);
+        if (current === 'home') renderHome();
+      }).catch(function (e2) { err.textContent = C.explain(e2); });
+    }
   }
   function firstName() { var u = C && C.user(); return u ? (u.displayName || u.email || 'you').split(' ')[0] : ''; }
   function doSignIn() {
@@ -148,8 +185,9 @@
     toast('Opening Google sign-in…', 2500);
     return C.signIn().catch(function (e) {
       if (!C.user()) { load().cloud = false; save(); }
-      if (e && (e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request')) return;
-      toast(C.explain(e), 4200);
+      var noProfile = !(load().profile && load().profile.username);
+      if (!(e && (e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request'))) toast(C.explain(e), 4200);
+      if (noProfile && !C.user()) setTimeout(openWelcome, 300);   // still needs a username + class: back to the welcome screen
     });
   }
   function doSignOut() {
@@ -158,10 +196,10 @@
       clearTimeout(pushTimer);
       var keepWeather = store.weather, keepMuted = store.muted;
       try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
-      store = null; var s = load(); s.weather = keepWeather; s.muted = keepMuted; s.welcomed = true; s.cloud = false;
+      store = null; var s = load(); s.weather = keepWeather; s.muted = keepMuted; s.cloud = false;
       try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* ignore */ }
       toast('Signed out. Your progress stays in your Google account.', 2600);
-      show('home');
+      show('home'); setTimeout(openWelcome, 700);
     });
   }
   if (C) C.onChange(function (u) {
@@ -171,6 +209,8 @@
   });
   function isUnlocked(mode) {
     var s = load();
+    // players who already won Easy (or beyond) before Beginner existed keep Easy open
+    if (mode === 'easy') return s.wins.beginner >= E.UNLOCK_WINS || (s.wins.easy || 0) + (s.wins.medium || 0) + (s.wins.hard || 0) + (s.wins.extreme || 0) > 0;
     if (mode === 'medium') return s.wins.easy >= E.UNLOCK_WINS;
     if (mode === 'hard') return s.wins.medium >= E.UNLOCK_WINS;
     if (mode === 'extreme') return s.wins.hard >= E.UNLOCK_WINS;
@@ -291,7 +331,7 @@
   function openModal(html, buttons) {
     var m = $('#modal'); m.className = 'modal'; m.innerHTML = html + '<div class="btns"></div>';
     var box = $('.btns', m);
-    (buttons || []).forEach(function (b) {
+    (buttons || []).filter(Boolean).forEach(function (b) {
       var btn = el('<button class="btn ' + (b.cls || '') + '">' + b.label + '</button>');
       btn.addEventListener('click', function () { if (!b.keepOpen) closeModal(); if (b.onClick) b.onClick(); });
       box.appendChild(btn);
@@ -327,10 +367,10 @@
       return '<button class="tube l' + l + '" data-series="' + sr.id + '" aria-label="' + sr.name + (c ? ', cleared ' + c + ' times' : ', not collected yet') + '">' +
         '<span class="glass"><span class="liq"></span></span><span class="sym">' + (c ? SYMBOL[sr.id] : '?') + '</span></button>';
     }).join('');
-    $('#shelf-count').textContent = got + ' / 14 collected';
+    $('#shelf-count').textContent = got + ' / ' + D.SERIES.length + ' collected';
   }
   function renderModeSeg() {
-    var s = load(), sel = isUnlocked(s.lastMode) ? s.lastMode : 'easy';
+    var s = load(), sel = isUnlocked(s.lastMode) ? s.lastMode : 'beginner';
     $('#mode-seg').innerHTML = MODE_ORDER.map(function (m) {
       var un = isUnlocked(m);
       return '<button role="tab" data-mode="' + m + '" class="' + (m === sel ? 'on' : '') + (un ? '' : ' locked') + '">' + (un ? '' : ico('lock')) + E.MODES[m].label + '</button>';
@@ -354,7 +394,7 @@
     if (!isUnlocked(m)) { sfx.bad(); toast(unlockText(m)); return; }
     load().lastMode = m; save(); renderModeSeg(); sfx.pick();
   });
-  $('#btn-play').addEventListener('click', function () { var m = load().lastMode; startGame(isUnlocked(m) ? m : 'easy'); });
+  $('#btn-play').addEventListener('click', function () { var m = load().lastMode; startGame(isUnlocked(m) ? m : 'beginner'); });
   $('#shelf').addEventListener('click', function (e) {
     var b = e.target.closest('[data-series]'); if (!b) return;
     var sr = SERIES_BY_ID[b.getAttribute('data-series')], c = load().mastery[sr.id] || 0;
@@ -376,10 +416,12 @@
   function openSettings() {
     var s = load(), inst = window.OrgoInstall && window.OrgoInstall.available();
     var u = C && C.user();
-    var acct = u ? '<div class="set-row">' + ico('learn') + '<div><b>Signed in as ' + (u.displayName || '').replace(/</g, '') + '</b><small>' + (u.email || '').replace(/</g, '') +
+    var pf = load().profile;
+    var acct = u ? '<div class="set-row">' + ico('learn') + '<div><b>Signed in as ' + (u.displayName || '').replace(/</g, '') + '</b><small>' +
+        (pf && pf.username ? 'Username ' + pf.username.replace(/</g, '') + ' · Class ' + pf.className.replace(/</g, '') + '<br>' : '') + (u.email || '').replace(/</g, '') +
         (cloudError ? ' · ' + cloudError : ' · progress saved to your account') + '</small></div></div><button class="btn small alt" id="btn-signout">Sign out</button>'
-      : location.protocol === 'file:' ? '<div class="set-row">' + ico('learn') + '<div><b>Guest</b><small>Google sign-in works on the online version (the GitHub Pages link)</small></div></div>'
-      : '<div class="set-row">' + ico('learn') + '<div><b>Guest</b><small>Sign in to save your progress and play on any device</small></div></div>' +
+      : location.protocol === 'file:' ? '<div class="set-row">' + ico('learn') + '<div><b>Guest' + (pf && pf.username ? ': ' + pf.username.replace(/</g, '') + ' · Class ' + pf.className.replace(/</g, '') : '') + '</b><small>Progress is saved on this device only. Google sign-in works on the online version (the GitHub Pages link).</small></div></div>'
+      : '<div class="set-row">' + ico('learn') + '<div><b>Guest' + (pf && pf.username ? ': ' + pf.username.replace(/</g, '') + ' · Class ' + pf.className.replace(/</g, '') : '') + '</b><small>Progress is saved on this device only. Sign in to keep it on every device.</small></div></div>' +
         '<button class="btn small" id="btn-signin">' + GOOGLE_G + ' Sign in with Google</button>';
     var m = openModal(bigIcon('gear') + '<h2>Settings</h2><div class="set-list">' + acct +
       '<div class="set-row">' + ico('sound') + '<div><b>Sound</b><small>Game sound effects</small></div><button class="switch' + (s.muted ? '' : ' on') + '" id="sw-sound" aria-label="Sound"></button></div>' +
@@ -472,11 +514,13 @@
       'Each undo adds <b>+20 seconds</b> to your time and takes away <b>10 points</b>.</li>' +
       '<li><b>Hint (3 per round):</b> highlights a good card to pick next.</li><li><b>Shuffle (1 per round):</b> re-deals the cards still on the board.</li></ul>' },
     { t: 'Boss and ? blocks', h: '<p><b>Boss (Medium, Hard, Extreme):</b> after you clear the board, a real molecule appears. Tick <b>every</b> functional group in it and press Submit. ' +
-      'You must beat the boss to pass the round. The faster you answer, the bigger the bonus; wrong tries cost bonus points.</p>' +
+      'You must beat the boss to pass the round, and you have 5 tries. The faster you answer, the bigger the bonus; wrong tries cost bonus points. ' +
+      'After 5 wrong tries the round is lost and the answer is shown with every group circled.</p>' +
       '<p><b>? blocks (Extreme):</b> tap a free ? block to answer an SK025 question. Right = the block disappears and frees the cards under it. ' +
       'Wrong or too slow (2 minutes) = +30 s, and the block asks a new question next time. 4 wrong answers end the round.</p>' },
-    { t: 'Modes, rank and streak', h: '<ul><li><b>Easy:</b> 5 of the 14 series.</li><li><b>Medium:</b> 9 series – unlock by winning 3 Easy rounds.</li>' +
-      '<li><b>Hard:</b> all 14 series – unlock by winning 3 Medium rounds.</li><li><b>Extreme:</b> Hard plus ? question blocks – unlock by winning 3 Hard rounds.</li></ul><p>Every round earns XP for your Lab ID rank. Play every day to grow your streak, ' +
+    { t: 'Modes, rank and streak', h: '<ul><li><b>Beginner:</b> 3 of the 16 series – match only Name, Functional group and Example.</li>' +
+      '<li><b>Easy:</b> 5 series – from Easy onwards each set has 4 cards: Name, Functional group, General formula and Example.</li><li><b>Medium:</b> 9 series – unlock by winning 3 Easy rounds.</li>' +
+      '<li><b>Hard:</b> 13 of the 16 series – unlock by winning 3 Medium rounds.</li><li><b>Extreme:</b> all 16 series plus ? question blocks – unlock by winning 3 Hard rounds.</li></ul><p>Every round earns XP for your Lab ID rank. Play every day to grow your streak, ' +
       'try <b>Today\'s Experiment</b> (a different twist every day) for bonus points, and fill the <b>Specimen shelf</b> by clearing each series.</p>' +
       '<div class="btns" style="margin-top:14px"><button class="btn" id="tut-practice">Try a practice round</button></div>' }
   ];
@@ -556,7 +600,12 @@
     $('#board-wrap').scrollTop = 0;
     render();
     paintScenes();
-    startTimer();
+    if (mode === 'easy') {   // reminder: from Easy onwards, sets have 4 cards
+      openModal(bigIcon('tubes') + '<h2>Easy mode: match 4 cards</h2><p>From Easy mode onwards, every set has <b>4 cards</b>: the <b>Name</b>, ' +
+        '<b>Functional group</b>, <b>General formula</b> and <b>Example</b> of the same homologous series.</p>' +
+        '<div class="tut-row">' + miniCard('name', 'Name') + miniCard('fg', 'Group') + miniCard('gf', 'Formula') + miniCard('ex', 'Example') + '</div>',
+        [{ label: 'Got it', onClick: startTimer }]);
+    } else startTimer();
   }
 
   /* ---------- Timer (count-up, pauses with menus or when the app is hidden) ---------- */
@@ -642,7 +691,15 @@
 
   /* Shrink any text that would overflow its box, so long formulas are never cut off. */
   /* Long formulas may wrap onto a second line before a carbon group (CH₃CH₂CO | CH₂CH₃) instead of shrinking */
-  function breakable(html) { return html.replace(/([^\s(–=])C/g, '$1<wbr>C'); }
+  function breakable(html) {
+    if (html.indexOf('<svg') >= 0) return html;   // drawn groups (benzene ring, anhydride) stay as they are
+    // break before a C (not inside tags), unless it follows a space, "(", "–" or "="
+    return html.replace(/(<[^>]*>)|C/g, function (m, tag, at, str) {
+      if (tag) return tag;
+      var prev = at > 0 ? str.charAt(at - 1) : '';
+      return prev && !/[\s(–=]/.test(prev) ? '<wbr>C' : 'C';
+    });
+  }
   /* Tray: lower the size in small steps so long formulas keep the largest size that fits on two lines */
   function fitStep(nodes, minPx) {
     nodes.forEach(function (n) {
@@ -788,6 +845,14 @@
       var note = el('<p class="q-feedback">' + (i < 0 ? 'Time is up! ' : 'Not quite. ') + 'The right answer is highlighted. <b>+30 s</b> · wrong answers <b>' + G.qWrong + '/' + G.qMaxWrong + '</b>' +
         (G.status === 'lost' ? '<br>That was the 4th wrong answer – the round is over.' : '') + '</p>');
       $('.q-opts', m).after(note);
+      if (q.why) {
+        var w = q.why(i >= 0 ? q.options[i] : q.options[q.answer]);
+        var box = el('<div class="q-why hidden">' + (i >= 0 && w.wrong ? '<p><b>Why your answer is wrong:</b> ' + D.fmt(w.wrong) + '</p>' : '') +
+          '<p><b>Why "' + (q.fmtOptions ? D.fmt(q.options[q.answer]) : q.options[q.answer]) + '" is correct:</b> ' + D.fmt(w.right) + '</p></div>');
+        var wb = el('<button class="btn small alt why-btn">' + ico('hint') + ' Explanation</button>');
+        wb.addEventListener('click', function () { box.classList.toggle('hidden'); wb.classList.toggle('hidden'); });
+        note.after(wb); wb.after(box); note = box;
+      }
       var btn = el('<div class="btns"><button class="btn">' + (G.status === 'lost' ? 'See result' : 'Back to the board') + '</button></div>');
       note.after(btn);
       btn.querySelector('button').addEventListener('click', function () {
@@ -797,13 +862,48 @@
     }
   }
 
+  /* ---------- Boss answer: every functional group circled and explained ---------- */
+  var MARK_COLORS = ['#d9480f', '#1c7ed6', '#2b8a3e', '#ae3ec9', '#e67700'];
+  var GROUP_WHY = {
+    alkene: 'a C=C double bond between two carbons', alkyne: 'a C≡C triple bond',
+    alcohol: 'an –OH on a carbon that is not part of a C=O', carboxylic: '–COOH: a C=O and an –OH on the same carbon',
+    ester: '–COO–: a C=O whose carbon is also joined to an O, which joins another carbon',
+    haloalkane: 'a halogen (F, Cl, Br or I) bonded to a carbon', aldehyde: '–CHO: a C=O at the end of a chain, with an H on that carbon',
+    ketone: 'a C=O with a carbon on both sides', ether: 'C–O–C: an O between two carbons, with no C=O next to it',
+    acylchloride: '–COCl: a Cl on a C=O carbon', amide: '–CON–: a C=O carbon joined to a nitrogen',
+    amine: 'a nitrogen joined to carbon(s), with no C=O next to it', nitrile: '–C≡N: a carbon triple-bonded to nitrogen' };
+  function showBossAnswer(b, picked) {
+    var marks = [], legend = '';
+    b.groups.forEach(function (g, gi) {
+      var col = MARK_COLORS[gi % MARK_COLORS.length], n = (b.marks[g] || []).length;
+      (b.marks[g] || []).forEach(function (atoms) { marks.push({ atoms: atoms, color: col }); });
+      legend += '<li><i style="background:' + col + '"></i><div><b>' + Q.SERIES[g].name + '</b>' + (n > 1 ? ' ×' + n : '') + ' – ' + D.fmt(GROUP_WHY[g]) + '.</div></li>';
+    });
+    var traps = [];
+    var co = b.groups.filter(function (g) { return ['ester', 'amide', 'carboxylic', 'acylchloride'].indexOf(g) >= 0; });
+    if (co.length) traps.push('The C=O inside ' + co.map(function (g) { return 'the ' + Q.SERIES[g].name.toLowerCase(); }).join(' and ') + ' belongs to that group – it does not count as a ketone.');
+    if (b.groups.indexOf('ester') >= 0) traps.push('The single-bonded O of an ester is part of the ester, not an ether.');
+    var sel = Object.keys(picked || {}).filter(function (g) { return picked[g]; });
+    var wrongPicks = sel.filter(function (g) { return b.groups.indexOf(g) < 0; }), missed = b.groups.filter(function (g) { return sel.indexOf(g) < 0; });
+    var yours = sel.length ? '<p class="boss-yours">' + (wrongPicks.length ? 'Not in this molecule: <b>' + wrongPicks.map(function (g) { return Q.SERIES[g].name; }).join(', ') + '</b>. ' : '') +
+      (missed.length ? 'You missed: <b>' + missed.map(function (g) { return Q.SERIES[g].name; }).join(', ') + '</b>.' : '') + '</p>' : '';
+    var big = b.mol.a.length > 16;
+    var m = openModal('<div class="eyebrow">Boss answer</div><h2>' + b.name + '</h2><p class="boss-sub">It has <b>' + b.groups.length + ' functional groups</b>, circled below.</p>' +
+      '<div class="mol-box boss-mol">' + MV.svg(b.mol, { width: 340, height: big ? 210 : 180, maxBond: big ? 28 : 42, marks: marks, title: b.name + ' with functional groups circled' }) + '</div>' +
+      '<ul class="boss-legend">' + legend + '</ul>' + yours +
+      (traps.length ? '<div class="q-why"><p><b>Watch out:</b> ' + traps.join(' ') + '</p></div>' : ''), [
+      { label: 'See result', onClick: showResult }
+    ]);
+    m.classList.add('wide');
+  }
+
   /* ---------- Boss: name every functional group in a real molecule ---------- */
   function openBoss() {
     var tier = ui.dailyType && !BOSS_MODES[G.mode] ? 'medium' : BOSS_MODES[G.mode];
     var key = BOSS_MODES[G.mode] ? G.mode : 'medium';
     var s = load(), b = Q.boss(tier, Math.random, s.recentBoss);
     s.recentBoss.push(b.name); if (s.recentBoss.length > 5) s.recentBoss.shift(); save();
-    var base = BOSS_BASE[key], t0 = Date.now(), wrongs = 0, picked = {}, finished = false;
+    var base = BOSS_BASE[key], t0 = Date.now(), wrongs = 0, picked = {}, finished = false, MAX_TRIES = 5;
     function bonusNow() {
       var sec = (Date.now() - t0) / 1000, f = sec <= BOSS_FULL_S[key] ? 1 : Math.max(0.25, 1 - 0.75 * (sec - BOSS_FULL_S[key]) / (BOSS_LOW_S[key] - BOSS_FULL_S[key]));
       return Math.max(0, Math.round(base * f - wrongs * base * 0.2));
@@ -811,9 +911,9 @@
     sfx.win(); $('#toast').classList.remove('show');
     var big = b.mol.a.length > 16;
     var m = openModal('<div class="eyebrow">Boss · ' + G.cfg.label + '</div><h2>Name its functional groups</h2>' +
-      '<p class="boss-sub">Tick <b>every</b> functional group in this molecule (' + D.fmt(b.formula.replace(/(\d+)/g, '_{$1}')) + '), then Submit.</p>' +
+      '<p class="boss-sub">You have 5 tries. Tick <b>every</b> functional group in this molecule (' + D.fmt(b.formula.replace(/(\d+)/g, '_{$1}')) + '), then Submit.</p>' +
       '<div class="mol-box boss-mol">' + MV.svg(b.mol, { width: 340, height: big ? 196 : 170, maxBond: big ? 28 : 42, title: 'Boss molecule' }) + '</div>' +
-      '<div class="boss-stat"><span id="boss-time">0:00</span><span>Bonus now <b id="boss-bonus">+' + base + '</b></span></div>' +
+      '<div class="boss-stat"><span id="boss-time">0:00</span><span>Tries left <b id="boss-tries">' + MAX_TRIES + '/' + MAX_TRIES + '</b></span><span>Bonus <b id="boss-bonus">+' + base + '</b></span></div>' +
       '<div class="chips" id="boss-chips">' + Q.BOSS_GROUPS.map(function (g) {
         var sr = Q.SERIES[g]; return '<button class="chip" data-g="' + g + '"><b>' + sr.name + '</b><small>' + D.fmt(sr.fg) + '</small></button>'; }).join('') + '</div>' +
       '<p class="q-feedback hidden" id="boss-msg"></p>', [
@@ -839,10 +939,17 @@
       if (!sel.length) { toast('Tick at least one functional group'); return; }
       if (!wrong.length && !missing.length) { win(); return; }
       wrongs++; sfx.bad();
+      $('#boss-tries').textContent = (MAX_TRIES - wrongs) + '/' + MAX_TRIES;
+      if (wrongs >= MAX_TRIES) {   // 5 wrong tries: the match is lost and the answer is shown
+        finished = true; clearInterval(tmr);
+        G.status = 'lost'; G.lossReason = 'boss';
+        ui.boss = { name: b.name, groups: b.groups };
+        sfx.lose(); showBossAnswer(b, picked); return;
+      }
       wrong.forEach(function (g) { $('.chip[data-g="' + g + '"]', m).classList.add('bad'); });
       msg.classList.remove('hidden');
       msg.innerHTML = (wrong.length ? '<b>' + wrong.length + '</b> ticked group' + (wrong.length > 1 ? 's are' : ' is') + ' not in the molecule (red). ' : '') +
-        (missing.length ? '<b>' + missing.length + '</b> group' + (missing.length > 1 ? 's are' : ' is') + ' still missing. ' : '') + 'Try again (−20% bonus).';
+        (missing.length ? '<b>' + missing.length + '</b> group' + (missing.length > 1 ? 's are' : ' is') + ' still missing. ' : '') + 'Try again (−20% bonus). ' + (MAX_TRIES - wrongs) + ' tr' + (MAX_TRIES - wrongs === 1 ? 'y' : 'ies') + ' left.';
       var mb = $('.boss-mol', m); mb.classList.remove('shake'); void mb.offsetWidth; mb.classList.add('shake');
     }
     function win() {
@@ -862,7 +969,7 @@
         finished = true; clearInterval(tmr);
         G.status = 'lost'; G.lossReason = 'boss';
         ui.boss = { name: b.name, gaveUp: true, groups: b.groups };
-        closeModal(); showResult();
+        sfx.lose(); showBossAnswer(b, picked);
       }
     }
   }
@@ -951,7 +1058,7 @@
     openModal(bigIcon('pause') + '<h2>Paused</h2><p>' + G.cfg.label + ' · ' + fmtTime(elapsed()) + '</p>', [
       { label: 'Resume', onClick: startTimer },
       { label: 'Restart round', cls: 'alt', onClick: function () { var o = {}; Object.keys(ui.opts).forEach(function (k) { o[k] = ui.opts[k]; }); o.seed = G.seed; o.shape = G.shape; startGame(G.mode, o); } },
-      { label: ui.daily ? 'Normal round' : 'New board', cls: 'alt', onClick: function () { startGame(ui.daily ? (isUnlocked(load().lastMode) ? load().lastMode : 'easy') : G.mode, ui.daily ? {} : ui.lastOpts); } },
+      { label: ui.daily ? 'Normal round' : 'New board', cls: 'alt', onClick: function () { startGame(ui.daily ? (isUnlocked(load().lastMode) ? load().lastMode : 'beginner') : G.mode, ui.daily ? {} : ui.lastOpts); } },
       { label: 'Home', cls: 'alt', onClick: function () { show('home'); } }
     ]);
   });
@@ -976,7 +1083,7 @@
       if (s.wins[mode] == null) s.wins[mode] = 0;
       if (s.history.length > 50) s.history = s.history.slice(-50);
       if (won) {
-        var wasMed = isUnlocked('medium'), wasHard = isUnlocked('hard'), wasExt = isUnlocked('extreme');
+        var wasEasy = isUnlocked('easy'), wasMed = isUnlocked('medium'), wasHard = isUnlocked('hard'), wasExt = isUnlocked('extreme');
         s.wins[mode]++;
         var b = s.best[mode] || {};
         var newTime = !ui.daily && (b.time == null || time < b.time), newScore = !ui.daily && (b.score == null || G.score > b.score);
@@ -985,6 +1092,8 @@
         s.best[mode] = b;
         if (newTime) extra += '<div class="badge-new">New best time!</div> ';
         if (newScore && !newTime) extra += '<div class="badge-new">New best score!</div>';
+        if (!wasEasy && isUnlocked('easy')) { extra += '<div class="badge-unlock">Easy mode unlocked!</div>'; s.lastMode = 'easy'; }
+        if (mode === 'beginner' && !isUnlocked('easy')) extra += '<p>Beginner wins: ' + s.wins.beginner + '/' + E.UNLOCK_WINS + ' to unlock Easy</p>';
         if (!wasMed && isUnlocked('medium')) { extra += '<div class="badge-unlock">Medium mode unlocked!</div>'; s.lastMode = 'medium'; }
         if (!wasHard && isUnlocked('hard')) { extra += '<div class="badge-unlock">Hard mode unlocked!</div>'; s.lastMode = 'hard'; }
         if (mode === 'easy' && !isUnlocked('medium')) extra += '<p>Easy wins: ' + s.wins.easy + '/' + E.UNLOCK_WINS + ' to unlock Medium</p>';
@@ -1004,7 +1113,7 @@
     if (won) {
       sfx.win();
       openModal(bigIcon('trophy') + '<h2>Board cleared!</h2>' + grid + extra, [
-        { label: mode === 'practice' ? 'Play Easy' : ui.daily ? 'Play a normal round' : 'Next round', onClick: function () { startGame(mode === 'practice' ? 'easy' : ui.daily ? (isUnlocked(load().lastMode) ? load().lastMode : 'easy') : mode); } },
+        { label: mode === 'practice' ? 'Play Beginner' : ui.daily ? 'Play a normal round' : 'Next round', onClick: function () { startGame(mode === 'practice' ? 'beginner' : ui.daily ? (isUnlocked(load().lastMode) ? load().lastMode : 'beginner') : mode); } },
         { label: 'Home', cls: 'alt', onClick: function () { show('home'); } }
       ]);
     } else {
@@ -1014,7 +1123,7 @@
         boss: ['Boss not beaten', ui.boss ? 'It was <b>' + ui.boss.name + '</b>. Its groups: ' + (ui.boss.groups || []).map(function (g) { return Q.SERIES[g].name; }).join(', ') + '.' : ''] }[G.lossReason || 'tray'];
       openModal(bigIcon('tray', true) + '<h2>' + why[0] + '</h2><p>' + why[1] + '</p>' + grid + extra, [
         { label: 'Retry same board', onClick: function () { var o = {}; Object.keys(ui.opts).forEach(function (k) { o[k] = ui.opts[k]; }); o.seed = G.seed; o.shape = G.shape; startGame(mode, o); } },
-        { label: ui.daily ? 'Normal round' : 'New board', cls: 'alt', onClick: function () { startGame(ui.daily ? (isUnlocked(load().lastMode) ? load().lastMode : 'easy') : mode, ui.daily ? {} : ui.lastOpts); } },
+        { label: ui.daily ? 'Normal round' : 'New board', cls: 'alt', onClick: function () { startGame(ui.daily ? (isUnlocked(load().lastMode) ? load().lastMode : 'beginner') : mode, ui.daily ? {} : ui.lastOpts); } },
         { label: 'Home', cls: 'alt', onClick: function () { show('home'); } }
       ]);
     }
@@ -1032,12 +1141,7 @@
   refreshWeather();
   // Firebase loads only for players who signed in before, or when someone presses "Sign in"
   if (C && load().cloud) C.init().catch(function () { /* offline: keep playing as before */ });
-  if (C && !load().welcomed && location.protocol !== 'file:') setTimeout(function () {
-    openModal(bigIcon('flask') + '<h2>Welcome to Orgo-Go!</h2><p>Sign in with your Google (Gmail) account to save your progress and continue on any phone or computer.</p>', [
-      { label: GOOGLE_G + ' Sign in with Google', onClick: function () { var s = load(); s.welcomed = true; save(); doSignIn(); } },
-      { label: 'Play as guest', cls: 'alt', onClick: function () { var s = load(); s.welcomed = true; save(); toast('You can sign in later in Settings', 2200); } }
-    ]);
-  }, 400);
+  if (C && !(load().profile && load().profile.username) && !load().cloud) setTimeout(openWelcome, 400);
   window.addEventListener('online', function () { refreshWeather(); });
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { refreshWeather(); paintScenes(); } });
   // re-measure card text once the bundled font has loaded (sizes change slightly)
@@ -1046,6 +1150,6 @@
     document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', function () { if (current === 'game' && G) { renderBoard(); renderTray(); } });
   }
   // expose for debugging / automated tests
-  window.ChemSheep = { merge: mergeProgress, syncNow: syncNow, start: startGame, state: function () { return G; }, show: show, elapsed: elapsed, store: load, daily: dailyInfo, ui: ui,
+  window.ChemSheep = { render: function () { render(); }, merge: mergeProgress, syncNow: syncNow, start: startGame, state: function () { return G; }, show: show, elapsed: elapsed, store: load, daily: dailyInfo, ui: ui,
                        reload: function () { store = null; return load(); } };
 })();

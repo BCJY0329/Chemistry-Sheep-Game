@@ -14,6 +14,18 @@ SMARTS = {
 PAT = {k: Chem.MolFromSmarts(v) for k, v in SMARTS.items()}
 ORDER = ['alkene','alkyne','alcohol','carboxylic','ester','haloalkane','aldehyde','ketone','ether','acylchloride','amide','amine','nitrile']
 
+CIRCLE = {'alkene': [0,1], 'alkyne': [0,1], 'alcohol': [0], 'carboxylic': [0,1,2], 'ester': [1,2,3], 'haloalkane': [1],
+          'aldehyde': [0,1], 'ketone': [1,2], 'ether': [0], 'acylchloride': [0,1,2], 'amide': [0,1,2], 'amine': [0], 'nitrile': [0,1]}
+def marks(m):
+    mh = Chem.AddHs(m); n = m.GetNumAtoms(); out = {}
+    for k in ORDER:
+        seen = []
+        for match in mh.GetSubstructMatches(PAT[k]):
+            atoms = sorted(set(match[i] for i in CIRCLE[k] if match[i] < n))
+            if atoms and atoms not in seen: seen.append(atoms)
+        if seen: out[k] = seen
+    return out
+
 def groups(m):
     mh = Chem.AddHs(m)
     g = [k for k in ORDER if mh.HasSubstructMatch(PAT[k])]
@@ -81,7 +93,7 @@ BOSS = [
 boss_out = []
 for name, smi, f, want, tier in BOSS:
     m, _, g = check(smi, f, want, name)
-    boss_out.append({'name': name, 'formula': f, 'groups': [x for x in ORDER if x in g], 'tier': tier, 'mol': coords(m)})
+    boss_out.append({'name': name, 'formula': f, 'groups': [x for x in ORDER if x in g], 'tier': tier, 'mol': coords(m), 'marks': marks(m)})
 
 # ---------------- Question compounds (IUPAC names as used in SK025) ----------------
 # name, smiles, condensed (notation as data.js: _ for subscript), series, alcohol class
@@ -136,6 +148,12 @@ for row in COMP:
     if series == 'amine':
         n = [a for a in m.GetAtoms() if a.GetSymbol() == 'N'][0]
         d['cls'] = {1:'primary',2:'secondary',3:'tertiary'}[n.GetDegree()]
+        d['nC'] = n.GetDegree()
+    if series == 'alcohol':
+        o = [a for a in m.GetAtoms() if a.GetSymbol() == 'O'][0]
+        c = o.GetNeighbors()[0]
+        d['nC'] = sum(1 for x in c.GetNeighbors() if x.GetSymbol() == 'C')
+        assert d['cls'] == {1:'primary',2:'secondary',3:'tertiary'}[d['nC']], d['name']
     comp_out.append(d)
 
 # verify condensed formula atom counts with a tiny parser

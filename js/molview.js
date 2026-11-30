@@ -33,6 +33,20 @@
     var gap = fs * 0.62;
 
     var out = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" width="' + W + '" height="' + H + '" role="img" aria-label="' + esc(o.title || 'Chemical structure') + '">';
+    // circled functional groups (boss answers): [{ atoms: [i, j], color }]
+    (o.marks || []).forEach(function (mk) {
+      var pts = mk.atoms.map(function (i) { return P[i]; }), pad = fs * 0.95;
+      var cx = 0, cy = 0; pts.forEach(function (q) { cx += q[0]; cy += q[1]; }); cx /= pts.length; cy /= pts.length;
+      var st = 'fill="' + mk.color + '" fill-opacity=".16" stroke="' + mk.color + '" stroke-width="2.4"';
+      if (pts.length === 2) {
+        var dx = pts[1][0] - pts[0][0], dy = pts[1][1] - pts[0][1], half = Math.sqrt(dx * dx + dy * dy) / 2;
+        var ang = Math.atan2(dy, dx) * 180 / Math.PI;
+        out += '<ellipse cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" rx="' + (half + pad).toFixed(1) + '" ry="' + (pad * 0.95).toFixed(1) + '" transform="rotate(' + ang.toFixed(1) + ' ' + cx.toFixed(1) + ' ' + cy.toFixed(1) + ')" ' + st + '/>';
+      } else {
+        var r = 0; pts.forEach(function (q) { r = Math.max(r, Math.sqrt((q[0] - cx) * (q[0] - cx) + (q[1] - cy) * (q[1] - cy))); });
+        out += '<circle cx="' + cx.toFixed(1) + '" cy="' + cy.toFixed(1) + '" r="' + (r + pad).toFixed(1) + '" ' + st + '/>';
+      }
+    });
     out += '<g stroke="#17323a" stroke-width="' + Math.max(1.4, s * 0.045).toFixed(2) + '" stroke-linecap="round">';
     function line(x1, y1, x2, y2) { out += '<line x1="' + x1.toFixed(1) + '" y1="' + y1.toFixed(1) + '" x2="' + x2.toFixed(1) + '" y2="' + y2.toFixed(1) + '"/>'; }
     B.forEach(function (b) {
