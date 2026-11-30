@@ -303,6 +303,8 @@ body.in-game .tabbar { display: none; }
 .sc-bub { animation: sc-bub 1.6s ease-in infinite; animation-delay: var(--l, 0s); }
 @keyframes sc-steam { 0% { transform: translateY(0); opacity: 0; } 30% { opacity: .85; } 100% { transform: translateY(-12px); opacity: 0; } }
 .sc-steam { animation: sc-steam 2.6s ease-out infinite; animation-delay: var(--l, 0s); }
+.labid .badge-ico img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
+.btn .g-logo { vertical-align: -3px; margin-right: 6px; background: #fff; border-radius: 50%; padding: 2px; box-sizing: content-box; }
 /* ---------- ? blocks ---------- */
 .t-q { --tc: #e0a62e; --tbg: #fbeed0; --tdk: #a8781c; }
 .tile.t-q { background: repeating-linear-gradient(135deg, #fff8e6 0 10px, #fbeed0 10px 20px); border-color: #d6a84a; box-shadow: 0 4px 0 0 #edd49a, 0 4px 0 1.5px #d6a84a, 1px 7px 8px rgba(23,50,58,.18); }

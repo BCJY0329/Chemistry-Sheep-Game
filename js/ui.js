@@ -61,6 +61,7 @@
     flame: '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="flame" d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-4-1-6 1-10z" fill="#F2A23B"/></svg>'
   };
   function ico(name) { return '<i class="ico">' + ICON[name] + '</i>'; }
+  var GOOGLE_G = '<svg class="g-logo" viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.6 13.3l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.1 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.4 5.8c4.3-4 6.9-9.9 6.9-17.2z"/><path fill="#FBBC05" d="M10.5 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.6 10.7l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.4-5.8c-2.1 1.4-4.8 2.3-8.5 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/></svg>';
   function fillIcons(root) { (root || document).querySelectorAll('i.ico[data-ico]').forEach(function (n) { n.innerHTML = ICON[n.getAttribute('data-ico')] || ''; }); }
 
   function $(s, r) { return (r || document).querySelector(s); }
@@ -91,7 +92,83 @@
     store.lastMode = store.lastMode || 'easy';
     return store;
   }
-  function save() { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* storage unavailable */ } }
+  function save() {
+    try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* storage unavailable */ }
+    schedulePush();
+  }
+
+  /* ---------------- Account & cloud save ----------------
+     Only progress is synced (never sound, weather location or other device settings).
+     Merging keeps the best of both copies, so playing offline on two devices loses nothing important. */
+  var C = window.OrgoCloud, SYNC_KEYS = ['wins', 'best', 'history', 'xp', 'streak', 'daily', 'mastery'];
+  function progressOf(s) { var o = {}; SYNC_KEYS.forEach(function (k) { o[k] = s[k]; }); return JSON.parse(JSON.stringify(o)); }
+  function mergeProgress(a, b) {
+    if (!b) return a; if (!a) return b;
+    var m = {};
+    m.wins = {}; Object.keys(Object.assign({}, a.wins, b.wins)).forEach(function (k) { m.wins[k] = Math.max((a.wins || {})[k] || 0, (b.wins || {})[k] || 0); });
+    m.best = {}; Object.keys(Object.assign({}, a.best, b.best)).forEach(function (k) {
+      var x = (a.best || {})[k] || {}, y = (b.best || {})[k] || {}, r = {};
+      var ts = [x.time, y.time].filter(function (v) { return v != null; }), sc = [x.score, y.score].filter(function (v) { return v != null; });
+      if (ts.length) r.time = Math.min.apply(null, ts); if (sc.length) r.score = Math.max.apply(null, sc);
+      m.best[k] = r;
+    });
+    var seen = {}; m.history = (a.history || []).concat(b.history || []).filter(function (h) { var key = h.date + '|' + h.mode + '|' + h.score; if (seen[key]) return false; seen[key] = 1; return true; })
+      .sort(function (p, q) { return p.date - q.date; }).slice(-50);
+    m.xp = Math.max(a.xp || 0, b.xp || 0);
+    var sa = a.streak || { days: 0, last: null }, sb = b.streak || { days: 0, last: null };
+    m.streak = (sa.last || '') > (sb.last || '') ? sa : (sb.last || '') > (sa.last || '') ? sb : { days: Math.max(sa.days, sb.days), last: sa.last };
+    var da = (a.daily || {}).done || '', db = (b.daily || {}).done || ''; m.daily = { done: (da > db ? da : db) || null };
+    m.mastery = {}; Object.keys(Object.assign({}, a.mastery, b.mastery)).forEach(function (k) { m.mastery[k] = Math.max((a.mastery || {})[k] || 0, (b.mastery || {})[k] || 0); });
+    return m;
+  }
+  var pushTimer = null, syncing = false;
+  function schedulePush() {
+    if (!C || !C.user() || syncing) return;
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(function () { C.push(progressOf(store)).catch(function (e) { cloudError = C.explain(e); }); }, 1500);
+  }
+  var cloudError = '';
+  function syncNow(first) {
+    if (!C.user()) return Promise.resolve();
+    syncing = true;
+    return C.pull().then(function (remote) {
+      var merged = mergeProgress(progressOf(load()), remote);
+      SYNC_KEYS.forEach(function (k) { store[k] = merged[k]; });
+      syncing = false; save();
+      return C.push(merged);
+    }).then(function () {
+      cloudError = '';
+      if (first) toast('Signed in as ' + firstName() + ' – progress saved to your account', 2400);
+      if (current === 'home') renderHome();
+    }).catch(function (e) { syncing = false; cloudError = C.explain(e); if (first) toast(cloudError, 3600); });
+  }
+  function firstName() { var u = C && C.user(); return u ? (u.displayName || u.email || 'you').split(' ')[0] : ''; }
+  function doSignIn() {
+    var s = load(); s.cloud = true; save();          // so a full-page (redirect) sign-in is picked up after the reload
+    toast('Opening Google sign-in…', 2500);
+    return C.signIn().catch(function (e) {
+      if (!C.user()) { load().cloud = false; save(); }
+      if (e && (e.code === 'auth/popup-closed-by-user' || e.code === 'auth/cancelled-popup-request')) return;
+      toast(C.explain(e), 4200);
+    });
+  }
+  function doSignOut() {
+    C.signOut().then(function () {
+      // clear this device's progress so the next person who signs in here starts fresh; it is safe in the account
+      clearTimeout(pushTimer);
+      var keepWeather = store.weather, keepMuted = store.muted;
+      try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
+      store = null; var s = load(); s.weather = keepWeather; s.muted = keepMuted; s.welcomed = true; s.cloud = false;
+      try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* ignore */ }
+      toast('Signed out. Your progress stays in your Google account.', 2600);
+      show('home');
+    });
+  }
+  if (C) C.onChange(function (u) {
+    var s = load();
+    if (u) { s.cloud = true; s.welcomed = true; try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* ignore */ } syncNow(!s.cloudSeen || s.cloudSeen !== u.uid); s.cloudSeen = u.uid; }
+    if (current === 'home') renderHome();
+  });
   function isUnlocked(mode) {
     var s = load();
     if (mode === 'medium') return s.wins.easy >= E.UNLOCK_WINS;
@@ -230,7 +307,9 @@
   function renderHome() {
     var s = load(), r = rankInfo(s.xp), days = streakNow();
     var pct = r.next ? Math.round((s.xp - r.from) / (r.next - r.from) * 100) : 100;
-    $('#labid').innerHTML = '<div class="badge-ico">' + ico('flask') + '</div><div class="mid"><div class="eyebrow">Lab ID · Level ' + r.level + '</div>' +
+    var who = C && C.user() ? firstName() : '';
+    $('#labid').innerHTML = '<div class="badge-ico">' + (C && C.user() && C.user().photoURL ? '<img src="' + C.user().photoURL + '" alt="" referrerpolicy="no-referrer">' : ico('flask')) + '</div>' +
+      '<div class="mid"><div class="eyebrow">Lab ID · Level ' + r.level + (who ? ' · ' + who.replace(/</g, '') : ' · Guest') + '</div>' +
       '<h3>' + r.name + '</h3><div class="xpbar"><i style="width:' + pct + '%"></i></div>' +
       '<div class="xp-txt">' + (r.next ? s.xp + ' / ' + r.next + ' XP to ' + r.nextName : s.xp + ' XP · top rank!') + '</div></div>' +
       '<div class="streak' + (days ? '' : ' off') + '" title="Days in a row you have played">' + ico('flame') + '<b>' + days + '</b><small>DAY' + (days === 1 ? '' : 'S') + '</small></div>';
@@ -296,7 +375,13 @@
   }
   function openSettings() {
     var s = load(), inst = window.OrgoInstall && window.OrgoInstall.available();
-    var m = openModal(bigIcon('gear') + '<h2>Settings</h2><div class="set-list">' +
+    var u = C && C.user();
+    var acct = u ? '<div class="set-row">' + ico('learn') + '<div><b>Signed in as ' + (u.displayName || '').replace(/</g, '') + '</b><small>' + (u.email || '').replace(/</g, '') +
+        (cloudError ? ' · ' + cloudError : ' · progress saved to your account') + '</small></div></div><button class="btn small alt" id="btn-signout">Sign out</button>'
+      : location.protocol === 'file:' ? '<div class="set-row">' + ico('learn') + '<div><b>Guest</b><small>Google sign-in works on the online version (the GitHub Pages link)</small></div></div>'
+      : '<div class="set-row">' + ico('learn') + '<div><b>Guest</b><small>Sign in to save your progress and play on any device</small></div></div>' +
+        '<button class="btn small" id="btn-signin">' + GOOGLE_G + ' Sign in with Google</button>';
+    var m = openModal(bigIcon('gear') + '<h2>Settings</h2><div class="set-list">' + acct +
       '<div class="set-row">' + ico('sound') + '<div><b>Sound</b><small>Game sound effects</small></div><button class="switch' + (s.muted ? '' : ' on') + '" id="sw-sound" aria-label="Sound"></button></div>' +
       '<div class="set-row">' + ico('sun') + '<div><b>Real weather in the window</b><small id="wx-desc">' + weatherDesc() + '</small></div><button class="switch' + (s.weather.on ? ' on' : '') + '" id="sw-wx" aria-label="Real weather"></button></div>' +
       (s.weather.on ? '<button class="btn small alt" id="wx-city">' + ico('pin') + ' Change location</button>' : '') +
@@ -308,6 +393,11 @@
       else askWeather();
     });
     var c = $('#wx-city', m); if (c) c.addEventListener('click', askCity);
+    var si = $('#btn-signin', m); if (si) si.addEventListener('click', function () { closeModal(); doSignIn(); });
+    var so = $('#btn-signout', m); if (so) so.addEventListener('click', function () {
+      openModal(bigIcon('learn') + '<h2>Sign out?</h2><p>Your progress is saved in your Google account. This device will start fresh until someone signs in again.</p>', [
+        { label: 'Sign out', onClick: doSignOut }, { label: 'Cancel', cls: 'alt', onClick: openSettings }]);
+    });
     var ib = $('#btn-install', m); if (ib) ib.addEventListener('click', function () { closeModal(); window.OrgoInstall.prompt(); });
   }
   $('#btn-settings').addEventListener('click', openSettings);
@@ -940,6 +1030,14 @@
   $('#btn-pause').innerHTML = ICON.pause;
   show('home');
   refreshWeather();
+  // Firebase loads only for players who signed in before, or when someone presses "Sign in"
+  if (C && load().cloud) C.init().catch(function () { /* offline: keep playing as before */ });
+  if (C && !load().welcomed && location.protocol !== 'file:') setTimeout(function () {
+    openModal(bigIcon('flask') + '<h2>Welcome to Orgo-Go!</h2><p>Sign in with your Google (Gmail) account to save your progress and continue on any phone or computer.</p>', [
+      { label: GOOGLE_G + ' Sign in with Google', onClick: function () { var s = load(); s.welcomed = true; save(); doSignIn(); } },
+      { label: 'Play as guest', cls: 'alt', onClick: function () { var s = load(); s.welcomed = true; save(); toast('You can sign in later in Settings', 2200); } }
+    ]);
+  }, 400);
   window.addEventListener('online', function () { refreshWeather(); });
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { refreshWeather(); paintScenes(); } });
   // re-measure card text once the bundled font has loaded (sizes change slightly)
@@ -948,6 +1046,6 @@
     document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', function () { if (current === 'game' && G) { renderBoard(); renderTray(); } });
   }
   // expose for debugging / automated tests
-  window.ChemSheep = { start: startGame, state: function () { return G; }, show: show, elapsed: elapsed, store: load, daily: dailyInfo, ui: ui,
+  window.ChemSheep = { merge: mergeProgress, syncNow: syncNow, start: startGame, state: function () { return G; }, show: show, elapsed: elapsed, store: load, daily: dailyInfo, ui: ui,
                        reload: function () { store = null; return load(); } };
 })();

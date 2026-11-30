@@ -1,0 +1,12 @@
+rules_version = '2';
+// Orgo-Go!: each player can only read and write their own progress document, users/{their uid}.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['p', 'name', 'v', 'updatedAt'])
+        && request.resource.data.p is map;
+    }
+  }
+}
