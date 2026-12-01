@@ -8,12 +8,12 @@
 (function (root) {
   'use strict';
   var CONFIG = {
-    apiKey: 'AIzaSyCV2Mqgx1VdU3OF5LxEDiSiKj7jki57Pqg',
-    authDomain: 'orgo-go-5a04b.firebaseapp.com',
-    projectId: 'orgo-go-5a04b',
-    storageBucket: 'orgo-go-5a04b.firebasestorage.app',
-    messagingSenderId: '413651160334',
-    appId: '1:413651160334:web:73ec046cdec83f58421b5f'
+    apiKey: 'AIzaSyBw_MednB4GyOJtkTgbRElX94bTeBzI97o',
+    authDomain: 'orgo-go-d178a.firebaseapp.com',
+    projectId: 'orgo-go-d178a',
+    storageBucket: 'orgo-go-d178a.firebasestorage.app',
+    messagingSenderId: '728174918418',
+    appId: '1:728174918418:web:e7a1e985465ec0b74a11cb'
   };
   var SDK = 'https://www.gstatic.com/firebasejs/10.14.1/';
   var auth = null, db = null, loading = null, user = null, listeners = [];
