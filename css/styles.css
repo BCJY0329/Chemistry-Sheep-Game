@@ -428,3 +428,34 @@ body.in-game .tabbar { display: none; }
 
 
 .bt-wait .result-grid { width: 100%; margin: 8px 0 2px; }
+
+/* ---------- Plushie shelf ---------- */
+.shelf { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px 4px; }
+.pjar { border: 0; background: none; padding: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; min-width: 0; }
+.pjar svg { display: block; max-width: 100%; height: auto; }
+.pj-name { font-size: 10.5px; font-weight: 800; color: var(--ink); line-height: 1.15; text-align: center; min-height: 2.3em; display: flex; align-items: center; }
+.pjar.st0 .pj-name { color: var(--muted); }
+.pj-pips { display: flex; gap: 3px; } .pj-pips i { width: 9px; height: 4px; border-radius: 2px; background: #d9d2c4; } .pj-pips i.on { background: var(--accent); }
+.pjar.st4 .pj-pips i.on { background: #e0a31a; }
+.pjar.crack svg { animation: jarshake .55s ease-in-out 2; }
+.pjar.shatter svg { animation: jarfree .9s cubic-bezier(.3,1.6,.5,1); }
+.jar.free .plush-free { animation: plushbob 2.6s ease-in-out infinite; transform-origin: 50% 90%; }
+.jar .spark { animation: twinkle 1.8s ease-in-out infinite; transform-origin: center; transform-box: fill-box; } .jar .spark.s2 { animation-delay: .9s; }
+@keyframes jarshake { 0%,100% { transform: none; } 20% { transform: rotate(-5deg); } 40% { transform: rotate(5deg); } 60% { transform: rotate(-3deg); } 80% { transform: rotate(2deg); } }
+@keyframes jarfree { 0% { transform: scale(.6); opacity: .2; } 100% { transform: none; opacity: 1; } }
+@keyframes plushbob { 0%,100% { transform: none; } 50% { transform: translateY(-2.5px) rotate(-2deg); } }
+@keyframes twinkle { 0%,100% { opacity: .2; transform: scale(.6); } 50% { opacity: 1; transform: scale(1); } }
+.pj-big { display: flex; justify-content: center; margin: -4px 0 4px; }
+.pj-stage { font-size: 13px; color: var(--muted); font-weight: 700; margin: -4px 0 6px; } .pj-stage b { color: var(--accent-tx); }
+@media (prefers-reduced-motion: reduce) { .pjar svg, .jar .plush-free, .jar .spark { animation: none !important; } }
+
+/* ---------- Notes pictures ---------- */
+.note-pics { display: grid; gap: 10px; margin-top: 10px; }
+.npic { margin: 0; border: 1.5px solid #e6dccb; border-radius: 14px; background: #fff; overflow: hidden; }
+.npic-img { display: flex; justify-content: center; align-items: center; padding: 10px 8px 4px; }
+.npic-img img { display: block; max-width: 100%; max-height: 180px; height: auto; }
+.npic figcaption { display: grid; gap: 2px; padding: 6px 12px 10px; font-size: 13.5px; text-align: center; }
+.npic-kind { font-size: 11px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.npic-fg { font-weight: 700; color: var(--ink); } .npic-fg small { color: var(--muted); font-weight: 600; font-size: 12px; }
+.npic-fg i { display: inline-block; width: 14px; height: 10px; border-radius: 3px; background: #ffd96b; margin-right: 6px; vertical-align: 0; }
+.npic-name b { color: var(--accent-tx); }

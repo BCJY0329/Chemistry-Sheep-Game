@@ -103,7 +103,7 @@
   /* ---------------- Account & cloud save ----------------
      Only progress is synced (never sound, weather location or other device settings).
      Merging keeps the best of both copies, so playing offline on two devices loses nothing important. */
-  var C = window.OrgoCloud, SYNC_KEYS = ['wins', 'best', 'history', 'xp', 'streak', 'daily', 'mastery', 'snap', 'battle'];
+  var PL = window.Plush, C = window.OrgoCloud, SYNC_KEYS = ['wins', 'best', 'history', 'xp', 'streak', 'daily', 'mastery', 'snap', 'battle'];
   function progressOf(s) { var o = {}; SYNC_KEYS.forEach(function (k) { o[k] = s[k]; }); return JSON.parse(JSON.stringify(o)); }
   function mergeProgress(a, b) {
     if (!b) return a; if (!a) return b;
@@ -373,13 +373,18 @@
 
     renderSnapCard();
     renderModeSeg();
-    var shelf = $('#shelf'), got = 0;
+    /* Plushie shelf: each series' plushie is trapped in glass that cracks as you clear its sets */
+    var shelf = $('#shelf'), free = 0, seen = s.plushSeen = s.plushSeen || {}, changed = false;
     shelf.innerHTML = D.SERIES.map(function (sr) {
-      var c = s.mastery[sr.id] || 0, l = level(c); if (c) got++;
-      return '<button class="tube l' + l + '" data-series="' + sr.id + '" aria-label="' + sr.name + (c ? ', cleared ' + c + ' times' : ', not collected yet') + '">' +
-        '<span class="glass"><span class="liq"></span></span><span class="sym">' + (c ? SYMBOL[sr.id] : '?') + '</span></button>';
+      var c = s.mastery[sr.id] || 0, st = PL.stage(c), was = seen[sr.id] || 0, anim = '';
+      if (st >= 4) free++;
+      if (st > was) { anim = st >= 4 ? ' shatter' : ' crack'; seen[sr.id] = st; changed = true; }
+      return '<button class="pjar st' + st + anim + '" data-series="' + sr.id + '" aria-label="' + sr.name + ' plushie, ' + PL.STAGES[st].name + '">' +
+        PL.jar(sr.id, st, 64) + '<span class="pj-name">' + sr.name + '</span><span class="pj-pips">' +
+        [1, 2, 3, 4].map(function (k) { return '<i class="' + (st >= k ? 'on' : '') + '"></i>'; }).join('') + '</span></button>';
     }).join('');
-    $('#shelf-count').textContent = got + ' / ' + D.SERIES.length + ' collected';
+    if (changed) save();
+    $('#shelf-count').textContent = free + ' / ' + D.SERIES.length + ' freed';
   }
   function renderModeSeg() {
     var s = load(), sel = isUnlocked(s.lastMode) ? s.lastMode : 'beginner';
@@ -409,12 +414,14 @@
   $('#btn-play').addEventListener('click', function () { var m = load().lastMode; startGame(isUnlocked(m) ? m : 'beginner'); });
   $('#shelf').addEventListener('click', function (e) {
     var b = e.target.closest('[data-series]'); if (!b) return;
-    var sr = SERIES_BY_ID[b.getAttribute('data-series')], c = load().mastery[sr.id] || 0;
-    if (!c) {
-      openModal(bigIcon('tubes') + '<h2>Not collected yet</h2><p>Clear a full set of this series (Name, Group, Formula and Example) in any round to collect it.</p>', [{ label: 'OK' }]);
-      return;
-    }
-    openModal(bigIcon('tubes') + '<h2>' + sr.name + '</h2><p>Cleared ' + c + ' time' + (c === 1 ? '' : 's') + (c < 3 ? ' · ' + (3 - c) + ' more to fill the tube' : ' · tube full!') + '</p>' +
+    var sr = SERIES_BY_ID[b.getAttribute('data-series')], c = load().mastery[sr.id] || 0, st = PL.stage(c), an = PL.ANIMALS[sr.id];
+    var next = PL.STAGES[st + 1], left = next ? next.min - c : 0;
+    openModal('<div class="pj-big st' + st + '">' + PL.jar(sr.id, st, 150) + '</div>' +
+      '<h2>' + (st >= 4 ? 'The ' + an.name + ' is free!' : sr.name + ' plushie') + '</h2>' +
+      '<div class="pj-stage"><b>' + PL.STAGES[st].name + '</b> · ' + sr.name + ' sets cleared: ' + c + '</div>' +
+      '<p>' + (st >= 4 ? 'You know the ' + sr.name.toLowerCase() + ' series so well that the glass shattered. Your ' + an.name + ' plushie is yours!'
+        : c === 0 ? 'Something is trapped inside this frosted glass… Clear a full set of ' + sr.name.toLowerCase() + ' cards in any round to crack it.'
+        : 'Clear ' + left + ' more ' + sr.name.toLowerCase() + ' set' + (left === 1 ? '' : 's') + ' to ' + (st + 1 >= 4 ? 'shatter the glass and free the plushie.' : 'break the glass further.')) + '</p>' +
       '<div class="result-grid"><div><small>Functional group</small><b>' + D.fmt(sr.fg) + '</b></div><div><small>General formula</small><b>' + D.fmt(sr.gf) + '</b></div></div>' +
       '<p>Examples: ' + sr.ex.map(function (x) { return '<b>' + D.fmt(x[0]) + '</b> (' + x[1] + ')'; }).join(', ') + '</p>', [{ label: 'OK' }]);
   });
@@ -779,6 +786,16 @@
 
   /* ---------------- Notes ---------------- */
   var notesDone = false;
+  var KIND_LABEL = { skeletal: 'Skeletal formula', structural: 'Structural formula', condensed: 'Condensed formula' };
+  function notePics(sr) {   // structure pictures with the functional group highlighted (js/notespics.js)
+    var pics = (window.NOTES_PICS || {})[sr.id] || [];
+    if (!pics.length) return '';
+    return '<div class="note-pics">' + pics.map(function (p) {
+      return '<figure class="npic"><div class="npic-img"><img src="' + p.f + '" alt="' + KIND_LABEL[p.k] + ' of ' + p.n + ' with the ' + p.g + ' highlighted" loading="lazy"></div>' +
+        '<figcaption><span class="npic-kind">' + KIND_LABEL[p.k] + '</span><span class="npic-fg"><i></i>' + p.g + ' <small>(' + sr.name.toLowerCase() + ')</small></span>' +
+        '<span class="npic-name">Example: <b>' + p.n + '</b></span></figcaption></figure>';
+    }).join('') + '</div>';
+  }
   function renderNotes() {
     if (notesDone) return; notesDone = true;
     var list = $('#notes-list');
@@ -787,7 +804,7 @@
       list.appendChild(el('<div class="note" id="note-' + s.id + '"><h3>' + (i + 1) + '. ' + s.name + (s.aka ? ' <small>/ ' + s.aka.charAt(0).toUpperCase() + s.aka.slice(1) + '</small>' : '') + '</h3>' +
         '<div class="note-row t-fg"><span>Functional group</span><b>' + D.fmt(s.fg) + '</b></div>' +
         '<div class="note-row t-gf"><span>General formula</span><b>' + D.fmt(s.gf) + '</b></div>' +
-        '<div class="note-row t-ex"><span>Examples</span><div>' + ex + '</div></div></div>'));
+        '<div class="note-row t-ex"><span>Examples</span><div>' + ex + '</div></div>' + notePics(s) + '</div>'));
     });
   }
 
@@ -818,7 +835,7 @@
     { t: 'Modes, rank and streak', h: '<ul><li><b>Beginner:</b> 3 of the 16 series – match only Name, Functional group and Example.</li>' +
       '<li><b>Easy:</b> 5 series – from Easy onwards each set has 4 cards: Name, Functional group, General formula and Example.</li><li><b>Medium:</b> 9 series – unlock by winning 3 Easy rounds.</li>' +
       '<li><b>Hard:</b> 13 of the 16 series – unlock by winning 3 Medium rounds.</li><li><b>Extreme:</b> all 16 series plus ? question blocks – unlock by winning 3 Hard rounds.</li></ul><p>Every round earns XP for your Lab ID rank. Play every day to grow your streak, ' +
-      'try <b>Today\'s Experiment</b> (a different twist every day) for bonus points, and fill the <b>Specimen shelf</b> by clearing each series.</p>' +
+      'try <b>Today\'s Experiment</b> (a different twist every day) for bonus points, and free the plushies on the <b>Plushie shelf</b> – each series\' glass cracks a little more every time you clear one of its sets.</p>' +
       '<div class="btns" style="margin-top:14px"><button class="btn" id="tut-practice">Try a practice round</button></div>' }
   ];
   var tutIdx = 0;
@@ -1291,10 +1308,10 @@
     var s = load(); if (!SERIES_BY_ID[seriesId]) return;
     s.mastery[seriesId] = (s.mastery[seriesId] || 0) + 1; save();
     var n = s.mastery[seriesId];
-    if (n === 1) ui.newSpecimens.push(SERIES_BY_ID[seriesId].name);
+    if (PL.stage(n) !== PL.stage(n - 1)) ui.newSpecimens.push(PL.stage(n) >= 4 ? 'the ' + PL.ANIMALS[seriesId].name + ' is free!' : SERIES_BY_ID[seriesId].name + ' glass cracked');
     if (G.status !== 'playing') return;
-    if (n === 1) setTimeout(function () { toast('New specimen collected: ' + SERIES_BY_ID[seriesId].name + '!', 2000); }, 300);
-    else if (n === 3) setTimeout(function () { toast(SERIES_BY_ID[seriesId].name + ' tube is full!', 2000); }, 300);
+    var st = PL.stage(n), nm = SERIES_BY_ID[seriesId].name;
+    if (PL.stage(n - 1) !== st) setTimeout(function () { toast(st >= 4 ? 'The ' + nm + ' glass shattered – the ' + PL.ANIMALS[seriesId].name + ' plushie is free!' : 'Crack! The ' + nm + ' glass is breaking…', 2200); }, 300);
   }
 
   /* ---------- Undo (unlimited, +20 s and −10 points each) ---------- */
@@ -1420,7 +1437,7 @@
         if (!wasExt && isUnlocked('extreme')) { extra += '<div class="badge-unlock">Extreme mode unlocked!</div>'; s.lastMode = 'extreme'; }
       }
     }
-    if (ui.newSpecimens.length) extra += '<div class="badge-unlock">New on your specimen shelf: ' + ui.newSpecimens.join(', ') + '</div>';
+    if (ui.newSpecimens.length) extra += '<div class="badge-unlock">Plushie shelf: ' + ui.newSpecimens.join(', ') + '</div>';
     var after = rankInfo(s.xp);
     if (after.level > before.level) extra += '<div class="badge-unlock">Promoted to ' + after.name + '!</div>';
     save();
