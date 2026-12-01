@@ -76,9 +76,9 @@
   function yesterdayKey() { var d = new Date(); d.setDate(d.getDate() - 1); return dayKey(d); }
 
   /* ---------------- Storage (this device only) ---------------- */
-  var KEY = 'chemsheep.proto';
+  var KEY = 'chemsheep.proto', store = null;
   /* PROTOTYPE: start from the real game's progress the first time */
-  try { if (!localStorage.getItem(KEY) && localStorage.getItem('chemsheep.v1')) localStorage.setItem(KEY, localStorage.getItem('chemsheep.v1')); } catch (e) {}, store = null;
+  try { if (!localStorage.getItem(KEY) && localStorage.getItem('chemsheep.v1')) localStorage.setItem(KEY, localStorage.getItem('chemsheep.v1')); } catch (e) {}
   function load() {
     if (store) return store;
     try { store = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { store = {}; }
