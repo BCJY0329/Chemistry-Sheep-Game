@@ -8,12 +8,12 @@
 (function (root) {
   'use strict';
   var CONFIG = {
-    apiKey: 'AIzaSyCV2Mqgx1VdU3OF5LxEDiSiKj7jki57Pqg',
-    authDomain: 'orgo-go-5a04b.firebaseapp.com',
-    projectId: 'orgo-go-5a04b',
-    storageBucket: 'orgo-go-5a04b.firebasestorage.app',
-    messagingSenderId: '413651160334',
-    appId: '1:413651160334:web:73ec046cdec83f58421b5f'
+    apiKey: 'AIzaSyBw_MednB4GyOJtkTgbRElX94bTeBzI97o',
+    authDomain: 'orgo-go-d178a.firebaseapp.com',
+    projectId: 'orgo-go-d178a',
+    storageBucket: 'orgo-go-d178a.firebasestorage.app',
+    messagingSenderId: '728174918418',
+    appId: '1:728174918418:web:e7a1e985465ec0b74a11cb'
   };
   var SDK = 'https://www.gstatic.com/firebasejs/10.14.1/';
   var auth = null, db = null, loading = null, user = null, listeners = [];
@@ -72,6 +72,59 @@
     return ref(user.uid).set(doc).then(function () { return true; });
   }
 
+  /* ---------- Battle (1 vs 1) ----------
+     battles/{id}: { status: waiting | playing | done | cancelled, t, seed, cols, aspect,
+                     p1, p2: { uid, name, cls }, prog: { uid: sets }, seen: { uid: ms },
+                     result: { uid: { time, lost } }, winner: uid | null }            */
+  var WAIT_FRESH_MS = 45000;
+  function battles() { return db.collection('battles'); }
+  function findBattle(me) {
+    var cutoff = Date.now() - WAIT_FRESH_MS;
+    return battles().where('status', '==', 'waiting').limit(10).get().then(function (qs) {
+      var cands = qs.docs.filter(function (d) { var x = d.data(); return x.p1 && x.p1.uid !== me.uid && (x.t || 0) > cutoff; });
+      function tryJoin(i) {
+        if (i >= cands.length) return create();
+        var ref = cands[i].ref;
+        return db.runTransaction(function (tx) {
+          return tx.get(ref).then(function (d) {
+            var x = d.exists ? d.data() : null;
+            if (!x || x.status !== 'waiting' || (x.t || 0) < cutoff) throw new Error('taken');
+            var up = { status: 'playing', p2: me }; up['seen.' + me.uid] = Date.now();
+            tx.update(ref, up);
+          });
+        }).then(function () { return { id: ref.id, role: 'p2' }; }, function () { return tryJoin(i + 1); });
+      }
+      function create() {
+        var ref = battles().doc(), seen = {}; seen[me.uid] = Date.now();   // seen = last heartbeat of each player
+        return ref.set({ status: 'waiting', t: Date.now(), seed: Math.floor(Math.random() * 1e9), cols: 6, aspect: 1.15,
+          p1: me, p2: null, prog: {}, seen: seen, result: {}, winner: null })
+          .then(function () { return { id: ref.id, role: 'p1' }; });
+      }
+      return tryJoin(0);
+    });
+  }
+  function watchBattle(id, cb, onErr) { return battles().doc(id).onSnapshot(function (d) { cb(d.exists ? d.data() : null); }, onErr); }
+  function updateBattle(id, fields) { return battles().doc(id).update(fields); }
+  /* First finisher (or the survivor when the other leaves or fills their tray) becomes the winner */
+  function finishBattle(id, myUid, oppUid, res) {
+    var ref = battles().doc(id);
+    return db.runTransaction(function (tx) {
+      return tx.get(ref).then(function (d) {
+        var x = d.data(), up = {};
+        up['result.' + myUid] = res;
+        if (!x.winner) { up.winner = res.lost ? oppUid : myUid; up.status = 'done'; }
+        tx.update(ref, up);
+        return x.winner || up.winner;
+      });
+    });
+  }
+  function cancelBattle(id) {
+    var ref = battles().doc(id);
+    return db.runTransaction(function (tx) {
+      return tx.get(ref).then(function (d) { if (d.exists && d.data().status === 'waiting') tx.update(ref, { status: 'cancelled' }); return d.exists ? d.data().status : null; });
+    });
+  }
+
   /* Friendly messages for the errors players can actually hit */
   function explain(e) {
     var c = (e && (e.code || e.message)) || '';
@@ -84,6 +137,7 @@
     return 'Something went wrong (' + c + '). Please try again.';
   }
 
-  root.OrgoCloud = { init: init, onChange: onChange, signIn: signIn, signOut: signOut, pull: pull, push: push,
+  root.OrgoCloud = { findBattle: findBattle, watchBattle: watchBattle, updateBattle: updateBattle, finishBattle: finishBattle, cancelBattle: cancelBattle,
+    init: init, onChange: onChange, signIn: signIn, signOut: signOut, pull: pull, push: push,
     user: function () { return user; }, explain: explain };
 })(window);

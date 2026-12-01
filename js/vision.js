@@ -11,14 +11,14 @@
   'use strict';
   var SDK = 'https://www.gstatic.com/firebasejs/13.4.0/';
   var CONFIG = {
-    apiKey: 'AIzaSyCV2Mqgx1VdU3OF5LxEDiSiKj7jki57Pqg',
-    authDomain: 'orgo-go-5a04b.firebaseapp.com',
-    projectId: 'orgo-go-5a04b',
-    storageBucket: 'orgo-go-5a04b.firebasestorage.app',
-    messagingSenderId: '413651160334',
-    appId: '1:413651160334:web:73ec046cdec83f58421b5f'
+    apiKey: 'AIzaSyBw_MednB4GyOJtkTgbRElX94bTeBzI97o',
+    authDomain: 'orgo-go-d178a.firebaseapp.com',
+    projectId: 'orgo-go-d178a',
+    storageBucket: 'orgo-go-d178a.firebasestorage.app',
+    messagingSenderId: '728174918418',
+    appId: '1:728174918418:web:e7a1e985465ec0b74a11cb'
   };
-  var RECAPTCHA_SITE_KEY = '6LeHUzouAAAAAFePWocXebojaiXYPNNvEh24qjpA';
+  var RECAPTCHA_SITE_KEY = '6LeP0TouAAAAANZHZ2hCEpTQdhJAccHN2LaRqvHY';
   var MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];   // fast, low-cost models that read images; the 2nd is a fallback
   var TIMEOUT_MS = 20000, MAX_SIDE = 640;
   var ready = null;

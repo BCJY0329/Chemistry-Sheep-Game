@@ -20,6 +20,8 @@
   var MODES = {
     easy:     { id: 'easy',     label: 'Easy',     series: 5,  repeats: 0, layers: 3, maxHeld: 4, undos: -1, hints: 3, shuffles: 1 },
     medium:   { id: 'medium',   label: 'Medium',   series: 9,  repeats: 0, layers: 4, maxHeld: 5, undos: -1, hints: 3, shuffles: 1 },
+    /* Battle (1 vs 1): both players get the same 7-series board; no boss, no ? blocks */
+    battle:   { id: 'battle',   label: 'Battle',   series: 7,  repeats: 0, layers: 3, maxHeld: 5, undos: -1, hints: 3, shuffles: 1 },
     /* Beginner: 3 series, and each set is only Name + Functional group + Example (3 cards) */
     beginner: { id: 'beginner', label: 'Beginner', series: 3,  repeats: 0, layers: 2, maxHeld: 4, undos: -1, hints: 3, shuffles: 1, types: ['name', 'fg', 'ex'] },
     hard:     { id: 'hard',     label: 'Hard',     series: 13, repeats: 0, layers: 4, maxHeld: 6, undos: -1, hints: 3, shuffles: 1 },

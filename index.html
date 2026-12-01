@@ -55,6 +55,7 @@
       <div class="stat"><small><i class="ico" data-ico="star"></i>Score</small><b id="hud-score">0</b></div>
       <div class="stat"><small><i class="ico" data-ico="tubes"></i>Sets</small><b id="hud-sets">0/0</b></div>
     </div>
+    <div class="hud-opp hidden" id="hud-opp"></div>
     <div class="hud-q hidden" id="hud-q"></div>
     <div class="g-board-wrap" id="board-wrap">
       <div class="g-board" id="board"></div>
@@ -74,6 +75,14 @@
     <div class="scroll">
       <div class="scene-band page-band"><div class="scene"></div><div class="page-title"><h2>Orgo-Snap!</h2><p>Find the chemistry in your home</p></div></div>
       <div class="stack" id="snap-body"></div>
+    </div>
+  </section>
+
+  <!-- ============ BATTLE ============ -->
+  <section id="screen-battle" class="screen page-screen">
+    <div class="scroll">
+      <div class="scene-band page-band"><div class="scene"></div><div class="page-title"><h2>Battle</h2><p>1 vs 1 · same board · fastest wins</p></div></div>
+      <div class="stack" id="battle-body"></div>
     </div>
   </section>
 
@@ -115,6 +124,7 @@
   <nav class="tabbar" id="tabbar" aria-label="Main">
     <button data-go="home"><i class="ico" data-ico="flask"></i>Play</button>
     <button data-go="notes"><i class="ico" data-ico="notes"></i>Notes</button>
+    <button data-go="battle"><i class="ico" data-ico="swords"></i>Battle</button>
     <button data-go="records"><i class="ico" data-ico="trophy"></i>Ranks</button>
     <button data-go="tutorial"><i class="ico" data-ico="learn"></i>Learn</button>
     <button id="btn-settings"><i class="ico" data-ico="gear"></i>Settings</button>

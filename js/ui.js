@@ -103,7 +103,7 @@
   /* ---------------- Account & cloud save ----------------
      Only progress is synced (never sound, weather location or other device settings).
      Merging keeps the best of both copies, so playing offline on two devices loses nothing important. */
-  var C = window.OrgoCloud, SYNC_KEYS = ['wins', 'best', 'history', 'xp', 'streak', 'daily', 'mastery', 'snap'];
+  var C = window.OrgoCloud, SYNC_KEYS = ['wins', 'best', 'history', 'xp', 'streak', 'daily', 'mastery', 'snap', 'battle'];
   function progressOf(s) { var o = {}; SYNC_KEYS.forEach(function (k) { o[k] = s[k]; }); return JSON.parse(JSON.stringify(o)); }
   function mergeProgress(a, b) {
     if (!b) return a; if (!a) return b;
@@ -121,6 +121,8 @@
     var sa = a.streak || { days: 0, last: null }, sb = b.streak || { days: 0, last: null };
     m.streak = (sa.last || '') > (sb.last || '') ? sa : (sb.last || '') > (sa.last || '') ? sb : { days: Math.max(sa.days, sb.days), last: sa.last };
     var da = (a.daily || {}).done || '', db = (b.daily || {}).done || ''; m.daily = { done: (da > db ? da : db) || null };
+    var ba = a.battle || {}, bb = b.battle || {};
+    m.battle = { wins: Math.max(ba.wins || 0, bb.wins || 0), losses: Math.max(ba.losses || 0, bb.losses || 0), points: Math.max(ba.points || 0, bb.points || 0) };
     var na = a.snap || {}, nb = b.snap || {};
     m.snap = { done: Math.max(na.done || 0, nb.done || 0), points: Math.max(na.points || 0, nb.points || 0), recent: na.recent || nb.recent || [],
       bankHints: Math.max(na.bankHints || 0, nb.bankHints || 0), bankShuffles: Math.max(na.bankShuffles || 0, nb.bankShuffles || 0), tutorial: !!(na.tutorial || nb.tutorial) };
@@ -309,6 +311,8 @@
     if (name === 'menu' || name === 'modes') name = 'home';
     if (name !== current) closeModal();
     if (current === 'game' && name !== 'game') stopTimer();
+    if (current === 'battle' && name !== 'battle' && name !== 'game' && BT && !BT.started) leaveWaiting();
+    if (current === 'game' && name !== 'game' && G && G.mode === 'battle' && BT && BT.started && !BT.ended && G.status === 'playing') { G.status = 'lost'; battleFinish({ time: Math.round(elapsed()), lost: true, quit: true }); }
     document.querySelectorAll('.screen').forEach(function (s) { s.classList.remove('active'); });
     $('#screen-' + name).classList.add('active');
     current = name;
@@ -320,6 +324,7 @@
     if (name === 'notes') renderNotes();
     if (name === 'tutorial') renderTutorial();
     if (name === 'records') renderRecords();
+    if (name === 'battle' && !BT) renderBattleLobby();
     if (name === 'snap') openSnap();
     if (name !== 'game') paintScenes();
   }
@@ -556,6 +561,149 @@
     if (!st.tutorial) { st.tutorial = true; save(); snapTutorial(function () {}); }
   }
 
+  /* ---------------- Battle (1 vs 1, online) ----------------
+     Both players get the same 7-series board (same seed and layout). Fastest to clear it wins
+     BATTLE_WIN_PTS points. Filling your tray, or leaving, loses. No boss, no ? blocks. */
+  var BATTLE_WIN_PTS = 50, BATTLE_WAIT_MS = 60000, BATTLE_LEFT_MS = 30000;
+  var BT = null;   // the current battle
+  function battleStore() { var s = load(); s.battle = s.battle || { wins: 0, losses: 0, points: 0 }; return s.battle; }
+  function renderBattleLobby() {   // the Battle tab
+    var b = battleStore();
+    $('#battle-body').innerHTML = '<div class="card bt-wait">' + bigIcon('swords') + '<h2>Race another student</h2>' +
+      '<p>You and your opponent get the same board of 7 series. Fastest to clear it wins <b>+' + BATTLE_WIN_PTS + ' points</b>. A full tray or leaving loses.</p>' +
+      '<div class="result-grid"><div><small>Won</small><b>' + b.wins + '</b></div><div><small>Lost</small><b>' + b.losses + '</b></div><div><small>Battle points</small><b>' + b.points + '</b></div><div><small>Needs</small><b>Online · signed in</b></div></div>' +
+      '<div class="btns"><button class="btn" id="btn-battle">Find an opponent</button></div></div>';
+    $('#btn-battle').addEventListener('click', openBattle);
+  }
+  function me() { var u = C.user(), pf = load().profile || {}; return { uid: u.uid, name: pf.username || firstName(), cls: pf.className || '' }; }
+  function openBattle() {
+    if (!navigator.onLine) { toast('Battle needs an internet connection', 2400); return; }
+    if (!C || !C.user()) {
+      openModal(bigIcon('swords') + '<h2>Sign in to Battle</h2><p>Battle matches you with another student online, so you need to be signed in with Google. ' +
+        'Your opponent sees your username and class, and your battle points are saved to your account.</p>', [
+        location.protocol === 'file:' ? null : { label: GOOGLE_G + ' Sign in with Google', onClick: doSignIn },
+        { label: 'Not now', cls: 'alt' }]);
+      return;
+    }
+    if (!(load().profile && load().profile.username)) { askProfile(); return; }
+    BT = { id: null, role: null, opp: null, unsub: null, beat: null, started: false, over: false, t0: Date.now(), lastOppSeen: 0, oppSeenVal: null, data: null };
+    show('battle'); renderBattleWait('Finding an opponent…');
+    C.findBattle(me()).then(function (r) {
+      if (!BT || BT.over) { if (r.role === 'p1') C.cancelBattle(r.id); return; }
+      BT.id = r.id; BT.role = r.role;
+      BT.unsub = C.watchBattle(r.id, onBattle, function (e) { battleError(e); });
+      BT.beat = setInterval(battleBeat, 8000);
+    }).catch(battleError);
+    BT.waitTimer = setInterval(function () {
+      var s = Math.round((Date.now() - BT.t0) / 1000), t = $('#bt-wait-s'); if (t) t.textContent = s + ' s';
+      if (BT && !BT.started && Date.now() - BT.t0 > BATTLE_WAIT_MS) battleNoOne();
+    }, 1000);
+  }
+  function battleError(e) { battleCleanup(); openModal(bigIcon('swords', true) + '<h2>Battle unavailable</h2><p>' + C.explain(e) + '</p>', [{ label: 'OK', onClick: function () { show('battle'); } }]); }
+  function renderBattleWait(msg) {
+    $('#battle-body').innerHTML = '<div class="card bt-wait"><div class="spinner" aria-hidden="true"></div><h2>' + msg + '</h2>' +
+      '<p>Waiting for another student to tap Battle… <b id="bt-wait-s">0 s</b></p><p class="small-note">Tip: ask a classmate to tap Battle at the same time.</p>' +
+      '<button class="btn alt" id="bt-cancel">Cancel</button></div>';
+    $('#bt-cancel').addEventListener('click', function () { leaveWaiting(); renderBattleLobby(); });
+  }
+  function leaveWaiting() { if (BT && BT.id && !BT.started) C.cancelBattle(BT.id).catch(function () {}); battleCleanup(); }
+  function battleNoOne() {
+    var id = BT && BT.id; leaveWaiting();
+    $('#battle-body').innerHTML = '<div class="card bt-wait"><h2>No opponent found</h2><p>Nobody else is looking for a battle right now. Try again in a moment, or ask a classmate to tap Battle at the same time.</p>' +
+      '<div class="btns"><button class="btn" id="bt-retry">Try again</button><button class="btn alt" id="bt-home">Back</button></div></div>';
+    $('#bt-retry').addEventListener('click', openBattle); $('#bt-home').addEventListener('click', renderBattleLobby);
+  }
+  function battleCleanup() {
+    if (!BT) return;
+    if (BT.unsub) BT.unsub(); clearInterval(BT.beat); clearInterval(BT.waitTimer); clearInterval(BT.leftTimer);
+    BT.over = true; BT = null; $('#hud-opp').classList.add('hidden');
+  }
+  function battleBeat() {   // heartbeat: tells the opponent we're still here (and keeps a waiting battle joinable)
+    if (!BT || !BT.id || !C.user()) return;
+    var up = {}; up['seen.' + C.user().uid] = Date.now();
+    if (!BT.started && BT.role === 'p1') up.t = Date.now();
+    C.updateBattle(BT.id, up).catch(function () {});
+  }
+  function onBattle(x) {
+    if (!BT || !x) return;
+    BT.data = x;
+    var uid = C.user().uid;
+    if (x.status === 'cancelled') return;
+    if (!BT.started && x.status === 'playing' && x.p2) {
+      BT.started = true; clearInterval(BT.waitTimer);
+      BT.opp = x.p1.uid === uid ? x.p2 : x.p1;
+      BT.lastOppSeen = Date.now();
+      battleCountdown(x);
+      return;
+    }
+    if (!BT.started || !BT.opp) return;
+    // opponent heartbeat (compare changes, not clocks)
+    var os = (x.seen || {})[BT.opp.uid];
+    if (os !== BT.oppSeenVal) { BT.oppSeenVal = os; BT.lastOppSeen = Date.now(); }
+    renderOpp();
+    if (x.winner && !BT.ended) battleEnd(x);
+  }
+  function battleCountdown(x) {
+    var n = 3, o = BT.opp, m = me();
+    $('#battle-body').innerHTML = '<div class="card bt-vs"><div class="eyebrow">Opponent found!</div><div class="vs-row">' +
+      '<div class="vs-p"><b>' + esc(m.name) + '</b><small>' + esc(m.cls) + '</small><span>You</span></div><div class="vs-x">VS</div>' +
+      '<div class="vs-p"><b>' + esc(o.name) + '</b><small>' + esc(o.cls) + '</small><span>Opponent</span></div></div>' +
+      '<p>Same board, 7 series. Fastest to clear it wins <b>+' + BATTLE_WIN_PTS + ' points</b>. A full tray or leaving loses.</p><div class="vs-count" id="vs-count">3</div></div>';
+    sfx.hint();
+    var tm = setInterval(function () {
+      n--; var c = $('#vs-count');
+      if (n > 0) { if (c) c.textContent = n; sfx.pick(); return; }
+      clearInterval(tm);
+      if (!BT || BT.over) return;
+      startGame('battle', { seed: x.seed, cols: x.cols, aspect: x.aspect, battle: true });
+      BT.leftTimer = setInterval(function () {
+        if (BT && !BT.ended && Date.now() - BT.lastOppSeen > BATTLE_LEFT_MS) battleFinish({ time: Math.round(elapsed()), left: true });
+      }, 5000);
+      renderOpp();
+    }, 900);
+  }
+  function esc(t) { return String(t || '').replace(/[<&]/g, function (c) { return c === '<' ? '&lt;' : '&amp;'; }); }
+  function renderOpp() {
+    if (!BT || !BT.opp || !G || G.mode !== 'battle') return;
+    var x = BT.data || {}, n = (x.prog || {})[BT.opp.uid] || 0, el2 = $('#hud-opp');
+    el2.classList.remove('hidden');
+    el2.innerHTML = '<span>vs <b>' + esc(BT.opp.name) + '</b> ' + esc(BT.opp.cls) + '</span><span class="opp-bar"><i style="width:' + Math.round(n / G.totalSets * 100) + '%"></i></span><span><b>' + n + '/' + G.totalSets + '</b> sets</span>';
+  }
+  function battleProgress() { if (BT && BT.id && G) { var up = {}; up['prog.' + C.user().uid] = G.setsCleared; C.updateBattle(BT.id, up).catch(function () {}); } }
+  /* my round ended (cleared, tray full or left) */
+  function battleFinish(res) {
+    if (!BT || BT.ended || BT.finishing) return;
+    BT.finishing = true; stopTimer();
+    var uid = C.user().uid;
+    var send = { time: res.time, lost: !!res.lost };
+    if (res.quit) send.quit = true;
+    if (res.left) { send = { time: res.time, lost: false, oppLeft: true }; G.status = 'won'; }
+    C.finishBattle(BT.id, uid, BT.opp.uid, send).then(function () { /* the snapshot shows the winner */ })
+      .catch(function () { battleEnd({ winner: res.lost ? BT.opp.uid : uid, result: {} }); });
+  }
+  function battleEnd(x) {
+    if (!BT || BT.ended) return;
+    BT.ended = true; stopTimer(); clearInterval(BT.leftTimer); clearInterval(BT.beat);
+    var uid = C.user().uid, won = x.winner === uid, b = battleStore(), r = x.result || {};
+    var mine = r[uid], theirs = r[BT.opp.uid], opp = BT.opp;
+    if (G && G.status === 'playing') G.status = won ? 'won' : 'lost';
+    if (won) { b.wins++; b.points += BATTLE_WIN_PTS; load().xp += BATTLE_WIN_PTS; } else b.losses++;
+    var s = load(); s.history.push({ mode: 'battle', won: won, time: Math.round(mine ? mine.time : elapsed()), score: G ? G.score : 0, date: Date.now() });
+    if (s.history.length > 50) s.history = s.history.slice(-50);
+    save();
+    var why = won ? (theirs && theirs.quit ? esc(opp.name) + ' left the battle.' : theirs && theirs.lost ? esc(opp.name) + '\'s tray filled up.' : mine && mine.oppLeft ? esc(opp.name) + ' left the battle (lost connection).' : 'You cleared the board first!')
+      : (mine && mine.quit ? 'You left the battle.' : mine && mine.lost ? 'Your tray filled up.' : esc(opp.name) + ' cleared the board first.');
+    var grid = '<div class="result-grid"><div><small>You</small><b>' + (mine && !mine.lost ? fmtTime(mine.time) : won ? fmtTime(elapsed()) : '–') + '</b></div>' +
+      '<div><small>' + esc(opp.name) + '</small><b>' + (theirs && !theirs.lost ? fmtTime(theirs.time) : '–') + '</b></div>' +
+      '<div><small>Your sets</small><b>' + (G ? G.setsCleared : 0) + '/' + (G ? G.totalSets : 7) + '</b></div><div><small>Battle points</small><b>' + b.points + (won ? ' (+' + BATTLE_WIN_PTS + ')' : '') + '</b></div></div>';
+    if (won) sfx.win(); else sfx.lose();
+    var id = BT.id; battleCleanup();
+    openModal(bigIcon(won ? 'trophy' : 'swords', !won) + '<h2>' + (won ? 'You win!' : 'You lose') + '</h2><p>' + why + '</p>' + grid, [
+      { label: 'Battle again', onClick: openBattle },
+      { label: 'Home', cls: 'alt', onClick: function () { show('home'); } }
+    ]);
+  }
+
   /* ---------------- Settings (sound, real weather, install) ---------------- */
   function weatherDesc() {
     var w = load().weather;
@@ -716,7 +864,9 @@
     }).join('');
     box.appendChild(el('<div class="rec-card"><h3>' + ico('clock') + 'Recent rounds</h3>' + (rows ? '<table class="rec-table"><tr><th>Mode</th><th>Result</th><th>Time</th><th>Score</th></tr>' + rows + '</table>'
       : '<p>No rounds played yet.</p>') + '</div>'));
-    box.appendChild(el('<div class="rec-soon"><b>Battle &amp; online ranking – coming soon</b>1 vs 1 Battle, PK and Team modes and a ranking against other players are planned for a later update. ' +
+    var bs = battleStore();
+    box.appendChild(el('<div class="rec-card"><h3>' + ico('swords') + 'Battle</h3><div class="rec-stats"><div><small>Won</small><b>' + bs.wins + '</b></div><div><small>Lost</small><b>' + bs.losses + '</b></div><div><small>Points</small><b>' + bs.points + '</b></div></div></div>'));
+    box.appendChild(el('<div class="rec-soon"><b>Online ranking, PK and Team – coming soon</b>A ranking against other players and PK and Team modes are planned for a later update. ' +
       'For now, your records are saved on this device.</div>'));
   }
 
@@ -734,17 +884,18 @@
     var cols = w < 700 ? 5 : Math.max(6, Math.min(13, Math.floor(w / 115)));
     var areaH = Math.max(200, h - (w < 560 ? 330 : 260)), areaW = Math.max(200, w - 40);
     var eo = {}; Object.keys(opts).forEach(function (k) { eo[k] = opts[k]; });
-    eo.mode = mode; eo.cols = cols; eo.aspect = areaH / areaW;
+    eo.mode = mode; eo.cols = opts.cols || cols; eo.aspect = opts.aspect || areaH / areaW;   // battles use the layout stored in the battle
     G = E.newGame(eo);
     ui.daily = !!opts.daily; ui.dailyType = opts.dailyType || null; ui.newSpecimens = []; ui.boss = null; ui.qRecent = ui.qRecent || [];
     ui.opts = opts;
     ui.lastOpts = ui.daily ? opts : { mode: mode, shape: opts.shape };
     $('#screen-game').className = 'screen' + (G.timeLimitMs ? ' countdown' : '');
-    $('#hud-mode').textContent = ui.daily ? ui.dailyType.name : G.cfg.label + (mode === 'practice' ? '' : ' round');
-    $('#hud-theme').textContent = ui.daily ? "Today's Experiment · " + G.cfg.label : E.SHAPES[G.shape].label + ' board';
+    $('#hud-mode').textContent = ui.daily ? ui.dailyType.name : mode === 'battle' ? 'Battle · 1 vs 1' : G.cfg.label + (mode === 'practice' ? '' : ' round');
+    $('#hud-theme').textContent = ui.daily ? "Today's Experiment · " + G.cfg.label : mode === 'battle' ? '7 series · fastest wins' : E.SHAPES[G.shape].label + ' board';
+    if (mode !== 'battle') $('#hud-opp').classList.add('hidden');
     $('#time-label').textContent = G.timeLimitMs ? 'Left' : 'Time';
     var sst = snapStore();
-    if (mode !== 'practice' && !opts.noHelp && (sst.bankHints || sst.bankShuffles)) {
+    if (mode !== 'practice' && mode !== 'battle' && !opts.noHelp && (sst.bankHints || sst.bankShuffles)) {
       G.hintsLeft += sst.bankHints; G.shufflesLeft += sst.bankShuffles;
       var got = [sst.bankHints ? '+' + sst.bankHints + ' hint' + (sst.bankHints > 1 ? 's' : '') : '', sst.bankShuffles ? '+' + sst.bankShuffles + ' shuffle' + (sst.bankShuffles > 1 ? 's' : '') : ''].filter(Boolean).join(' and ');
       sst.bankHints = 0; sst.bankShuffles = 0; save();
@@ -786,6 +937,7 @@
   }
   document.addEventListener('visibilitychange', function () {
     if (current !== 'game') return;
+    if (G && G.mode === 'battle') return;
     if (document.hidden) stopTimer(); else if (!modalOpen() || ui.qOpen) startTimer();
   });
 
@@ -951,6 +1103,7 @@
       bump('#hud-score'); bump('#hud-sets');
       setTimeout(function () { floatScore('+' + res.gained + (res.bonus ? ' combo!' : ''), $('#tray'), true); }, 150);
       collectSpecimen(res.matched.series);
+      if (G.mode === 'battle') battleProgress();
       ui.pendingTimer = setTimeout(function () { ui.pendingTray = null; ui.pendingIds = null; renderTray(); }, 480);
     }
     if (G.status !== 'playing') { stopTimer(); setTimeout(roundOver, res.matched ? 700 : 450); }
@@ -958,7 +1111,10 @@
 
   /* Round finished: a cleared board still has to beat the boss (Medium and up) */
   function needsBoss() { return G.status === 'won' && (ui.dailyType ? (ui.dailyType.boss || !!BOSS_MODES[G.mode]) : !!BOSS_MODES[G.mode]); }
-  function roundOver() { if (needsBoss()) openBoss(); else showResult(); }
+  function roundOver() {
+    if (G.mode === 'battle') { battleFinish({ time: Math.round(elapsed()), lost: G.status !== 'won' }); return; }
+    if (needsBoss()) openBoss(); else showResult();
+  }
 
   /* ---------- ? question blocks ---------- */
   function openQuestion(id) {
@@ -1210,6 +1366,12 @@
   /* ---------- Pause ---------- */
   $('#btn-pause').addEventListener('click', function () {
     if (!G) return;
+    if (G.mode === 'battle') {
+      openModal(bigIcon('swords', true) + '<h2>Leave the battle?</h2><p>The clock keeps running – your opponent is still playing. Leaving counts as a loss.</p>', [
+        { label: 'Keep playing' },
+        { label: 'Leave (lose)', cls: 'alt', onClick: function () { if (G.status === 'playing') { G.status = 'lost'; battleFinish({ time: Math.round(elapsed()), lost: true, quit: true }); } } }]);
+      return;
+    }
     stopTimer();
     openModal(bigIcon('pause') + '<h2>Paused</h2><p>' + G.cfg.label + ' · ' + fmtTime(elapsed()) + '</p>', [
       { label: 'Resume', onClick: startTimer },
@@ -1306,6 +1468,6 @@
     document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', function () { if (current === 'game' && G) { renderBoard(); renderTray(); } });
   }
   // expose for debugging / automated tests
-  window.ChemSheep = { snapState: function () { return snap; }, render: function () { render(); }, merge: mergeProgress, syncNow: syncNow, start: startGame, state: function () { return G; }, show: show, elapsed: elapsed, store: load, daily: dailyInfo, ui: ui,
+  window.ChemSheep = { battle: function () { return BT; }, snapState: function () { return snap; }, render: function () { render(); }, merge: mergeProgress, syncNow: syncNow, start: startGame, state: function () { return G; }, show: show, elapsed: elapsed, store: load, daily: dailyInfo, ui: ui,
                        reload: function () { store = null; return load(); } };
 })();
