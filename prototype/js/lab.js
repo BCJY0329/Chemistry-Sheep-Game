@@ -41,7 +41,7 @@
     { id: 'scanner',  name: '50/50 Scanner',  short: '50/50',    icon: 'scanner',  cost: 30,  desc: 'Sends the 2 tray cards least likely to make a set of 4 back to the board.' },
     { id: 'shield',   name: 'Safety Shield',  short: 'Shield',   icon: 'shield',   cost: 50,  desc: 'Arm it, and when the tray fills up the last card goes back to the board instead of game over.' },
     { id: 'freeze',   name: 'Time Freeze',    short: 'Freeze',   icon: 'freeze',   cost: 70,  desc: 'Stops the clock for 20 seconds.' },
-    { id: 'catalyst', name: 'Catalyst Boost', short: 'Catalyst', icon: 'catalyst', cost: 90,  desc: 'Double points (and so double coins) for every set you match in the next minute.' },
+    { id: 'catalyst', name: 'Catalyst Boost', short: 'Catalyst', icon: 'catalyst', cost: 120,  desc: 'Double points (and so double coins) for every set you match in the next minute.' },
     { id: 'peeker',   name: 'The Peeker',     short: 'Peek',     icon: 'peeker',   cost: 110, desc: 'Opens the study notes for this board for 15 seconds.' }
   ];
   var COIN_RATE = 0.1;

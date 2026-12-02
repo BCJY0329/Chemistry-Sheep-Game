@@ -1097,6 +1097,12 @@
 
   function startGame(mode, opts) {
     opts = opts || {};
+    var resume = opts.resume || null;
+    if (!resume && (opts.daily || opts.seed == null) && !opts.skipSaved && mode !== 'battle' && mode !== 'practice') {
+      var skey = opts.daily ? 'daily' : mode;
+      if (savedGame(skey)) { offerSaved(skey, function () { var o = {}; Object.keys(opts).forEach(function (k) { o[k] = opts[k]; }); o.skipSaved = true; startGame(mode, o); }); return; }
+    }
+    if (resume) { opts = {}; Object.keys(resume.opts || {}).forEach(function (k) { opts[k] = resume.opts[k]; }); if (opts.dailyTypeName) opts.dailyType = DAILY_TYPES.filter(function (d) { return d.name === opts.dailyTypeName; })[0]; }
     /* Show the game screen first and measure the space left for the board, so the whole board
        (header, every layer, tray, power-ups and buttons) fits on one screen without scrolling. */
     closeModal();
@@ -1117,7 +1123,7 @@
     eo.mode = mode; eo.cols = opts.cols || cols;
     eo.aspect = opts.aspect || availH / availW;
     eo.fitRows = opts.fitRows || availH / tileH;     // battles use the layout stored in the battle
-    G = E.newGame(eo);
+    G = resume ? resume.G : E.newGame(eo);
     ui.daily = !!opts.daily; ui.dailyType = opts.dailyType || null; ui.newSpecimens = []; ui.boss = null; ui.qRecent = ui.qRecent || [];
     ui.opts = opts;
     ui.lastOpts = ui.daily ? opts : { mode: mode, shape: opts.shape };
@@ -1127,17 +1133,23 @@
     if (mode !== 'battle') $('#hud-opp').classList.add('hidden');
     $('#time-label').textContent = G.timeLimitMs ? 'Left' : 'Time';
     var sst = snapStore();
-    if (mode !== 'practice' && mode !== 'battle' && !opts.noHelp && (sst.bankHints || sst.bankShuffles)) {
+    if (!resume && mode !== 'practice' && mode !== 'battle' && !opts.noHelp && (sst.bankHints || sst.bankShuffles)) {
       G.hintsLeft += sst.bankHints; G.shufflesLeft += sst.bankShuffles;
       var got = [sst.bankHints ? '+' + sst.bankHints + ' hint' + (sst.bankHints > 1 ? 's' : '') : '', sst.bankShuffles ? '+' + sst.bankShuffles + ' shuffle' + (sst.bankShuffles > 1 ? 's' : '') : ''].filter(Boolean).join(' and ');
       sst.bankHints = 0; sst.bankShuffles = 0; save();
       setTimeout(function () { toast('Orgo-Snap! power-ups: ' + got + ' this round', 2400); }, mode === 'easy' ? 1800 : 300);
     }
-    ui.elapsed = 0; ui.pendingTray = null; ui.pendingIds = null; ui.armed = null; ui.hintId = null;
+    ui.elapsed = resume ? resume.elapsed || 0 : 0; ui.pendingTray = null; ui.pendingIds = null; ui.armed = null; ui.hintId = null;
+    if (resume) {
+      if (resume.newSpecimens) ui.newSpecimens = resume.newSpecimens;
+      var rp = resume.pw || {};
+      if (ui.pw.on) { ui.pw.freeze = rp.freeze || 0; ui.pw.catalyst = rp.catalyst || 0; ui.pw.shield = !!rp.shield; if (ui.pw.freeze) $('.g-stats').classList.add('frozen'); if (ui.pw.catalyst) $('.g-stats').classList.add('boosted'); renderPowerBar(); renderPowerMeter(); }
+    }
     $('#board-wrap').scrollTop = 0;
     render();
     paintScenes();
-    if (mode === 'easy') {   // reminder: from Easy onwards, sets have 4 cards
+    if (resume) { updateTime(); toast('Welcome back! Your saved game continues from ' + fmtTime(elapsed()), 2400); startTimer(); }
+    else if (mode === 'easy') {   // reminder: from Easy onwards, sets have 4 cards
       openModal(bigIcon('tubes') + '<h2>Easy mode: match 4 cards</h2><p>From Easy mode onwards, every set has <b>4 cards</b>: the <b>Name</b>, ' +
         '<b>Functional group</b>, <b>General formula</b> and <b>Example</b> of the same homologous series.</p>' +
         '<div class="tut-row">' + miniCard('name', 'Name') + miniCard('fg', 'Group') + miniCard('gf', 'Formula') + miniCard('ex', 'Example') + '</div>',
@@ -1615,12 +1627,82 @@
       return;
     }
     stopTimer();
-    openModal(bigIcon('pause') + '<h2>Paused</h2><p>' + G.cfg.label + ' · ' + fmtTime(elapsed()) + '</p>', [
+    var canSave = G.mode !== 'practice' && G.status === 'playing';
+    openModal(bigIcon('pause') + '<h2>Paused</h2><p>' + G.cfg.label + ' · ' + fmtTime(elapsed()) + '</p>' +
+      (canSave ? '<p class="small-note">Need to stop? <b>Save progress</b> and continue this board next time you open the game.</p>' : ''), [
       { label: 'Resume', onClick: startTimer },
+      canSave ? { label: 'Save progress', cls: 'alt', onClick: saveProgress } : null,
       { label: 'Restart round', cls: 'alt', onClick: function () { var o = {}; Object.keys(ui.opts).forEach(function (k) { o[k] = ui.opts[k]; }); o.seed = G.seed; o.shape = G.shape; startGame(G.mode, o); } },
       { label: ui.daily ? 'Normal round' : 'New board', cls: 'alt', onClick: function () { startGame(ui.daily ? (isUnlocked(load().lastMode) ? load().lastMode : 'beginner') : G.mode, ui.daily ? {} : ui.lastOpts); } },
       { label: 'Home', cls: 'alt', onClick: function () { show('home'); } }
     ]);
+  });
+
+  /* ---------- Save progress / continue later ----------
+     One saved game per mode (plus one for Today's Experiment). Kept on this device only. */
+  function savedGame(key) {
+    var sv = (load().saved || {})[key];
+    if (sv && key === 'daily' && sv.day !== dayKey()) { delete load().saved[key]; save(); return null; }   // yesterday's experiment is over
+    return sv || null;
+  }
+  function savedList() { return Object.keys(load().saved || {}).filter(function (k) { return savedGame(k); }); }
+  function savedLabel(key) {
+    var sv = savedGame(key), g = sv.G;
+    return (key === 'daily' ? "Today's Experiment" : g.cfg.label + ' round') + ' · ' + g.setsCleared + '/' + g.totalSets + ' sets · ' + fmtTime(sv.elapsed + (g.timePenaltyMs || 0));
+  }
+  function ago(ts) {
+    var m = Math.round((Date.now() - ts) / 60000);
+    return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' day' + (m >= 2880 ? 's' : '') + ' ago';
+  }
+  function saveProgress() {
+    if (!G || G.status !== 'playing') return;
+    flushPending(); stopTimer();
+    var o = {}; Object.keys(ui.opts || {}).forEach(function (k) { if (k !== 'dailyType' && k !== 'skipSaved' && k !== 'resume') o[k] = ui.opts[k]; });
+    if (ui.dailyType) o.dailyTypeName = ui.dailyType.name;
+    var st = load(); st.saved = st.saved || {};
+    var key = ui.daily ? 'daily' : G.mode;
+    st.saved[key] = { G: JSON.parse(JSON.stringify(G)), elapsed: ui.elapsed, opts: o, day: dayKey(), at: Date.now(), newSpecimens: ui.newSpecimens || [],
+      pw: ui.pw ? { freeze: ui.pw.freeze, catalyst: ui.pw.catalyst, shield: ui.pw.shield } : null };
+    save();
+    show('home');
+    toast('Progress saved! Continue this ' + (key === 'daily' ? "experiment" : G.cfg.label + ' board') + ' any time.', 2600);
+  }
+  function resumeSaved(key) {
+    var sv = savedGame(key); if (!sv) return;
+    delete load().saved[key]; save();
+    startGame(sv.G.mode, { resume: sv });
+  }
+  function startDaily() { var d = dailyInfo(); d.opts.skipSaved = true; startGame(d.opts.mode, d.opts); }
+  function dropSaved(key) { if (load().saved) { delete load().saved[key]; save(); } }
+  /* asked when starting a mode that has a saved game */
+  function offerSaved(key, startNew) {
+    var sv = savedGame(key);
+    openModal(bigIcon('play') + '<h2>Continue your saved game?</h2><p>You saved a <b>' + savedLabel(key) + '</b> ' + ago(sv.at) + '.</p>', [
+      { label: 'Continue saved game', onClick: function () { resumeSaved(key); } },
+      { label: 'Start a new game', cls: 'alt', onClick: function () { dropSaved(key); startNew(); } },
+      { label: 'Cancel', cls: 'alt' }]);
+  }
+  /* asked when the game is opened and there are saved games */
+  function offerSavedOnOpen() {
+    var keys = savedList();
+    if (!keys.length || current !== 'home' || modalOpen()) return;
+    if (keys.length === 1) {
+      var k = keys[0], mode = savedGame(k).G.mode;
+      openModal(bigIcon('play') + '<h2>Welcome back!</h2><p>You have a saved <b>' + savedLabel(k) + '</b> from ' + ago(savedGame(k).at) + '.</p>', [
+        { label: 'Continue saved game', onClick: function () { resumeSaved(k); } },
+        { label: 'Start a new game', cls: 'alt', onClick: function () { dropSaved(k); if (k === 'daily') startDaily(); else startGame(mode, { skipSaved: true }); } },
+        { label: 'Not now', cls: 'alt' }]);
+      return;
+    }
+    openModal(bigIcon('play') + '<h2>Welcome back!</h2><p>You have saved games. Continue one, or start that mode again from the beginning.</p><div class="saved-list">' +
+      keys.map(function (k) { return '<div class="saved-row"><div><b>' + savedLabel(k) + '</b><small>Saved ' + ago(savedGame(k).at) + '</small></div>' +
+        '<button class="btn" data-saved-go="' + k + '">Continue</button><button class="btn alt" data-saved-new="' + k + '">New</button></div>'; }).join('') + '</div>',
+      [{ label: 'Not now', cls: 'alt' }]);
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest('[data-saved-go]'), b = e.target.closest('[data-saved-new]');
+    if (a) resumeSaved(a.getAttribute('data-saved-go'));
+    else if (b) { var k = b.getAttribute('data-saved-new'), m = savedGame(k).G.mode; dropSaved(k); if (k === 'daily') startDaily(); else startGame(m, { skipSaved: true }); }
   });
 
   /* ---------- Result ---------- */
@@ -1704,6 +1786,7 @@
   // Firebase loads only for players who signed in before, or when someone presses "Sign in"
   if (C && load().cloud) C.init().catch(function () { /* offline: keep playing as before */ });
   if (C && !(load().profile && load().profile.username) && !load().cloud) setTimeout(openWelcome, 400);
+  else setTimeout(offerSavedOnOpen, 600);
   window.addEventListener('online', function () { refreshWeather(); });
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { refreshWeather(); paintScenes(); } });
   // re-measure card text once the bundled font has loaded (sizes change slightly)
