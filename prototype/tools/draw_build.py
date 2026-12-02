@@ -197,19 +197,16 @@ FORMULA = [
     ('aldehyde', 'C3H7COH', 'CCCC=O', 'CH3CH2CH2CHO', 'butanal'),
     ('aldehyde', 'C2H5COH', 'CCC=O', 'CH3CH2CHO', 'propanal'),
     ('ketone', 'CH3COC3H7', 'CCCC(C)=O', 'CH3COCH2CH2CH3', 'pentan-2-one'),
-    ('ketone', 'C2H5COC2H5', 'CCC(=O)CC', 'CH3CH2COCH2CH3', 'pentan-3-one'),
     ('ketone', 'CH3COCH3', 'CC(C)=O', 'CH3COCH3', 'propanone'),
     ('carboxylic', 'C3H7COOH', 'CCCC(=O)O', 'CH3CH2CH2COOH', 'butanoic acid'),
     ('carboxylic', 'CH3COOH', 'CC(=O)O', 'CH3COOH', 'ethanoic acid'),
     ('ester', 'CH3COOCH3', 'CC(=O)OC', 'CH3COOCH3', 'methyl ethanoate'),
     ('ester', 'CH3COOC2H5', 'CC(=O)OCC', 'CH3COOCH2CH3', 'ethyl ethanoate'),
-    ('ester', 'C2H5COOCH3', 'CCC(=O)OC', 'CH3CH2COOCH3', 'methyl propanoate'),
     ('amine', 'C2H5NH2', 'CCN', 'CH3CH2NH2', 'ethanamine'),
     ('amine', 'C4H9NH2', 'CCCCN', 'CH3CH2CH2CH2NH2', 'butan-1-amine'),
     ('amide', 'C2H5CONH2', 'CCC(N)=O', 'CH3CH2CONH2', 'propanamide'),
     ('nitrile', 'C2H5CN', 'CCC#N', 'CH3CH2CN', 'propanenitrile'),
     ('acylchloride', 'CH3COCl', 'CC(=O)Cl', 'CH3COCl', 'ethanoyl chloride'),
-    ('arene', 'C7H8', 'Cc1ccccc1', 'C6H5CH3', 'methylbenzene'),
 ]
 
 
