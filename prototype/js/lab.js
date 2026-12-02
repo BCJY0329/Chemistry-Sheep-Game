@@ -1,6 +1,6 @@
 /* =====================================================================
    ORGO-GO! – MY LAB
-   The player's own lab: it starts dusty and broken. Coins (10% of each
+   The player's own lab: it starts dusty and broken. Coins (4% of each
    round's score) pay to renovate it, then to buy apparatus, decorations
    and upgrades. Everything is drawn here as one SVG (viewBox 400 x 250).
    Exposes window.Lab = { RENO, DECO, UP, POWER, svg(state, sky), ... }.
@@ -38,13 +38,15 @@
     { id: 'floor', name: 'Floor',      levels: [{ name: 'Checkered vinyl floor', cost: 250 }, { name: 'Polished teal tiles', cost: 400 }] }
   ];
   var POWER = [  // coin-only power-ups, cheapest first
-    { id: 'scanner',  name: '50/50 Scanner',  short: '50/50',    icon: 'scanner',  cost: 30,  desc: 'Sends the 2 tray cards least likely to make a set of 4 back to the board.' },
-    { id: 'shield',   name: 'Safety Shield',  short: 'Shield',   icon: 'shield',   cost: 50,  desc: 'Arm it, and when the tray fills up the last card goes back to the board instead of game over.' },
-    { id: 'freeze',   name: 'Time Freeze',    short: 'Freeze',   icon: 'freeze',   cost: 70,  desc: 'Stops the clock for 20 seconds.' },
-    { id: 'peeker',   name: 'The Peeker',     short: 'Peek',     icon: 'peeker',   cost: 110, desc: 'Opens the study notes for this board for 15 seconds.' },
-    { id: 'catalyst', name: 'Catalyst Boost', short: 'Catalyst', icon: 'catalyst', cost: 120,  desc: 'Double points (and so double coins) for every set you match in the next minute.' }
+    { id: 'scanner',  name: '50/50 Scanner',  short: '50/50',    icon: 'scanner',  cost: 60,  desc: 'Sends the 2 tray cards least likely to make a set of 4 back to the board.' },
+    { id: 'shield',   name: 'Safety Shield',  short: 'Shield',   icon: 'shield',   cost: 100, desc: 'Arm it, and when the tray fills up the last card goes back to the board instead of game over.' },
+    { id: 'freeze',   name: 'Time Freeze',    short: 'Freeze',   icon: 'freeze',   cost: 140, desc: 'Stops the clock for 20 seconds.' },
+    { id: 'peeker',   name: 'The Peeker',     short: 'Peek',     icon: 'peeker',   cost: 220, desc: 'Opens the study notes for this board for 15 seconds.' },
+    { id: 'catalyst', name: 'Catalyst Boost', short: 'Catalyst', icon: 'catalyst', cost: 240, desc: 'Double points (and so double coins) for every set you match in the next minute.' }
   ];
-  var COIN_RATE = 0.1;
+  var OLD_POWER_PRICE = { scanner: 30, shield: 50, freeze: 70, peeker: 110, catalyst: 120 };
+  function legacyPowerSpent(st) { var b = st.buys || {}, t = 0; Object.keys(OLD_POWER_PRICE).forEach(function (k) { t += (b[k] || 0) * OLD_POWER_PRICE[k]; }); return t; }
+  var COIN_RATE = 0.04;   // Beginner rounds earn no coins
 
   /* ---------- drawing helpers ---------- */
   function R(x, y, w, h, f, ex) { return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="' + f + '"' + (ex || '') + '/>'; }
@@ -182,11 +184,13 @@
     RENO.forEach(function (r) { if (f[r.id]) spent += r.cost; });
     DECO.forEach(function (r) { if (d[r.id]) spent += r.cost; });
     UP.forEach(function (r) { for (var i = 0; i < (u[r.id] || 0); i++) spent += r.levels[i].cost; });
-    POWER.forEach(function (p) { spent += (b[p.id] || 0) * p.cost; });
+    // power-ups: what was actually paid (prices changed once, so older purchases keep their old price)
+    if (st.powerSpent != null) spent += st.powerSpent;
+    else POWER.forEach(function (p) { spent += (b[p.id] || 0) * (OLD_POWER_PRICE[p.id] || p.cost); });
     return spent;
   }
   function coins(st) { return Math.max(0, Math.floor(st.earned || 0) - priceOf(st)); }
   function owned(st, id) { return Math.max(0, ((st.buys || {})[id] || 0) - ((st.used || {})[id] || 0)); }
 
-  root.Lab = { RENO: RENO, DECO: DECO, UP: UP, POWER: POWER, COIN_RATE: COIN_RATE, svg: svg, fixedCount: fixedCount, renovated: renovated, coins: coins, owned: owned, priceOf: priceOf };
+  root.Lab = { legacyPowerSpent: legacyPowerSpent, RENO: RENO, DECO: DECO, UP: UP, POWER: POWER, COIN_RATE: COIN_RATE, svg: svg, fixedCount: fixedCount, renovated: renovated, coins: coins, owned: owned, priceOf: priceOf };
 })(window);
