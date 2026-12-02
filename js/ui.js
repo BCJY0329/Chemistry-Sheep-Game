@@ -738,7 +738,7 @@
   var LB = window.Lab;
   function bank() { return load().bank; }
   /* accounts with unlimited coins (stored as SHA-256 of the sign-in email, so the emails aren't published) */
-  var UNLIMITED = ['74f09e55df57782ce4a6a654a16010f5da48ea0670111b7ce216a503fe6b6f18', '5e13ae7cdc4c91a85c77c64645c0bad0473ea2c3b22ccf8d8be89ec25a81c2aa'];
+  var UNLIMITED = ['74f09e55df57782ce4a6a654a16010f5da48ea0670111b7ce216a503fe6b6f18', '5e13ae7cdc4c91a85c77c64645c0bad0473ea2c3b22ccf8d8be89ec25a81c2aa', 'ad1978cfb4fef059c7f36cecaeb2c83b32d3fdf36d5cff817f4aba3409f4e34d'];
   var unlimited = false;
   function checkUnlimited(u) {
     unlimited = false;
