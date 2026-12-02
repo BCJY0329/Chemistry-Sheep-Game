@@ -156,9 +156,9 @@ def run(page, tag):
         page.screenshot(path=f'{OUT}/{tag}_14_sky_{nm}.png', clip={'x': 0, 'y': 0, 'width': page.viewport_size['width'], 'height': 160})
     page.evaluate("ChemSheep.store().weather = {on: false}")
 
-    # screenshots of every shape (hard board)
+    # screenshots of every shape (medium board; Hard and Extreme use the tidy Mirror/Rings layouts)
     for theme in ['pyramid', 'circle', 'hexagon', 'diamond']:
-        page.evaluate(f"ChemSheep.start('hard', {{shape: '{theme}', seed: 11}})")
+        page.evaluate(f"ChemSheep.start('medium', {{shape: '{theme}', seed: 11}})")
         page.wait_for_timeout(150)
         page.screenshot(path=f'{OUT}/{tag}_9_{theme}.png')
         # check that every covered tile's text is not hidden: element at the centre of its top strip must be the tile itself

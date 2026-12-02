@@ -574,3 +574,7 @@ body.in-game .tabbar { display: none; }
 .saved-row { display: grid; grid-template-columns: 1fr auto auto; gap: 6px; align-items: center; background: #f4f7f6; border-radius: 12px; padding: 8px 10px; }
 .saved-row b { display: block; font-size: 13.5px; } .saved-row small { color: var(--muted); font-weight: 600; font-size: 12px; }
 .saved-row .btn { padding: 8px 12px; min-height: 0; font-size: 13px; width: auto; }
+
+.scroll-hint { position: sticky; bottom: 6px; align-self: center; flex: none; margin-top: -30px; z-index: 5000; pointer-events: none;
+  background: rgba(31,115,115,.92); color: #fff; font-size: 12px; font-weight: 800; padding: 4px 12px; border-radius: 999px; box-shadow: 0 2px 8px rgba(0,0,0,.2); animation: hintbob 1.6s ease-in-out infinite; }
+@keyframes hintbob { 50% { transform: translateY(-3px); } }

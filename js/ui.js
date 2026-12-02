@@ -1139,7 +1139,7 @@
     ui.lastOpts = ui.daily ? opts : { mode: mode, shape: opts.shape };
     $('#screen-game').classList.toggle('countdown', !!G.timeLimitMs);
     $('#hud-mode').textContent = ui.daily ? ui.dailyType.name : mode === 'battle' ? 'Battle · 1 vs 1' : G.cfg.label + (mode === 'practice' ? '' : ' round');
-    $('#hud-theme').textContent = ui.daily ? "Today's Experiment · " + G.cfg.label : mode === 'battle' ? '7 series · fastest wins' : G.pattern ? 'Mixed-pattern board' : E.SHAPES[G.shape].label + ' board';
+    $('#hud-theme').textContent = ui.daily ? "Today's Experiment · " + G.cfg.label : mode === 'battle' ? '7 series · fastest wins' : G.style ? { mirror: 'Mirror board', rings: 'Rings board' }[G.style] : G.pattern ? 'Mixed-pattern board' : E.SHAPES[G.shape].label + ' board';
     if (mode !== 'battle') $('#hud-opp').classList.add('hidden');
     $('#time-label').textContent = G.timeLimitMs ? 'Left' : 'Time';
     var sst = snapStore();
@@ -1199,7 +1199,7 @@
     var availW = wrap.clientWidth - 40, availH = wrap.clientHeight - 50;
     var halfW = Math.min(availW / G.gridW, 64);
     var halfH = halfW * 0.78;
-    if (G.gridH * halfH / 2 > availH) {           // very small screens: shrink a little, never below a readable size
+    if (!G.style && G.gridH * halfH / 2 > availH) {   // very small screens: shrink a little (tidy Hard/Extreme boards scroll instead)
       var fitHalfW = (availH / (G.gridH / 2)) / 0.78;
       halfW = Math.max(Math.min(halfW, fitHalfW), Math.min(halfW, window.innerWidth >= 700 ? 36 : 30));
       halfH = halfW * 0.78;
@@ -1239,7 +1239,14 @@
     $('#btn-shuffle').disabled = !playing || G.shufflesLeft <= 0;
   }
 
+  /* tidy Hard/Extreme boards can run a little past the screen: show a hint until the player scrolls down */
+  function updateScrollHint() {
+    var w = $('#board-wrap'), more = w.scrollHeight - w.clientHeight - w.scrollTop > 24;
+    $('#scroll-hint').classList.toggle('hidden', !more);
+  }
+  $('#board-wrap').addEventListener('scroll', updateScrollHint, { passive: true });
   function renderBoard() {
+    setTimeout(updateScrollHint, 0);
     var lay = ui.lay = computeLayout(), board = $('#board');
     board.style.width = lay.gridW * lay.halfW + 'px';
     board.style.height = (lay.gridH * lay.unitH + 4) + 'px';

@@ -26,9 +26,9 @@
     battle:   { id: 'battle',   label: 'Battle',   series: 7,  repeats: 0, layers: 3, maxHeld: 5, undos: -1, hints: 3, shuffles: 1 },
     /* Beginner: 3 series, and each set is only Name + Functional group + Example (3 cards) */
     beginner: { id: 'beginner', label: 'Beginner', series: 3,  repeats: 0, layers: 2, maxHeld: 4, undos: -1, hints: 3, shuffles: 1, types: ['name', 'fg', 'ex'] },
-    hard:     { id: 'hard',     label: 'Hard',     series: 13, repeats: 0, layers: 4, maxHeld: 6, undos: -1, hints: 3, shuffles: 1 },
+    hard:     { id: 'hard',     label: 'Hard',     series: 13, repeats: 0, layers: 4, maxHeld: 6, undos: -1, hints: 3, shuffles: 1, pattern: 'mirror' },
     /* Extreme = Hard plus "?" blocks that must be answered before the cards under them can be picked */
-    extreme:  { id: 'extreme',  label: 'Extreme',  series: 16, repeats: 0, layers: 4, maxHeld: 6, undos: -1, hints: 3, shuffles: 1, questions: 8, pattern: true },
+    extreme:  { id: 'extreme',  label: 'Extreme',  series: 16, repeats: 0, layers: 4, maxHeld: 6, undos: -1, hints: 3, shuffles: 1, questions: 8, pattern: ['mirror', 'rings'] },
     practice: { id: 'practice', label: 'Practice', series: 2,  repeats: 0, layers: 2, maxHeld: 4, undos: -1, hints: 3, shuffles: 1 }
   };
   var UNDO_TIME_PENALTY_MS = 20000, UNDO_SCORE_PENALTY = 10;
@@ -180,10 +180,79 @@
     return slots.length >= count ? { slots: slots, layers: k } : null;
   }
 
+  /* ---- tidy, left-right symmetric boards for Hard and Extreme (style = 'mirror' | 'rings') ---- */
+  function symTrim(slots, count) {        // remove from the top layer in mirrored pairs so the board stays symmetric
+    var cx = Math.max.apply(null, slots.map(function (a) { return a.x + 2; })) / 2;
+    while (slots.length > count) {
+      var top = Math.max.apply(null, slots.map(function (a) { return a.layer; }));
+      var layer = slots.filter(function (a) { return a.layer === top && !slots.some(function (o) { return o.layer > a.layer && overlap(a, o); }); });
+      if (!layer.length) layer = slots.filter(function (a) { return a.layer === top; });
+      // outermost first, bottom first
+      layer.sort(function (a, b) { return Math.abs(b.x + 1 - cx) - Math.abs(a.x + 1 - cx) || b.y - a.y; });
+      var v = layer[0], need = slots.length - count;
+      var mate = layer.filter(function (o) { return o !== v && o.y === v.y && Math.abs((o.x + 1) - (2 * cx - v.x - 1)) < 0.01; })[0];
+      if (mate && need >= 2) { slots.splice(slots.indexOf(mate), 1); slots.splice(slots.indexOf(v), 1); }
+      else {
+        var mid = layer.filter(function (o) { return Math.abs(o.x + 1 - cx) < 0.01; }).sort(function (a, b) { return b.y - a.y; })[0];
+        slots.splice(slots.indexOf(mid || v), 1);
+      }
+    }
+    return slots;
+  }
+  function rect(slots, layer, x0, y0, n, m, keep) {
+    for (var j = 0; j < m; j++) for (var i = 0; i < n; i++) if (!keep || keep(i, j, n, m)) slots.push({ x: x0 + 2 * i, y: y0 + TH * j, layer: layer, band: 0 });
+  }
+  var SYM = {
+    checker:  function (i, j) { return (i + j) % 2 === 0; },
+    frame:    function (i, j, n, m) { return i === 0 || j === 0 || i === n - 1 || j === m - 1; },
+    cross:    function (i, j, n, m) { return Math.abs(i - (n - 1) / 2) < 1 || Math.abs(j - (m - 1) / 2) < 1; },
+    diamond:  function (i, j, n, m) { return Math.abs(i - (n - 1) / 2) / Math.max(1, (n - 1) / 2) + Math.abs(j - (m - 1) / 2) / Math.max(1, (m - 1) / 2) <= 1.01; },
+    columns:  function (i, j, n) { return i % 2 === 0; },
+    rows:     function (i, j) { return j % 2 === 0; },
+    xshape:   function (i, j, n, m) { var u = i / Math.max(1, n - 1), v = j / Math.max(1, m - 1); return Math.abs(u - v) < 0.26 || Math.abs(u + v - 1) < 0.26; },
+    corners:  function (i, j, n, m) { return (i < 2 || i >= n - 2) && (j < 2 || j >= m - 2); }
+  };
+  function styledSlots(style, count, cols, rows, rng) {
+    rows = Math.max(2, Math.min(rows, Math.floor(count / (1.6 * cols))));   // fill the height but stay at least ~1.6 layers deep, so ? blocks and covered cards exist
+    var slots = [], k, n = cols, m = rows;
+    if (style === 'mirror') {
+      rect(slots, 0, 0, 0, n, m);
+      var names = Object.keys(SYM), last = '';
+      for (k = 1; slots.length < count && k < 30; k++) {
+        var odd = k % 2 === 1, name; do { name = pick(names, rng); } while (name === last); last = name;
+        if (odd) rect(slots, k, 1, 2, n - 1, m - 1, SYM[name]); else rect(slots, k, 0, 0, n, m, SYM[name]);
+      }
+    } else if (style === 'pyramid') {
+      var pile = Math.min(8, Math.floor(count / 9)), body = count - pile * 2;   // two fanned piles at the bottom
+      var pm = m - 2;
+      for (k = 0; slots.length < body && k < 12; k++) {
+        var nn = n - k, mm = pm - k; if (nn < 1 || mm < 1) break;
+        rect(slots, k, k, k * 2, nn, mm);
+      }
+      symTrim(slots, body);
+      var baseY = pm * TH + 2;
+      for (var q = 0; q < pile; q++) {
+        slots.push({ x: 0, y: baseY + q, layer: q, band: 1 });
+        slots.push({ x: n * 2 - 2, y: baseY + q, layer: q, band: 1 });
+      }
+    } else {   // rings: full block, then frames and inner blocks, each shifted half a tile
+      for (k = 0; slots.length < count && k < 20; k++) {
+        var inset = Math.floor(k / 2), sh = k % 2;
+        var n2 = n - inset * 2 - sh, m2 = m - inset * 2 - sh;
+        if (n2 < 1 || m2 < 1) break;
+        rect(slots, k, inset * 2 + sh, inset * TH + sh * 2, n2, m2, sh ? SYM.frame : null);
+      }
+    }
+    if (slots.length < count) return style === 'mirror' ? null : styledSlots('mirror', count, cols, rows, rng);
+    return { style: style, slots: symTrim(slots, count), layers: 1 + Math.max.apply(null, slots.map(function (a) { return a.layer; })) };
+  }
+
   function buildLayout(count, layers, maxCols, shapeName, rng, aspect, fitRows, pattern) {
     if (!SHAPES[shapeName]) shapeName = 'square';
     var mask = SHAPES[shapeName].fn;
-    var pat = pattern && fitRows ? patternSlots(count, Math.max(4, maxCols), fitRows, rng) : null;
+    var style = Array.isArray(pattern) ? pick(pattern, rng) : pattern;
+    // tidy styles fill the width and may run about a third of a screen past the bottom (a short scroll)
+    var pat = style && fitRows ? (typeof style === 'string' ? styledSlots(style, count, Math.max(4, maxCols), Math.max(3, Math.round(fitRows * 1.3)), rng) : patternSlots(count, Math.max(4, maxCols), fitRows, rng)) : null;
     var best = pat ? { step: 1, layers: pat.layers } : fitRows ? fitPlan(count, layers, maxCols, mask, fitRows, aspect) : roomyPlan(count, layers, maxCols, mask, aspect || 1.2);
     if (!pat && fitRows && planRows(best) > fitRows && shapeName !== 'square') {   // this shape is too tall for the screen: use a plain block
       var sq = fitPlan(count, layers, maxCols, SHAPES.square.fn, fitRows, aspect);
@@ -202,7 +271,7 @@
     var minX = Infinity, minY = Infinity, maxX = 0, maxY = 0;
     slots.forEach(function (a) { minX = Math.min(minX, a.x); minY = Math.min(minY, a.y); maxX = Math.max(maxX, a.x + 2); maxY = Math.max(maxY, a.y + TH); });
     slots.forEach(function (a, i) { a.x -= minX; a.y -= minY; a.id = i; });
-    return { gridW: maxX - minX, gridH: maxY - minY, slots: slots, step: best.step, layers: best.layers, shape: shapeName, pattern: !!pat };
+    return { gridW: maxX - minX, gridH: maxY - minY, slots: slots, step: best.step, layers: best.layers, shape: shapeName, pattern: !!pat, style: pat && typeof style === 'string' ? pat.style || style : null };
   }
 
   function computeCoveredBy(slots) {
@@ -332,7 +401,7 @@
     var count = instances.length * types.length + qCount;
     var shape = opts.shape || pick(Object.keys(SHAPES), rng);
     var theme = opts.theme || pick(THEMES, rng);
-    var layout = buildLayout(count, mode.layers, cols, shape, rng, opts.aspect, opts.fitRows, mode.pattern);
+    var layout = buildLayout(count, mode.layers, cols, shape, rng, opts.aspect, opts.fitRows, opts.boardStyle || mode.pattern);
     var coveredBy = computeCoveredBy(layout.slots);
     var allIds = layout.slots.map(function (s) { return s.id; });
     var order = removalOrder(allIds, coveredBy, rng);
@@ -362,7 +431,7 @@
 
     return {
       mode: mode.id, cfg: mode, seed: seed, theme: theme, shape: layout.shape, cols: cols,
-      gridW: layout.gridW, gridH: layout.gridH, step: layout.step, layers: layout.layers, pattern: layout.pattern,
+      gridW: layout.gridW, gridH: layout.gridH, step: layout.step, layers: layout.layers, pattern: layout.pattern, style: layout.style,
       tiles: tiles, coveredBy: coveredBy, tray: [], solutionOrder: order, traySize: traySize, types: types,
       qTotal: qCount, qWrong: 0, qRight: 0, qMaxWrong: Q_MAX_WRONG, timeLimitMs: opts.timeLimitMs || 0, lossReason: null,
       seriesIds: chosen.map(function (s) { return s.id; }),
