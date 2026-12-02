@@ -1,0 +1,204 @@
+/* =====================================================================
+   ORGO-GO! – DRAW IT! marking
+   Gemini (js/vision.js) only turns the player's drawing into SMILES.
+   This file marks it with RDKit (loaded on demand from vendor/rdkit) using
+   the same rules that tools/draw_build.py used to check every question,
+   and writes the explanation shown when an answer is wrong.
+   Exposes window.OrgoDraw (and module.exports for the Node tests).
+   ===================================================================== */
+(function (root) {
+  'use strict';
+  var Q = root.DRAWQ || {};
+  var R = null, loading = null, PATT = null;
+
+  /* ---------- RDKit ---------- */
+  function setRDKit(r) { R = r; PATT = null; }
+  function loadRDKit(base) {
+    if (R) return Promise.resolve(R);
+    if (loading) return loading;
+    base = base || 'vendor/rdkit/';
+    loading = new Promise(function (res, rej) {
+      function go() {
+        root.initRDKitModule({ locateFile: function () { return base + 'RDKit_minimal.wasm'; } })
+          .then(function (r) { R = r; res(r); }, rej);
+      }
+      if (root.initRDKitModule) return go();
+      var s = document.createElement('script'); s.src = base + 'RDKit_minimal.js';
+      s.onload = go; s.onerror = function () { rej(new Error('rdkit')); };
+      document.head.appendChild(s);
+    }).catch(function (e) { loading = null; throw e; });
+    return loading;
+  }
+  function patt() {
+    if (!PATT) PATT = Q.series.map(function (s) { return { k: s[0], q: R.get_qmol(s[2]) }; });
+    return PATT;
+  }
+
+  /* ---------- molecule facts ---------- */
+  function info(smi) {
+    var m = R.get_mol(smi);
+    if (!m || !m.is_valid()) { if (m) m.delete(); return null; }
+    var j = JSON.parse(m.get_json()).molecules[0], d = JSON.parse(m.get_json()).defaults;
+    var atoms = j.atoms.map(function (a) { return { z: a.z != null ? a.z : d.atom.z, h: a.impHs || 0, rad: a.nRad || 0, chg: a.chg || 0 }; });
+    var bonds = (j.bonds || []).map(function (b) { return { a: b.atoms[0], b: b.atoms[1], bo: b.bo != null ? b.bo : 1 }; });
+    var cnt = {}, SYM = { 1: 'H', 6: 'C', 7: 'N', 8: 'O', 9: 'F', 17: 'Cl', 35: 'Br', 53: 'I' };
+    atoms.forEach(function (a) { var s = SYM[a.z] || ('Z' + a.z); cnt[s] = (cnt[s] || 0) + 1; if (a.h) cnt.H = (cnt.H || 0) + a.h; });
+    var keys = (cnt.C ? ['C', 'H'] : []).concat(Object.keys(cnt).filter(function (k) { return k !== 'C' && k !== 'H'; }).sort());
+    var formula = keys.filter(function (k) { return cnt[k]; }).map(function (k) { return k + (cnt[k] > 1 ? cnt[k] : ''); }).join('');
+    var series = patt().filter(function (p) { var r = JSON.parse(m.get_substruct_match(p.q)); return r && r.atoms && r.atoms.length; }).map(function (p) { return p.k; });
+    var rings = 0;   // rings = bonds − atoms + pieces
+    var pieces = countPieces(atoms.length, bonds);
+    rings = bonds.length - atoms.length + pieces;
+    if (!series.length && atoms.every(function (a) { return a.z === 6; })) series = [rings ? 'cycloalkane' : 'alkane'];
+    var out = {
+      smiles: m.get_smiles(JSON.stringify({ doIsomericSmiles: false })), formula: formula, count: cnt, series: series,
+      radicals: atoms.filter(function (a) { return a.rad; }).length, charged: atoms.some(function (a) { return a.chg; }),
+      pieces: pieces, skeleton: skeleton(atoms, bonds)
+    };
+    m.delete();
+    return out;
+  }
+  function countPieces(n, bonds) {
+    var p = []; for (var i = 0; i < n; i++) p[i] = i;
+    function f(x) { while (p[x] !== x) x = p[x] = p[p[x]]; return x; }
+    bonds.forEach(function (b) { p[f(b.a)] = f(b.b); });
+    var s = {}; for (i = 0; i < n; i++) s[f(i)] = 1;
+    return Object.keys(s).length;
+  }
+  /* carbon-only graph, all bonds single (same as skeleton() in draw_build.py) */
+  function skeleton(atoms, bonds) {
+    var idx = [], map = {};
+    atoms.forEach(function (a, i) { if (a.z === 6) { map[i] = idx.length; idx.push(i); } });
+    var cb = bonds.filter(function (b) { return map[b.a] != null && map[b.b] != null; });
+    var pad = function (s, n) { s = String(s); while (s.length < n) s = ' ' + s; return s; };
+    var mb = '\n  OrgoGo\n\n' + pad(idx.length, 3) + pad(cb.length, 3) + '  0  0  0  0  0  0  0  0999 V2000\n' +
+      idx.map(function () { return '    0.0000    0.0000    0.0000 C   0  0  0  0  0  0  0  0  0  0  0  0\n'; }).join('') +
+      cb.map(function (b) { return pad(map[b.a] + 1, 3) + pad(map[b.b] + 1, 3) + '  1  0\n'; }).join('') + 'M  END\n';
+    var m = R.get_mol(mb); if (!m) return '';
+    var s = m.get_smiles(); m.delete(); return s;
+  }
+  function canon(smi) { var m = R.get_mol(smi); if (!m) return null; var s = m.get_smiles(JSON.stringify({ doIsomericSmiles: false })); m.delete(); return s; }
+
+  /* ---------- words ---------- */
+  function label(k) { return (Q.labels && Q.labels[k]) || k; }
+  function an(w) { return /^[aeiou]/i.test(w) ? 'an ' + w : 'a ' + w; }
+  function isA(s) { return s.length === 1 ? 'is ' + an(label(s[0])) : 'has ' + listSeries(s) + ' groups'; }
+  function listSeries(s) {
+    var w = s.map(label);
+    return w.length < 2 ? w.join('') : w.slice(0, -1).join(', ') + ' and ' + w[w.length - 1];
+  }
+  var GROUP_TIP = {
+    alkane: 'An alkane has only C–C single bonds and C–H bonds, with no ring.',
+    cycloalkane: 'A cycloalkane is a ring of carbons joined by single bonds.',
+    alkene: 'An alkene has a C=C double bond.',
+    alkyne: 'An alkyne has a C≡C triple bond.',
+    arene: 'An arene has a benzene ring.',
+    haloalkane: 'A haloalkane has a halogen (F, Cl, Br or I) joined to a carbon with 4 single bonds.',
+    alcohol: 'An alcohol has an –OH joined to a carbon with 4 single bonds.',
+    phenol: 'A phenol has an –OH joined straight to a benzene ring.',
+    ether: 'An ether has an O between two carbons: C–O–C.',
+    aldehyde: 'An aldehyde has –CHO: a C=O at the end of the chain, with an H on that same carbon.',
+    ketone: 'A ketone has a C=O in the middle of the chain, with a carbon on both sides.',
+    carboxylic: 'A carboxylic acid has –COOH: a C=O and an –OH on the same carbon.',
+    ester: 'An ester has –COO– between two carbon parts: a C=O with an O–C on the same carbon.',
+    amine: 'An amine has a nitrogen joined to carbon(s) and H, with no C=O next to it.',
+    amide: 'An amide has –CONH–: a C=O with an N on the same carbon.',
+    nitrile: 'A nitrile has –C≡N.',
+    acylchloride: 'An acyl chloride has –COCl: a C=O with a Cl on the same carbon.'
+  };
+  var KIND_TIP = {
+    chain: 'A chain isomer has the same functional group but a different carbon chain (for example, branched instead of straight).',
+    positional: 'A positional isomer keeps the same carbon chain and the same functional group, but the group (or C=C) sits in a different position.',
+    functional: 'A functional group isomer has the same molecular formula but belongs to a different homologous series.'
+  };
+  var STEM = { 1: 'meth', 2: 'eth', 3: 'prop', 4: 'but', 5: 'pent', 6: 'hex', 7: 'hept', 8: 'oct' };
+  function fmlDiff(want, got, wf, gf) {
+    var c1 = want.C || 0, c2 = got.C || 0, h1 = want.H || 0, h2 = got.H || 0, why = [];
+    why.push('Your structure is <b>' + gf + '</b>, but the answer must be <b>' + wf + '</b>.');
+    if (c1 !== c2) why.push('Count the carbons: you have ' + c2 + ', it needs ' + c1 + '.');
+    else if (h1 !== h2) why.push('The carbons are right but the hydrogens are not (' + h2 + ' instead of ' + h1 + '). Each C=C, C=O or ring has 2 fewer H.');
+    else why.push('The other atoms (O, N or halogen) do not match. Check them.');
+    return why;
+  }
+  function wantCounts(f) { var c = {}; f.replace(/(Cl|Br|[A-Z])(\d*)/g, function (_, e, n) { c[e] = (c[e] || 0) + (n ? +n : 1); }); return c; }
+
+  /* ---------- isomer kind (same as isomer_kind() in draw_build.py) ---------- */
+  function isomerKind(g, d) {
+    if (g.formula !== d.formula) return 'notisomer';
+    if (g.smiles === d.smiles) return 'same';
+    if (g.series.slice().sort().join() !== d.series.slice().sort().join()) return 'functional';
+    if (g.skeleton !== d.skeleton) return 'chain';
+    return 'positional';
+  }
+
+  /* ---------- marking ----------
+     read = { readable, structures:[{smiles, style}] } from OrgoVision.readDrawing
+     answers { result: 'right'|'wrong'|'unclear', why:[html], tip, mine } */
+  function mark(q, read) {
+    if (!read || !read.readable || !read.structures || !read.structures.length)
+      return { result: 'unclear', why: ['We could not find a structure in your picture. Use a clear photo with good light, and draw one answer.'] };
+    if (read.structures.length > 1)
+      return { result: 'unclear', why: ['We found ' + read.structures.length + ' structures. Please send just one answer.'] };
+    var st = read.structures[0], d = info(st.smiles);
+    if (!d) return { result: 'wrong', why: ['Some atoms in your structure have too many bonds. Each C needs exactly 4 bonds, O needs 2, N needs 3, and H or a halogen needs 1.'], tip: 'Count the bonds around every atom, including the H atoms.' };
+    var res = { mine: d, style: st.style };
+    if (d.pieces > 1) return fill(res, 'wrong', ['Your structure is in ' + d.pieces + ' separate pieces. All the atoms must be joined into one molecule.']);
+    if (d.radicals) return fill(res, 'wrong', [d.radicals === 1 ? 'One atom in your structure is missing a bond (or an H).' : d.radicals + ' atoms in your structure are missing a bond (or an H).',
+      'Each C needs exactly 4 bonds. Check every C for the right number of H atoms.']);
+    if (d.charged) return fill(res, 'wrong', ['Your structure has a charged atom. The answer is a neutral molecule.']);
+
+    if (q.t === 'condensed' || q.t === 'name') {
+      var want = info(q.smi);
+      if (q.t === 'condensed' && st.style === 'skeletal')
+        return fill(res, 'wrong', ['You drew a skeletal formula. The question wants the <b>condensed</b> formula, with every C and H written out, like CH<sub>3</sub>CH<sub>2</sub>…'], 'Write each carbon with its H atoms in order along the chain. Put branches in brackets.');
+      if (want.smiles === d.smiles) return fill(res, 'right');
+      var why = [];
+      if (want.formula !== d.formula) {
+        why = fmlDiff(want.count, d.count, want.formula, d.formula);
+        if (q.t === 'name' && want.count.C !== d.count.C) why.push('Use the name: the stem and every branch tell you how many carbons.');
+        if (q.t === 'condensed' && want.count.C !== d.count.C) why.push('In a skeletal drawing every corner and every line end is a carbon.');
+      } else if (want.series.join() !== d.series.join()) {
+        why.push('Your structure ' + isA(d.series) + ', but the answer ' + isA(want.series) + '.');
+        why.push(GROUP_TIP[want.series[0]] || '');
+      } else if (want.skeleton !== d.skeleton) {
+        why.push('The atoms add up, but the carbon chain is different. Check the length of the main chain and where the branches are.');
+      } else why.push('The atoms and groups are right, but something is in the wrong position. ' + (q.t === 'name' ? 'Check the numbers in the name.' : 'Check where each group or double bond is.'));
+      return fill(res, 'wrong', why, q.t === 'name' ? 'Break the name into parts: the stem gives the main chain, the ending gives the group, and the numbers give the positions.' : 'Every corner and line end is a C. Give each C enough H atoms to make 4 bonds.');
+    }
+
+    if (q.t === 'formula') {
+      if (q.formula !== d.formula) return fill(res, 'wrong', fmlDiff(wantCounts(q.formula), d.count, q.formula, d.formula), GROUP_TIP[q.series]);
+      if (d.series.length === 1 && d.series[0] === q.series) return fill(res, 'right');
+      var w2 = d.series.indexOf(q.series) >= 0
+        ? ['Your structure has the right formula, but besides the ' + label(q.series) + ' group it also has: ' + listSeries(d.series.filter(function (s) { return s !== q.series; })) + '. It should only be ' + an(label(q.series)) + '.']
+        : ['Your structure has the right formula, but it ' + isA(d.series) + ', not ' + an(label(q.series)) + '.'];
+      w2.push(GROUP_TIP[q.series]);
+      return fill(res, 'wrong', w2);
+    }
+
+    if (q.t === 'isomer') {
+      var g = info(q.smi), k = isomerKind(g, d);
+      if (k === q.kind) return fill(res, 'right');
+      var w3 = k === 'notisomer' ? ['Isomers have the same molecular formula. ' + q.given + ' is <b>' + g.formula + '</b>, but yours is <b>' + d.formula + '</b>.']
+        : k === 'same' ? ['That is the same compound as ' + q.given + ', just drawn differently. An isomer must be a different compound.']
+        : ['Yours is a <b>' + k + ' isomer</b>, not a ' + q.kind + ' isomer.'];
+      w3.push(KIND_TIP[q.kind]);
+      return fill(res, 'wrong', w3);
+    }
+    return fill(res, 'unclear', ['Unknown question']);
+  }
+  function fill(res, result, why, tip) { res.result = result; res.why = (why || []).filter(Boolean); if (tip) res.tip = tip; return res; }
+
+  /* RDKit picture of a structure (for "we read your drawing as" and "show answer") */
+  function svg(smi, w, h) {
+    var m = R && R.get_mol(smi); if (!m) return '';
+    var s = m.get_svg_with_highlights(JSON.stringify({ width: w || 260, height: h || 160, bondLineWidth: 2, clearBackground: false, fixedBondLength: 34, padding: 0.1 }));
+    m.delete();
+    return s.replace(/<\?xml[^>]*\?>/, '').replace(/<!--[\s\S]*?-->/g, '');
+  }
+
+  var api = { load: loadRDKit, setRDKit: setRDKit, info: info, canon: canon, mark: mark, isomerKind: isomerKind, svg: svg,
+    label: label, an: an, KIND_TIP: KIND_TIP, GROUP_TIP: GROUP_TIP, setBank: function (b) { Q = b; PATT = null; } };
+  root.OrgoDraw = api;
+  if (typeof module !== 'undefined' && module.exports) module.exports = api;
+})(typeof window !== 'undefined' ? window : globalThis);
