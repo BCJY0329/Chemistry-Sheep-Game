@@ -100,6 +100,7 @@
       var schema = ai.Schema.object({ properties: {
         readable: ai.Schema.boolean(),
         structures: ai.Schema.array({ items: ai.Schema.object({ properties: {
+          atoms: ai.Schema.string({ description: 'Written BEFORE the SMILES: go along the main chain one atom at a time and list each atom, how many H atoms it has and its bonds, e.g. "C1: 1 H, triple bond to C2. C2: triple bond to C1, single bond to C3. ..."' }),
           smiles: ai.Schema.string({ description: 'SMILES of this structure exactly as drawn, mistakes included' }),
           style: ai.Schema.string({ description: 'One of: skeletal, condensed, structural, mixed' })
         } }) }),
@@ -118,18 +119,22 @@
     '(2) In skeletal (line) drawings, every unlabelled corner and line end is a carbon: write those carbons as plain C so their hydrogens are implied. ' +
     '(3) In condensed formulas, a bracket group is a branch on the atom just before it; CHO is an aldehyde group, COOH a carboxylic acid group, COO an ester link, CONH2 an amide group, CN a nitrile, COCl an acyl chloride. ' +
     '(4) Show double bonds with = and triple bonds with #. A benzene ring may be written as c1ccccc1. ' +
-    '(5) Ignore crossed-out work, printed question text, names, labels, arrows and notes. ' +
+    '(5) In an expanded (displayed) structural formula every atom and bond is drawn: the H letters at the ends of the short bonds around each C are hydrogens, not more carbons. ' +
+    'Count the carbons along the chain one by one, then count the H atoms bonded to each carbon, and write the "atoms" list before the SMILES. Check that the SMILES has exactly the carbons in your list. ' +
+    '(6) Ignore crossed-out work, printed question text, names, labels, arrows and notes. ' +
     'List every separate structure in "structures". style: skeletal (lines only), condensed (written like CH3CH2OH), structural (every bond drawn), or mixed. ' +
     'Set readable = false and structures = [] if no chemical structure can be read.';
-  function readDrawing(file) {
-    var timer;
-    var work = Promise.all([loadDraw(), shrink(file, 1024)]).then(function (r) { return ask(r[0], 0, DRAW_PROMPT, r[1], true); })
+  /* opts.careful: a second, slower look (bigger picture) used when the first reading marks the answer wrong */
+  var CAREFUL = ' This is a second look because the first reading may have been wrong: read very slowly and carefully, count every C and every H again, and do not invent atoms that are not drawn.';
+  function readDrawing(file, opts) {
+    var timer, careful = opts && opts.careful;
+    var work = Promise.all([loadDraw(), shrink(file, careful ? 1600 : 1024)]).then(function (r) { return ask(r[0], 0, DRAW_PROMPT + (careful ? CAREFUL : ''), r[1], true); })
       .then(function (resp) {
         var j = JSON.parse(resp.response.text());
         var s = (j.structures || []).filter(function (x) { return x && x.smiles; }).map(function (x) { return { smiles: String(x.smiles).trim(), style: String(x.style || '').toLowerCase() }; });
         return { status: 'ok', readable: !!j.readable && s.length > 0, structures: s, seen: String(j.seen || '').slice(0, 80) };
       });
-    var limit = new Promise(function (_, rej) { timer = setTimeout(function () { rej(new Error('timeout')); }, 30000); });
+    var limit = new Promise(function (_, rej) { timer = setTimeout(function () { rej(new Error('timeout')); }, careful ? 40000 : 30000); });
     return Promise.race([work, limit])
       .then(function (r) { clearTimeout(timer); return r; })
       .catch(function (e) { clearTimeout(timer); return { status: 'unavailable', reason: String(e && (e.code || e.message) || e) }; });

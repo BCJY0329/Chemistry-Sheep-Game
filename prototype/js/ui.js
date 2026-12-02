@@ -633,17 +633,27 @@
   }
   function drawQuestionHtml(q) {
     if (q.t === 'condensed') return '<h2>Draw the condensed structural formula of this compound.</h2><div class="mol-box draw-skel">' + q.svg + '<small>Skeletal formula</small></div>';
-    if (q.t === 'formula') return '<h2>Draw the structural formula of ' + OrgoDraw.an(OrgoDraw.label(q.series)) + ' with the formula <span class="nowrap">' + fmlHtml(q.gf) + '</span>.</h2>';
+    if (q.t === 'formula') return '<h2>Draw the structural formula of ' + OrgoDraw.an(OrgoDraw.label(q.series)) + ' with the formula <span class="nowrap">' + fmlHtml(q.gf) + '</span>.</h2>' +
+      '<p class="draw-any">' + anyNote(q) + '</p>';
     if (q.t === 'isomer') return '<h2>Draw a <b>' + KIND_WORD[q.kind] + ' isomer</b> of</h2><div class="draw-given">' + condHtml(q.given) + '</div>';
     return '<h2>Draw the structure of</h2><div class="draw-given">' + q.name + '</div>';
+  }
+  function anyNote(q) {   // what the player is free to choose in a formula question
+    var where = { alkene: 'The C=C can be in any position, and the chain can be straight or branched.', alkyne: 'The C≡C can be in any position, and the chain can be straight or branched.',
+      ether: 'The O can be in any position, and the chain can be straight or branched.', alkane: 'The chain can be straight or branched.',
+      ketone: 'The carbon groups on each side of the C=O can be straight or branched.', ester: 'The carbon groups on each side can be straight or branched.' }[q.series] ||
+      'The ' + ({ alcohol: '–OH', haloalkane: 'halogen', amine: '–NH<sub>2</sub>' }[q.series] || 'group') + (/alcohol|haloalkane|amine/.test(q.series) ? ' can be on any carbon, and the' : ' is at the end of the chain, and the') + ' chain can be straight or branched.';
+    return 'Any ' + OrgoDraw.label(q.series) + ' with this formula is right. ' + where;
   }
   var DRAW_TYPE = { condensed: 'Skeletal → condensed', formula: 'Formula → structure', isomer: 'Isomers', name: 'Name → structure' };
   function drawAnswerHtml(q) {
     if (q.t === 'condensed')   // the question asks for the condensed formula, so that is the answer
       return '<div class="draw-answer"><h3>Answer</h3><p>Condensed structural formula:</p><div class="draw-cond">' + condHtml(q.ans) + '</div></div>';
-    var head = q.t === 'name' ? '<p><b>' + q.name + '</b></p>' : '<p>One right answer is <b>' + q.exName + '</b>.</p>';
-    var why = q.t === 'formula' ? '<p>It is ' + OrgoDraw.an(OrgoDraw.label(q.series)) + ' that fits ' + fmlHtml(q.gf) + '. ' + OrgoDraw.GROUP_TIP[q.series] + ' Other structures that fit this are right too.</p>'
-      : q.t === 'isomer' ? '<p>It has the same formula as ' + condHtml(q.given) + ' (' + fmlHtml(q.formula) + '). ' + OrgoDraw.KIND_TIP[q.kind] + ' Other ' + KIND_WORD[q.kind] + ' isomers are right too.</p>' : '';
+    var head = q.t === 'name' ? '<p><b>' + q.name + '</b></p>'
+      : q.t === 'formula' ? '<p>Any ' + OrgoDraw.label(q.series) + ' with this formula is right. For example, <b>' + q.exName + '</b>:</p>'
+      : '<p>Any ' + KIND_WORD[q.kind] + ' isomer is right. For example, <b>' + q.exName + '</b>:</p>';
+    var why = q.t === 'formula' ? '<p>It is ' + OrgoDraw.an(OrgoDraw.label(q.series)) + ' that fits ' + fmlHtml(q.gf) + '. ' + OrgoDraw.GROUP_TIP[q.series] + '</p>'
+      : q.t === 'isomer' ? '<p>It has the same formula as ' + condHtml(q.given) + ' (' + fmlHtml(q.formula) + '). ' + OrgoDraw.KIND_TIP[q.kind] + '</p>' : '';
     return '<div class="draw-answer"><h3>Answer</h3>' + head +
       '<div class="draw-forms"><div><small>Skeletal</small><div class="mol-box">' + q.askel + '</div></div>' +
       '<div><small>Condensed</small><div class="draw-cond">' + condHtml(q.ans) + '</div></div>' +
@@ -709,6 +719,20 @@
       var read = r[0];
       if (read.status !== 'ok') { draw.stage = 'question'; renderDraw(); toast('Marking is busy or offline. Please try again.', 2600); return; }
       var res = DW.mark(want, read);
+      if (res.result === 'wrong') {   // before saying "wrong", take a second, more careful look in case the drawing was misread
+        $('#draw-body .snap-checking p') && ($('#draw-body .snap-checking p').textContent = 'Taking a closer look…');
+        return OrgoVision.readDrawing(f, { careful: true }).then(function (read2) {
+          if (draw.q !== want || draw.cancelled) return;
+          var res2 = read2.status === 'ok' ? DW.mark(want, read2) : null;
+          finish(res2 && res2.result === 'right' ? res2 : res);
+        });
+      }
+      finish(res);
+    }, function () {
+      if (draw.q !== want || draw.cancelled) return;
+      draw.stage = 'question'; renderDraw(); toast('Could not load the marker. Check your internet.', 2600);
+    });
+    function finish(res) {
       draw.res = res; draw.stage = 'result';
       if (res.result !== 'unclear') {
         draw.tries++;
@@ -721,10 +745,7 @@
         save();
       }
       renderDraw();
-    }, function () {
-      if (draw.q !== want || draw.cancelled) return;
-      draw.stage = 'question'; renderDraw(); toast('Could not load the marker. Check your internet.', 2600);
-    });
+    }
   }
   function openDraw() {
     if (!DQ.length) $('#draw-body').innerHTML = '<div class="card snap-mission snap-checking"><div class="spinner" aria-hidden="true"></div><p>Loading questions…</p></div>';
