@@ -599,7 +599,17 @@
      A question asks for an organic structure. The player draws it, then takes a photo or uploads a screenshot.
      Gemini (OrgoVision.readDrawing) turns the drawing into SMILES; OrgoDraw marks it with RDKit and explains mistakes.
      Unlimited questions. DRAW_COINS coins for each question answered right (not after "Show answer"). */
-  var DRAW_COINS = 30, DQ = (window.DRAWQ || {}).qs || [], DW = window.OrgoDraw;
+  var DRAW_COINS = 30, DQ = [], DW = window.OrgoDraw, dqLoading = null;
+  function loadDrawBank() {   // the question bank (with its pictures) is only downloaded when Draw It! is opened
+    if (DQ.length) return Promise.resolve();
+    if (!dqLoading) dqLoading = new Promise(function (res, rej) {
+      var sc = document.createElement('script'); sc.src = 'js/drawq.js';
+      sc.onload = function () { DQ = window.DRAWQ.qs; DW.setBank(window.DRAWQ); res(); };
+      sc.onerror = function () { dqLoading = null; sc.remove(); rej(new Error('bank')); };
+      document.head.appendChild(sc);
+    });
+    return dqLoading;
+  }
   var draw = { q: null, photo: null, stage: 'question', res: null, shown: false, paid: false, tries: 0 };
   var KIND_WORD = { chain: 'chain', positional: 'positional', functional: 'functional group' };
   function drawStore() { var s = load(); s.draw = s.draw || { done: 0, right: 0, coins: 0, recent: [] }; return s.draw; }
@@ -623,19 +633,21 @@
   }
   function drawQuestionHtml(q) {
     if (q.t === 'condensed') return '<h2>Draw the condensed structural formula of this compound.</h2><div class="mol-box draw-skel">' + q.svg + '<small>Skeletal formula</small></div>';
-    if (q.t === 'formula') return '<h2>Draw the structural formula of ' + OrgoDraw.an(OrgoDraw.label(q.series)) + ' with the molecular formula <span class="nowrap">' + fmlHtml(q.formula) + '</span>.</h2>';
+    if (q.t === 'formula') return '<h2>Draw the structural formula of ' + OrgoDraw.an(OrgoDraw.label(q.series)) + ' with the formula <span class="nowrap">' + fmlHtml(q.gf) + '</span>.</h2>';
     if (q.t === 'isomer') return '<h2>Draw a <b>' + KIND_WORD[q.kind] + ' isomer</b> of</h2><div class="draw-given">' + condHtml(q.given) + '</div>';
     return '<h2>Draw the structure of</h2><div class="draw-given">' + q.name + '</div>';
   }
   var DRAW_TYPE = { condensed: 'Skeletal → condensed', formula: 'Formula → structure', isomer: 'Isomers', name: 'Name → structure' };
   function drawAnswerHtml(q) {
-    var smi = q.ex || q.smi, pic = DW.svg(smi, 280, 170);
-    var line = q.t === 'condensed' ? 'Condensed formula: <b class="cond">' + condHtml(q.ans) + '</b>'
-      : q.t === 'name' ? q.name + ': <b class="cond">' + condHtml(q.ans) + '</b>'
-      : 'One right answer is <b>' + q.exName + '</b>: <b class="cond">' + condHtml(q.ans) + '</b>';
-    var why = q.t === 'formula' ? '<p>It is ' + OrgoDraw.an(OrgoDraw.label(q.series)) + ' and has the formula ' + fmlHtml(q.formula) + '. ' + OrgoDraw.GROUP_TIP[q.series] + (q.series !== 'alkane' ? ' Other structures that fit this are right too.' : ' Other alkanes with this formula are right too.') + '</p>'
+    if (q.t === 'condensed')   // the question asks for the condensed formula, so that is the answer
+      return '<div class="draw-answer"><h3>Answer</h3><p>Condensed structural formula:</p><div class="draw-cond">' + condHtml(q.ans) + '</div></div>';
+    var head = q.t === 'name' ? '<p><b>' + q.name + '</b></p>' : '<p>One right answer is <b>' + q.exName + '</b>.</p>';
+    var why = q.t === 'formula' ? '<p>It is ' + OrgoDraw.an(OrgoDraw.label(q.series)) + ' that fits ' + fmlHtml(q.gf) + '. ' + OrgoDraw.GROUP_TIP[q.series] + ' Other structures that fit this are right too.</p>'
       : q.t === 'isomer' ? '<p>It has the same formula as ' + condHtml(q.given) + ' (' + fmlHtml(q.formula) + '). ' + OrgoDraw.KIND_TIP[q.kind] + ' Other ' + KIND_WORD[q.kind] + ' isomers are right too.</p>' : '';
-    return '<div class="draw-answer"><h3>Answer</h3>' + (pic ? '<div class="mol-box">' + pic + '</div>' : '') + '<p>' + line + '</p>' + why + '</div>';
+    return '<div class="draw-answer"><h3>Answer</h3>' + head +
+      '<div class="draw-forms"><div><small>Skeletal</small><div class="mol-box">' + q.askel + '</div></div>' +
+      '<div><small>Condensed</small><div class="draw-cond">' + condHtml(q.ans) + '</div></div>' +
+      '<div><small>Expanded</small><div class="mol-box">' + q.aexp + '</div></div></div>' + why + '</div>';
   }
   function renderDraw() {
     var q = draw.q, box = $('#draw-body'), st = drawStore();
@@ -682,8 +694,7 @@
     if ((b = $('#draw-skip'))) b.addEventListener('click', function () { sfx.pick(); drawNext(); drawTop(); });
     if ((b = $('#draw-retry'))) b.addEventListener('click', function () { sfx.pick(); draw.stage = 'question'; renderDraw(); });
     if ((b = $('#draw-show'))) b.addEventListener('click', function () {
-      sfx.pick();
-      DW.load().then(function () { draw.shown = true; renderDraw(); }, function () { toast('Could not load the answer. Check your internet.'); });
+      sfx.pick(); draw.shown = true; renderDraw();
     });
   }
   function drawTop() { window.scrollTo(0, 0); var sc = $('#screen-draw .scroll'); if (sc) sc.scrollTop = 0; }
@@ -716,7 +727,11 @@
     });
   }
   function openDraw() {
-    if (!draw.q) drawNext(); else renderDraw();
+    if (!DQ.length) $('#draw-body').innerHTML = '<div class="card snap-mission snap-checking"><div class="spinner" aria-hidden="true"></div><p>Loading questions…</p></div>';
+    loadDrawBank().then(function () {
+      if (current !== 'draw') return;
+      if (!draw.q) drawNext(); else renderDraw();
+    }, function () { $('#draw-body').innerHTML = '<div class="card snap-mission"><h2>Could not load Draw It!</h2><p>Check your internet, then open it again.</p></div>'; });
     DW.load().catch(function () {});   // start loading the marker while the player draws
   }
 

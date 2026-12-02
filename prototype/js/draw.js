@@ -114,7 +114,7 @@
   var STEM = { 1: 'meth', 2: 'eth', 3: 'prop', 4: 'but', 5: 'pent', 6: 'hex', 7: 'hept', 8: 'oct' };
   function fmlDiff(want, got, wf, gf) {
     var c1 = want.C || 0, c2 = got.C || 0, h1 = want.H || 0, h2 = got.H || 0, why = [];
-    why.push('Your structure is <b>' + gf + '</b>, but the answer must be <b>' + wf + '</b>.');
+    why.push('Your structure is <b>' + gf + '</b>, but the answer must be <b>' + wf + '</b>.');   // (formulas already formatted)
     if (c1 !== c2) why.push('Count the carbons: you have ' + c2 + ', it needs ' + c1 + '.');
     else if (h1 !== h2) why.push('The carbons are right but the hydrogens are not (' + h2 + ' instead of ' + h1 + '). Each C=C, C=O or ring has 2 fewer H.');
     else why.push('The other atoms (O, N or halogen) do not match. Check them.');
@@ -154,7 +154,7 @@
       if (want.smiles === d.smiles) return fill(res, 'right');
       var why = [];
       if (want.formula !== d.formula) {
-        why = fmlDiff(want.count, d.count, want.formula, d.formula);
+        why = fmlDiff(want.count, d.count, fmt(want.formula), fmt(d.formula));
         if (q.t === 'name' && want.count.C !== d.count.C) why.push('Use the name: the stem and every branch tell you how many carbons.');
         if (q.t === 'condensed' && want.count.C !== d.count.C) why.push('In a skeletal drawing every corner and every line end is a carbon.');
       } else if (want.series.join() !== d.series.join()) {
@@ -167,8 +167,24 @@
     }
 
     if (q.t === 'formula') {
-      if (q.formula !== d.formula) return fill(res, 'wrong', fmlDiff(wantCounts(q.formula), d.count, q.formula, d.formula), GROUP_TIP[q.series]);
-      if (d.series.length === 1 && d.series[0] === q.series) return fill(res, 'right');
+      var gf = fmt(q.gf || q.formula);
+      if (q.formula !== d.formula) {
+        var fw = fmlDiff(wantCounts(q.formula), d.count, fmt(q.formula), fmt(d.formula));
+        if (q.gf && q.gf !== q.formula) fw[0] = gf + ' has <b>' + fmt(q.formula) + '</b> in total, but your structure is <b>' + fmt(d.formula) + '</b>.';
+        return fill(res, 'wrong', fw, GROUP_TIP[q.series]);
+      }
+      if (d.series.length === 1 && d.series[0] === q.series) {
+        var nd = q.need || {}, got;
+        if (nd.nh2 && !hasNH2(st.smiles, q.series))
+          return fill(res, 'wrong', [gf + ' ends in <b>NH<sub>2</sub></b>: the N has 2 H atoms' + (q.series === 'amine' ? ' and is joined to only one carbon.' : ' and is joined to the C=O.') + ' In your structure the N does not have 2 H atoms.']);
+        if (nd.ketone && (got = sides(st.smiles, 'ketone')) && got.join() !== nd.ketone.join())
+          return fill(res, 'wrong', [gf + ' has a ' + nd.ketone[0] + '-carbon group on one side of the C=O and a ' + nd.ketone[1] + '-carbon group on the other.',
+            'Yours has ' + got[0] + ' and ' + got[1] + ' carbons on the two sides.']);
+        if (nd.ester && (got = sides(st.smiles, 'ester')) && got.join() !== nd.ester.join())
+          return fill(res, 'wrong', [gf + ' has ' + nd.ester[0] + ' carbon' + (nd.ester[0] > 1 ? 's' : '') + ' on the C=O side (counting the C of C=O) and ' + nd.ester[1] + ' carbon' + (nd.ester[1] > 1 ? 's' : '') + ' on the –O– side.',
+            'Yours has ' + got[0] + ' on the C=O side and ' + got[1] + ' on the –O– side.']);
+        return fill(res, 'right');
+      }
       var w2 = d.series.indexOf(q.series) >= 0
         ? ['Your structure has the right formula, but besides the ' + label(q.series) + ' group it also has: ' + listSeries(d.series.filter(function (s) { return s !== q.series; })) + '. It should only be ' + an(label(q.series)) + '.']
         : ['Your structure has the right formula, but it ' + isA(d.series) + ', not ' + an(label(q.series)) + '.'];
@@ -179,13 +195,35 @@
     if (q.t === 'isomer') {
       var g = info(q.smi), k = isomerKind(g, d);
       if (k === q.kind) return fill(res, 'right');
-      var w3 = k === 'notisomer' ? ['Isomers have the same molecular formula. ' + q.given + ' is <b>' + g.formula + '</b>, but yours is <b>' + d.formula + '</b>.']
-        : k === 'same' ? ['That is the same compound as ' + q.given + ', just drawn differently. An isomer must be a different compound.']
+      var w3 = k === 'notisomer' ? ['Isomers have the same molecular formula. ' + fmt(q.given) + ' is <b>' + fmt(g.formula) + '</b>, but yours is <b>' + fmt(d.formula) + '</b>.']
+        : k === 'same' ? ['That is the same compound as ' + fmt(q.given) + ', just drawn differently. An isomer must be a different compound.']
         : ['Yours is a <b>' + k + ' isomer</b>, not a ' + q.kind + ' isomer.'];
       w3.push(KIND_TIP[q.kind]);
       return fill(res, 'wrong', w3);
     }
     return fill(res, 'unclear', ['Unknown question']);
+  }
+  function fmt(f) { return String(f).replace(/(\d+)/g, '<sub>$1</sub>'); }
+  var NH2Q = { amine: '[CX4,c][NX3H2]', amide: '[CX3](=O)[NX3H2]' };
+  function hasNH2(smi, series) {
+    var m = R.get_mol(smi), q = R.get_qmol(NH2Q[series]), r = JSON.parse(m.get_substruct_match(q));
+    m.delete(); q.delete(); return !!(r && r.atoms && r.atoms.length);
+  }
+  /* carbons on each side of a ketone C=O (sorted), or [C=O side incl. that C, –O– side] of an ester – as sides() in draw_build.py */
+  function sides(smi, kind) {
+    var m = R.get_mol(smi), q = R.get_qmol(kind === 'ketone' ? '[#6][CX3](=O)[#6]' : '[CX3](=O)[OX2][#6]');
+    var t = JSON.parse(m.get_substruct_match(q)).atoms, j = JSON.parse(m.get_json()).molecules[0];
+    m.delete(); q.delete();
+    if (!t || !t.length) return null;
+    var nb = j.atoms.map(function () { return []; });
+    (j.bonds || []).forEach(function (b) { nb[b.atoms[0]].push(b.atoms[1]); nb[b.atoms[1]].push(b.atoms[0]); });
+    function carbons(start, block) {
+      var seen = {}, todo = [start], n = 0; seen[start] = 1; block.forEach(function (x) { seen[x] = 1; });
+      while (todo.length) { var a = todo.pop(); if ((j.atoms[a].z == null ? 6 : j.atoms[a].z) === 6) n++; nb[a].forEach(function (x) { if (!seen[x]) { seen[x] = 1; todo.push(x); } }); }
+      return n;
+    }
+    return kind === 'ketone' ? [carbons(t[0], [t[1]]), carbons(t[3], [t[1]])].sort(function (a, b) { return a - b; })
+      : [carbons(t[0], [t[2]]), carbons(t[3], [t[2]])];
   }
   function fill(res, result, why, tip) { res.result = result; res.why = (why || []).filter(Boolean); if (tip) res.tip = tip; return res; }
 
