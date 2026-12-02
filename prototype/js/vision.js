@@ -100,8 +100,15 @@
       var schema = ai.Schema.object({ properties: {
         readable: ai.Schema.boolean(),
         structures: ai.Schema.array({ items: ai.Schema.object({ properties: {
-          atoms: ai.Schema.string({ description: 'Written BEFORE the SMILES: go along the main chain one atom at a time and list each atom, how many H atoms it has and its bonds, e.g. "C1: 1 H, triple bond to C2. C2: triple bond to C1, single bond to C3. ..."' }),
-          smiles: ai.Schema.string({ description: 'SMILES of this structure exactly as drawn, mistakes included' }),
+          atoms: ai.Schema.array({ description: 'Every C, O, N, F, Cl, Br and I atom of this structure, one entry each (never an entry for H)', items: ai.Schema.object({ properties: {
+            id: ai.Schema.integer({ description: 'Number for this atom: 1, 2, 3 …' }),
+            el: ai.Schema.string({ description: 'C, O, N, F, Cl, Br or I' }),
+            h: ai.Schema.integer({ description: 'How many H the student wrote or drew on this atom; -1 if no H is written on it at all' })
+          } }) }),
+          bonds: ai.Schema.array({ description: 'Every bond between two of the atoms above (not bonds to H)', items: ai.Schema.object({ properties: {
+            a: ai.Schema.integer(), b: ai.Schema.integer(),
+            order: ai.Schema.integer({ description: '1 single, 2 double, 3 triple' })
+          } }) }),
           style: ai.Schema.string({ description: 'One of: skeletal, condensed, structural, mixed' })
         } }) }),
         seen: ai.Schema.string({ description: 'What the picture shows, in at most 8 simple words' })
@@ -113,15 +120,16 @@
     return drawReady;
   }
   var DRAW_PROMPT = 'You transcribe a student\'s answer for a school organic chemistry exercise. The picture is a photo of a hand drawing or a screenshot. ' +
-    'Turn each chemical structure the student drew into SMILES, EXACTLY as drawn. Never correct mistakes, never guess what the student meant, never add or remove atoms, bonds or hydrogens. ' +
-    'Rules: (1) For every atom that is written as a letter (C, O, N, Cl, Br, I, F), write it in square brackets with exactly the number of H the student wrote on it, ' +
-    'for example CH3CH(OH)CH3 becomes [CH3][CH]([OH])[CH3], and a carbon written as C with no H becomes [C]. ' +
-    '(2) In skeletal (line) drawings, every unlabelled corner and line end is a carbon: write those carbons as plain C so their hydrogens are implied. ' +
-    '(3) In condensed formulas, a bracket group is a branch on the atom just before it; CHO is an aldehyde group, COOH a carboxylic acid group, COO an ester link, CONH2 an amide group, CN a nitrile, COCl an acyl chloride. ' +
-    '(4) Show double bonds with = and triple bonds with #. A benzene ring may be written as c1ccccc1. ' +
-    '(5) In an expanded (displayed) structural formula every atom and bond is drawn: the H letters at the ends of the short bonds around each C are hydrogens, not more carbons. ' +
-    'Count the carbons along the chain one by one, then count the H atoms bonded to each carbon, and write the "atoms" list before the SMILES. Check that the SMILES has exactly the carbons in your list. ' +
-    '(6) Ignore crossed-out work, printed question text, names, labels, arrows and notes. ' +
+    'It may be rotated or sideways: read it in whatever direction the writing goes. ' +
+    'For each chemical structure, list its atoms and its bonds EXACTLY as drawn. Never correct mistakes, never guess what the student meant, never add or remove atoms or bonds. ' +
+    'Atoms: one entry for every C, O, N, F, Cl, Br and I atom. Do NOT make entries for H. Instead, h = how many H the student wrote or drew on that atom ' +
+    '(CH3 → h 3, CH2 → h 2, OH → O with h 1, H drawn on bonds around a C → count them). If the student wrote just the letter C (or O, N) with no H at all, h = -1. ' +
+    'In skeletal (line) drawings every unlabelled corner and line end is a C with h = -1. ' +
+    'Split written groups into their atoms: CH3CH2OH = C(h3)–C(h2)–O(h1); CHO = C(h1) with a double bond to O(h -1); COOH = C(h -1) with =O and –O(h1); COO between two carbons = C with =O and –O– ; ' +
+    'CONH2 = C with =O and –N(h2); CN at the end = C triple-bonded to N; COCl = C with =O and –Cl; a bracket group such as (CH3) or (OH) is a branch on the atom just before it. ' +
+    'A benzene ring (including one drawn with a circle) = 6 C in a ring with alternating single and double bonds. ' +
+    'Bonds: every bond between two listed atoms, with order 1, 2 or 3. Before answering, count the C atoms in the drawing and check that your list has the same number. ' +
+    'Ignore crossed-out work, printed question text, names, labels, arrows and notes. ' +
     'List every separate structure in "structures". style: skeletal (lines only), condensed (written like CH3CH2OH), structural (every bond drawn), or mixed. ' +
     'Set readable = false and structures = [] if no chemical structure can be read.';
   /* opts.careful: a second, slower look (bigger picture) used when the first reading marks the answer wrong */
@@ -131,7 +139,8 @@
     var work = Promise.all([loadDraw(), shrink(file, careful ? 1600 : 1024)]).then(function (r) { return ask(r[0], 0, DRAW_PROMPT + (careful ? CAREFUL : ''), r[1], true); })
       .then(function (resp) {
         var j = JSON.parse(resp.response.text());
-        var s = (j.structures || []).filter(function (x) { return x && x.smiles; }).map(function (x) { return { smiles: String(x.smiles).trim(), style: String(x.style || '').toLowerCase() }; });
+        var s = (j.structures || []).map(function (x) { return { smiles: root.OrgoDraw ? OrgoDraw.graphSmiles(x.atoms, x.bonds) : '', style: String(x.style || '').toLowerCase() }; })
+          .filter(function (x) { return x.smiles; });
         return { status: 'ok', readable: !!j.readable && s.length > 0, structures: s, seen: String(j.seen || '').slice(0, 80) };
       });
     var limit = new Promise(function (_, rej) { timer = setTimeout(function () { rej(new Error('timeout')); }, careful ? 40000 : 30000); });

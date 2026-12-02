@@ -235,7 +235,56 @@
     return s.replace(/<\?xml[^>]*\?>/, '').replace(/<!--[\s\S]*?-->/g, '');
   }
 
-  var api = { load: loadRDKit, setRDKit: setRDKit, info: info, canon: canon, mark: mark, isomerKind: isomerKind, svg: svg,
+  /* Gemini lists atoms {id, el, h} and bonds {a, b, order}; turn that into SMILES.
+     h >= 0: exactly that many H (as written), so missing H show up as a mistake; h = -1: no H written, so they are filled in. */
+  var ORGANIC = { C: 1, N: 1, O: 1, F: 1, Cl: 1, Br: 1, I: 1 };
+  function graphSmiles(atoms, bonds) {
+    atoms = (atoms || []).filter(function (a) { return a && a.el; });
+    if (!atoms.length) return '';
+    var idx = {}, A = [], nb = [];
+    atoms.forEach(function (a) {
+      var el = String(a.el).trim(); el = el.charAt(0).toUpperCase() + el.slice(1).toLowerCase();
+      idx[a.id] = A.length; A.push({ el: el, h: a.h == null ? -1 : +a.h }); nb.push([]);
+    });
+    var seen = {};
+    (bonds || []).forEach(function (b) {
+      var i = idx[b.a], j = idx[b.b];
+      if (i == null || j == null || i === j) return;
+      var k = Math.min(i, j) + '-' + Math.max(i, j); if (seen[k]) return; seen[k] = 1;
+      var o = Math.max(1, Math.min(3, +b.order || 1));
+      nb[i].push({ j: j, o: o }); nb[j].push({ j: i, o: o });
+    });
+    // H written as its own atom (if Gemini listed one anyway): count it on its neighbour
+    A.forEach(function (a, i) {
+      if (a.el !== 'H') return;
+      nb[i].forEach(function (e) { var t = A[e.j]; if (t.el !== 'H') t.h = Math.max(t.h, 0) + 1; nb[e.j] = nb[e.j].filter(function (x) { return x.j !== i; }); });
+      nb[i] = [];
+    });
+    var vis = [], kids = A.map(function () { return []; }), ring = A.map(function () { return []; }), next = 1, done = {};
+    function walk(i, from) {
+      vis[i] = 1;
+      nb[i].forEach(function (e) {
+        if (e.j === from) return;
+        var k = Math.min(i, e.j) + '-' + Math.max(i, e.j);
+        if (!vis[e.j]) { done[k] = 1; kids[i].push(e); walk(e.j, i); }
+        else if (!done[k]) { done[k] = 1; var d = next++ % 100; ring[e.j].push({ d: d, o: e.o, open: true }); ring[i].push({ d: d, o: e.o }); }
+      });
+    }
+    var BS = { 1: '', 2: '=', 3: '#' };
+    function digit(d) { return d < 10 ? String(d) : '%' + d; }
+    function atom(a) { return ORGANIC[a.el] && a.h < 0 ? a.el : '[' + a.el + (a.h > 0 ? 'H' + (a.h > 1 ? a.h : '') : '') + ']'; }
+    function write(i) {
+      var s = atom(A[i]) + ring[i].map(function (r) { return (r.open ? BS[r.o] : '') + digit(r.d); }).join('');
+      kids[i].forEach(function (e, n) { var part = BS[e.o] + write(e.j); s += n < kids[i].length - 1 ? '(' + part + ')' : part; });
+      return s;
+    }
+    var parts = [];
+    A.forEach(function (a, i) { if (a.el !== 'H' && !vis[i]) { walk(i, -1); parts.push(i); } });
+    // ring digits must be written at the atom visited first: re-walk order is the same, so 'open' marks the earlier atom
+    return parts.map(write).join('.');
+  }
+
+  var api = { graphSmiles: graphSmiles, load: loadRDKit, setRDKit: setRDKit, info: info, canon: canon, mark: mark, isomerKind: isomerKind, svg: svg,
     label: label, an: an, KIND_TIP: KIND_TIP, GROUP_TIP: GROUP_TIP, setBank: function (b) { Q = b; PATT = null; } };
   root.OrgoDraw = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
