@@ -28,7 +28,7 @@
     beginner: { id: 'beginner', label: 'Beginner', series: 3,  repeats: 0, layers: 2, maxHeld: 4, undos: -1, hints: 3, shuffles: 1, types: ['name', 'fg', 'ex'] },
     hard:     { id: 'hard',     label: 'Hard',     series: 13, repeats: 0, layers: 4, maxHeld: 6, undos: -1, hints: 3, shuffles: 1 },
     /* Extreme = Hard plus "?" blocks that must be answered before the cards under them can be picked */
-    extreme:  { id: 'extreme',  label: 'Extreme',  series: 16, repeats: 0, layers: 4, maxHeld: 6, undos: -1, hints: 3, shuffles: 1, questions: 8 },
+    extreme:  { id: 'extreme',  label: 'Extreme',  series: 16, repeats: 0, layers: 4, maxHeld: 6, undos: -1, hints: 3, shuffles: 1, questions: 8, pattern: true },
     practice: { id: 'practice', label: 'Practice', series: 2,  repeats: 0, layers: 2, maxHeld: 4, undos: -1, hints: 3, shuffles: 1 }
   };
   var UNDO_TIME_PENALTY_MS = 20000, UNDO_SCORE_PENALTY = 10;
@@ -143,15 +143,53 @@
     return best;
   }
 
-  function buildLayout(count, layers, maxCols, shapeName, rng, aspect, fitRows) {
+  /* Mixed-pattern board (Extreme): every layer is a different pattern (checkerboard, frame, cross,
+     diamond, diagonals, corners, scatter…), shifted by part of a tile, all inside the space that fits
+     the screen. Layers overlap irregularly instead of in neat rows, so far fewer cards are free at once. */
+  var PATTERNS = {
+    checker:  function (i, j) { return (i + j) % 2 === 0; },
+    checker2: function (i, j) { return (i + j) % 2 === 1; },
+    frame:    function (i, j, n, m) { return i === 0 || j === 0 || i === n - 1 || j === m - 1; },
+    cross:    function (i, j, n, m) { return Math.abs(i - (n - 1) / 2) < 1 || Math.abs(j - (m - 1) / 2) < 1; },
+    diamond:  function (i, j, n, m) { return Math.abs(i - (n - 1) / 2) / Math.max(1, (n - 1) / 2) + Math.abs(j - (m - 1) / 2) / Math.max(1, (m - 1) / 2) <= 1.01; },
+    diagA:    function (i, j) { return (i - j + 30) % 3 === 0; },
+    diagB:    function (i, j) { return (i + j) % 3 === 1; },
+    columns:  function (i) { return i % 2 === 0; },
+    rows:     function (i, j) { return j % 2 === 1; },
+    corners:  function (i, j, n, m) { return (i < 2 || i >= n - 2) && (j < 2 || j >= m - 2); },
+    centre:   function (i, j, n, m) { return i > 0 && j > 0 && i < n - 1 && j < m - 1; },
+    xshape:   function (i, j, n, m) { var u = i / Math.max(1, n - 1), v = j / Math.max(1, m - 1); return Math.abs(u - v) < 0.26 || Math.abs(u + v - 1) < 0.26; },
+    scatter:  function (i, j, n, m, r) { return r() < 0.5; }
+  };
+  function patternSlots(count, cols, fitRows, rng) {
+    // keep the area small enough that the cards pile up about 3–4 layers deep (that is what makes it hard)
+    var maxRows = Math.max(2, Math.floor(fitRows - 0.25)), target = Math.ceil(count / 3.4);
+    var nCols = Math.min(cols, Math.max(4, Math.ceil(Math.sqrt(target)))), nRows = Math.min(maxRows, Math.max(2, Math.ceil(target / nCols)));
+    if (nRows * nCols < target) nCols = Math.min(cols, Math.ceil(target / nRows));
+    var Wh = Math.min(cols * 2, nCols * 2 + 1), Hq = nRows * TH + 2, slots = [], names = Object.keys(PATTERNS), last = '';
+    for (var k = 0; slots.length < count && k < 60; k++) {
+      var sx = k ? Math.floor(rng() * 2) : 0, sy = k ? Math.floor(rng() * TH) : 0;
+      var n = Math.floor((Wh - sx) / 2), m = Math.floor((Hq - sy) / TH);
+      if (n < 1 || m < 1) continue;
+      var name = 'full';
+      if (k) { do { name = pick(names, rng); } while (name === last); }
+      last = name;
+      for (var j = 0; j < m; j++) for (var i = 0; i < n; i++)
+        if (name === 'full' || PATTERNS[name](i, j, n, m, rng)) slots.push({ x: sx + 2 * i, y: sy + TH * j, layer: k, band: 0 });
+    }
+    return slots.length >= count ? { slots: slots, layers: k } : null;
+  }
+
+  function buildLayout(count, layers, maxCols, shapeName, rng, aspect, fitRows, pattern) {
     if (!SHAPES[shapeName]) shapeName = 'square';
     var mask = SHAPES[shapeName].fn;
-    var best = fitRows ? fitPlan(count, layers, maxCols, mask, fitRows, aspect) : roomyPlan(count, layers, maxCols, mask, aspect || 1.2);
-    if (fitRows && planRows(best) > fitRows && shapeName !== 'square') {   // this shape is too tall for the screen: use a plain block
+    var pat = pattern && fitRows ? patternSlots(count, Math.max(4, maxCols), fitRows, rng) : null;
+    var best = pat ? { step: 1, layers: pat.layers } : fitRows ? fitPlan(count, layers, maxCols, mask, fitRows, aspect) : roomyPlan(count, layers, maxCols, mask, aspect || 1.2);
+    if (!pat && fitRows && planRows(best) > fitRows && shapeName !== 'square') {   // this shape is too tall for the screen: use a plain block
       var sq = fitPlan(count, layers, maxCols, SHAPES.square.fn, fitRows, aspect);
       if (planRows(sq) < planRows(best)) { best = sq; shapeName = 'square'; mask = SHAPES.square.fn; }
     }
-    var slots = genSlots(best.cols, best.B, best.layers, mask, best.step);
+    var slots = pat ? pat.slots : genSlots(best.cols, best.B, best.layers, mask, best.step);
     // prune down to the exact count: take from the top layers first so the outline keeps its shape
     while (slots.length > count) {
       var cands = slots.filter(function (a) {
@@ -164,7 +202,7 @@
     var minX = Infinity, minY = Infinity, maxX = 0, maxY = 0;
     slots.forEach(function (a) { minX = Math.min(minX, a.x); minY = Math.min(minY, a.y); maxX = Math.max(maxX, a.x + 2); maxY = Math.max(maxY, a.y + TH); });
     slots.forEach(function (a, i) { a.x -= minX; a.y -= minY; a.id = i; });
-    return { gridW: maxX - minX, gridH: maxY - minY, slots: slots, step: best.step, layers: best.layers, shape: shapeName };
+    return { gridW: maxX - minX, gridH: maxY - minY, slots: slots, step: best.step, layers: best.layers, shape: shapeName, pattern: !!pat };
   }
 
   function computeCoveredBy(slots) {
@@ -294,7 +332,7 @@
     var count = instances.length * types.length + qCount;
     var shape = opts.shape || pick(Object.keys(SHAPES), rng);
     var theme = opts.theme || pick(THEMES, rng);
-    var layout = buildLayout(count, mode.layers, cols, shape, rng, opts.aspect, opts.fitRows);
+    var layout = buildLayout(count, mode.layers, cols, shape, rng, opts.aspect, opts.fitRows, mode.pattern);
     var coveredBy = computeCoveredBy(layout.slots);
     var allIds = layout.slots.map(function (s) { return s.id; });
     var order = removalOrder(allIds, coveredBy, rng);
@@ -324,7 +362,7 @@
 
     return {
       mode: mode.id, cfg: mode, seed: seed, theme: theme, shape: layout.shape, cols: cols,
-      gridW: layout.gridW, gridH: layout.gridH, step: layout.step, layers: layout.layers,
+      gridW: layout.gridW, gridH: layout.gridH, step: layout.step, layers: layout.layers, pattern: layout.pattern,
       tiles: tiles, coveredBy: coveredBy, tray: [], solutionOrder: order, traySize: traySize, types: types,
       qTotal: qCount, qWrong: 0, qRight: 0, qMaxWrong: Q_MAX_WRONG, timeLimitMs: opts.timeLimitMs || 0, lossReason: null,
       seriesIds: chosen.map(function (s) { return s.id; }),

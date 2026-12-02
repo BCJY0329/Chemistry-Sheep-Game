@@ -743,7 +743,9 @@
   function checkUnlimited(u) {
     unlimited = false;
     if (!u || !u.email || !window.crypto || !crypto.subtle || !window.TextEncoder) return;
-    crypto.subtle.digest('SHA-256', new TextEncoder().encode(u.email.trim().toLowerCase())).then(function (buf) {
+    var em = u.email.trim().toLowerCase(), at = em.lastIndexOf('@'), local = em.slice(0, at), dom = em.slice(at + 1);
+    if (dom === 'gmail.com' || dom === 'googlemail.com') { em = local.split('+')[0].replace(/\./g, '') + '@gmail.com'; }   // Gmail ignores dots and +tags
+    crypto.subtle.digest('SHA-256', new TextEncoder().encode(em)).then(function (buf) {
       var hex = Array.from(new Uint8Array(buf)).map(function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
       unlimited = UNLIMITED.indexOf(hex) >= 0;
       if (unlimited) { if (current === 'home') renderLabChip(); if (current === 'lab') renderLab(); }
@@ -1135,7 +1137,7 @@
     ui.lastOpts = ui.daily ? opts : { mode: mode, shape: opts.shape };
     $('#screen-game').classList.toggle('countdown', !!G.timeLimitMs);
     $('#hud-mode').textContent = ui.daily ? ui.dailyType.name : mode === 'battle' ? 'Battle · 1 vs 1' : G.cfg.label + (mode === 'practice' ? '' : ' round');
-    $('#hud-theme').textContent = ui.daily ? "Today's Experiment · " + G.cfg.label : mode === 'battle' ? '7 series · fastest wins' : E.SHAPES[G.shape].label + ' board';
+    $('#hud-theme').textContent = ui.daily ? "Today's Experiment · " + G.cfg.label : mode === 'battle' ? '7 series · fastest wins' : G.pattern ? 'Mixed-pattern board' : E.SHAPES[G.shape].label + ' board';
     if (mode !== 'battle') $('#hud-opp').classList.add('hidden');
     $('#time-label').textContent = G.timeLimitMs ? 'Left' : 'Time';
     var sst = snapStore();
@@ -1239,7 +1241,7 @@
     var lay = ui.lay = computeLayout(), board = $('#board');
     board.style.width = lay.gridW * lay.halfW + 'px';
     board.style.height = (lay.gridH * lay.unitH + 4) + 'px';
-    var html = window.ChemDeco.plateSvg(G.tiles.map(function (t) { return t.slot; }), lay, G.layers || G.cfg.layers, G.step);
+    var html = window.ChemDeco.plateSvg(G.tiles.map(function (t) { return t.slot; }), lay, G.layers || G.cfg.layers, G.pattern ? 0 : G.step);
     G.tiles.forEach(function (t) { if (t.where === 'board') html += tileHtml(t, E.isFree(G, t.id), lay); });
     board.innerHTML = html;
     fitText(board.querySelectorAll('.tile-top, .tile-bottom'));

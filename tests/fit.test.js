@@ -12,7 +12,8 @@ for (const mode of modes) for (const cols of [5, 6, 8]) for (const fit of [4.6, 
   ok(g.gridW <= cols * 2, 'width ' + tag);
   // every lower tile keeps its top strip (height = step) uncovered
   const sl = g.tiles.map(t => t.slot);
-  for (const a of sl) for (const b of sl) if (b.layer > a.layer) ok(!E.overlapsTopStrip(b, a, g.step), 'strip ' + tag);
+  if (!g.pattern) for (const a of sl) for (const b of sl) if (b.layer > a.layer) ok(!E.overlapsTopStrip(b, a, g.step), 'strip ' + tag);
+  if (mode === 'extreme') ok(g.pattern, 'extreme uses mixed patterns ' + tag);
   // replay the planned solution: every pick legal, board ends cleared or held only by ? blocks
   for (const id of g.solutionOrder) {
     if (g.tiles[id].card.type === 'q') { E.answerQuestion(g, id, true); continue; }
