@@ -179,7 +179,7 @@
     if (c === 'offline' || c === 'auth/network-request-failed' || c === 'unavailable') return 'You seem to be offline. Connect to the internet and try again.';
     if (c === 'auth/unauthorized-domain') return 'This website is not allowed to sign in yet. In Firebase, add it under Authentication › Settings › Authorized domains.';
     if (c === 'auth/operation-not-allowed') return 'Google sign-in is switched off in Firebase (Authentication › Sign-in method).';
-    if (c === 'permission-denied') return 'Your progress could not be saved: the database rules are blocking it.';
+    if (c === 'permission-denied') return 'The database rules are blocking it (in Firebase, publish the latest Firestore rules).';
     if (c === 'not-found' || c === 'failed-precondition') return 'The Firestore database has not been created yet in Firebase.';
     return 'Something went wrong (' + c + '). Please try again.';
   }

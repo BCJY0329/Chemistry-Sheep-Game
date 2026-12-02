@@ -1218,32 +1218,45 @@
     box.appendChild(el('<div class="rec-card"><h3>' + ico('swords') + 'Battle</h3><div class="rec-stats"><div><small>Won</small><b>' + bs.wins + '</b></div><div><small>Lost</small><b>' + bs.losses + '</b></div><div><small>Points</small><b>' + bs.points + '</b></div></div></div>'));
     var q = (s.rankQueue || []).length;
     box.appendChild(el('<div class="rec-soon"><b>' + (C && C.user() ? 'Online rankings are on' : 'Join the online rankings') + '</b>' +
-      (C && C.user() ? 'Every round you finish is added to the Individual and Class rankings.' + (q ? ' ' + q + ' result' + (q > 1 ? 's are' : ' is') + ' waiting to upload (needs internet).' : '')
+      (C && C.user() ? 'Every round you finish is added to the Individual and Class rankings.' + (q ? ' ' + q + ' result' + (q > 1 ? 's are' : ' is') + ' waiting to upload' + (rankError ? ': ' + rankError : ' (needs internet).') + ' They upload automatically – nothing is lost.' : '')
         : 'Sign in with Google to put your finished rounds on the Individual and Class rankings. Your records here stay on this device until then.') + '</div>'));
   }
 
   /* --- sending finished rounds (queued, so nothing is lost offline; each round has an id so it can't count twice) --- */
   function queueRank(mode, score, time, picks, good) {
     if (C.RANK_MODES.indexOf(mode) < 0) return;
+    if (!(time >= 3000 && time <= 7200000 && score >= 0 && score <= 20000)) return;   // outside what the database accepts
     var s = load(); s.rankQueue = s.rankQueue || [];
     s.rankQueue.push({ mode: mode, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), score: Math.max(0, Math.round(score)), time: Math.round(time), picks: picks || 0, good: Math.min(good || 0, picks || 0) });
     if (s.rankQueue.length > 100) s.rankQueue = s.rankQueue.slice(-100);
     save(); flushRanks();
   }
-  var flushing = false;
+  /* Results are only removed from the queue once the database has accepted them. If an upload is refused
+     (e.g. the rankings rules aren't published yet) it stays queued and is retried later – never thrown away. */
+  var flushing = false, flushTimer = null;
   function flushRanks() {
     var s = load(), pf = s.profile;
     if (flushing || !C || !C.user() || !navigator.onLine || !(s.rankQueue || []).length || !(pf && pf.username && pf.className)) return;
     flushing = true;
-    var item = s.rankQueue[0];
-    C.submitRank(item.mode, item, pf).then(function () {
-      var st = load(); st.rankQueue = (st.rankQueue || []).filter(function (x) { return x.id !== item.id; }); save();
-      delete RK.cache[item.mode]; flushing = false; flushRanks();
-    }).catch(function (e) {
-      flushing = false;
-      if (e && e.code === 'permission-denied') { var st = load(); st.rankQueue = (st.rankQueue || []).filter(function (x) { return x.id !== item.id; }); save(); }   // rejected as invalid: drop it
-    });
+    var items = s.rankQueue.slice(), i = 0, failed = 0;
+    (function next() {
+      if (i >= items.length) {
+        flushing = false;
+        clearTimeout(flushTimer); if (failed) flushTimer = setTimeout(flushRanks, 60000);   // try the refused ones again in a minute
+        return;
+      }
+      var item = items[i++];
+      C.submitRank(item.mode, item, pf).then(function () {
+        var st = load(); st.rankQueue = (st.rankQueue || []).filter(function (x) { return x.id !== item.id; }); save();
+        delete RK.cache[item.mode]; next();
+      }).catch(function (e) {
+        failed++; rankError = C.explain(e);
+        var st = load(); (st.rankQueue || []).forEach(function (x) { if (x.id === item.id) x.tries = (x.tries || 0) + 1; }); save();
+        next();
+      });
+    })();
   }
+  var rankError = '';
   window.addEventListener('online', flushRanks);
   /* first sign-in on this device: copy existing records into the online rankings (only where the player has none yet) */
   function seedRanks(u) {
