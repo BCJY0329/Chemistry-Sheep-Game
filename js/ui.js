@@ -233,6 +233,7 @@
     if (current === 'home') renderHome();
   });
   function isUnlocked(mode) {
+    if (tester) return true;   // testing account: every mode open
     var s = load();
     // players who already won Easy (or beyond) before Beginner existed keep Easy open
     if (mode === 'easy') return s.wins.beginner >= E.UNLOCK_WINS || (s.wins.easy || 0) + (s.wins.medium || 0) + (s.wins.hard || 0) + (s.wins.extreme || 0) > 0;
@@ -739,16 +740,17 @@
   function bank() { return load().bank; }
   /* accounts with unlimited coins (stored as SHA-256 of the sign-in email, so the emails aren't published) */
   var UNLIMITED = ['74f09e55df57782ce4a6a654a16010f5da48ea0670111b7ce216a503fe6b6f18', '5e13ae7cdc4c91a85c77c64645c0bad0473ea2c3b22ccf8d8be89ec25a81c2aa', 'ad1978cfb4fef059c7f36cecaeb2c83b32d3fdf36d5cff817f4aba3409f4e34d'];
-  var unlimited = false;
+  var unlimited = false, tester = false;
+  var TESTERS = ['74f09e55df57782ce4a6a654a16010f5da48ea0670111b7ce216a503fe6b6f18'];   // every mode unlocked, for testing
   function checkUnlimited(u) {
-    unlimited = false;
+    unlimited = false; tester = false;
     if (!u || !u.email || !window.crypto || !crypto.subtle || !window.TextEncoder) return;
     var em = u.email.trim().toLowerCase(), at = em.lastIndexOf('@'), local = em.slice(0, at), dom = em.slice(at + 1);
     if (dom === 'gmail.com' || dom === 'googlemail.com') { em = local.split('+')[0].replace(/\./g, '') + '@gmail.com'; }   // Gmail ignores dots and +tags
     crypto.subtle.digest('SHA-256', new TextEncoder().encode(em)).then(function (buf) {
       var hex = Array.from(new Uint8Array(buf)).map(function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
-      unlimited = UNLIMITED.indexOf(hex) >= 0;
-      if (unlimited) { if (current === 'home') renderLabChip(); if (current === 'lab') renderLab(); }
+      unlimited = UNLIMITED.indexOf(hex) >= 0; tester = TESTERS.indexOf(hex) >= 0;
+      if (unlimited || tester) { if (current === 'home') renderHome(); if (current === 'lab') renderLab(); }
     }).catch(function () {});
   }
   function coinsNow() { return unlimited ? Infinity : LB.coins(bank()); }
