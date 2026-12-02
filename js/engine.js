@@ -162,8 +162,8 @@
     scatter:  function (i, j, n, m, r) { return r() < 0.5; }
   };
   function patternSlots(count, cols, fitRows, rng) {
-    // keep the area small enough that the cards pile up about 3–4 layers deep (that is what makes it hard)
-    var maxRows = Math.max(2, Math.floor(fitRows - 0.25)), target = Math.ceil(count / 3.4);
+    // keep the area small enough that the cards pile up about 8–9 layers deep (that is what makes it hard)
+    var maxRows = Math.max(2, Math.floor(fitRows - 0.25)), target = Math.ceil(count / 4.5);
     var nCols = Math.min(cols, Math.max(4, Math.ceil(Math.sqrt(target)))), nRows = Math.min(maxRows, Math.max(2, Math.ceil(target / nCols)));
     if (nRows * nCols < target) nCols = Math.min(cols, Math.ceil(target / nRows));
     var Wh = Math.min(cols * 2, nCols * 2 + 1), Hq = nRows * TH + 2, slots = [], names = Object.keys(PATTERNS), last = '';
