@@ -1294,10 +1294,11 @@
   /* Individual: normal modes = 50% best score + 50% best time (each compared with the best in that ranking);
      Real-Time Battle = fastest finishing time (score breaks ties). */
   function rankPlayers(mode, rows) {
-    rows = rows.filter(function (r) { return r.rounds > 0 && r.bestTime > 0 && r.name; });
+    rows = rows.filter(function (r) { return r.rounds > 0 && r.bestTime >= 0 && r.name; });   // a 0 s round (Time Freeze) still counts
     if (mode === 'battle') return rows.sort(function (a, b) { return a.bestTime - b.bestTime || b.bestScore - a.bestScore; });
-    var maxS = Math.max.apply(null, rows.map(function (r) { return r.bestScore; }).concat([1])), minT = Math.min.apply(null, rows.map(function (r) { return r.bestTime; }).concat([Infinity]));
-    rows.forEach(function (r) { r.perf = 0.5 * (r.bestScore / maxS) + 0.5 * (minT / r.bestTime); });
+    var T = function (r) { return Math.max(r.bestTime, 100); };   // times under 0.1 s count as 0.1 s, so nothing divides by 0
+    var maxS = Math.max.apply(null, rows.map(function (r) { return r.bestScore; }).concat([1])), minT = Math.min.apply(null, rows.map(T).concat([Infinity]));
+    rows.forEach(function (r) { r.perf = 0.5 * (r.bestScore / maxS) + 0.5 * (minT / T(r)); });
     return rows.sort(function (a, b) { return b.perf - a.perf || a.bestTime - b.bestTime; });
   }
   /* Class: each class needs 3+ ranked students. Average score = total score of all finished rounds ÷ students;
@@ -1313,8 +1314,9 @@
     });
     var all = Object.keys(g).map(function (k) { var c = g[k]; c.avgScore = c.score / c.n; c.avgTime = c.time / c.n; c.acc = c.picks ? c.good / c.picks * 100 : null; return c; });
     var ok = all.filter(function (c) { return c.n >= CLASS_MIN; });
-    var maxS = Math.max.apply(null, ok.map(function (c) { return c.avgScore; }).concat([1])), minT = Math.min.apply(null, ok.map(function (c) { return c.avgTime; }).concat([Infinity]));
-    ok.forEach(function (c) { c.perf = 0.7 * (c.avgScore / maxS) + 0.3 * (minT / c.avgTime); });
+    var CT = function (c) { return Math.max(c.avgTime, 100); };
+    var maxS = Math.max.apply(null, ok.map(function (c) { return c.avgScore; }).concat([1])), minT = Math.min.apply(null, ok.map(CT).concat([Infinity]));
+    ok.forEach(function (c) { c.perf = 0.7 * (c.avgScore / maxS) + 0.3 * (minT / CT(c)); });
     ok.sort(function (a, b) { return b.perf - a.perf || a.avgTime - b.avgTime; });
     return { ranked: ok, waiting: all.length - ok.length, all: g };
   }
