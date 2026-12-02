@@ -27,12 +27,13 @@
       <div class="stack">
         <div class="card labid" id="labid"></div>
         <div class="card daily" id="daily"></div>
-        <div class="card snapcard" id="snapcard"></div>
         <div class="card play-card">
           <div class="seg" id="mode-seg" role="tablist" aria-label="Difficulty"></div>
           <p class="mode-note" id="mode-note"></p>
           <button class="btn-main" id="btn-play"></button>
         </div>
+        <div class="card snapcard" id="snapcard"></div>
+        <div class="card snapcard drawcard" id="drawcard"></div>
         <div class="card shelf-card">
           <div class="card-head"><h3>Plushie shelf</h3><span id="shelf-count"></span></div>
           <div class="shelf" id="shelf"></div>
@@ -88,6 +89,14 @@
     <div class="scroll">
       <div class="scene-band page-band"><div class="scene"></div><div class="page-title"><h2>Orgo-Snap!</h2><p>Find the chemistry in your home</p></div></div>
       <div class="stack" id="snap-body"></div>
+    </div>
+  </section>
+
+  <!-- ============ DRAW IT! ============ -->
+  <section id="screen-draw" class="screen page-screen">
+    <div class="scroll">
+      <div class="scene-band page-band"><div class="scene"></div><div class="page-title"><h2>Draw It!</h2><p>Draw the structure · get it marked</p></div></div>
+      <div class="stack" id="draw-body"></div>
     </div>
   </section>
 
@@ -158,6 +167,7 @@
   <script src="js/quiz.js"></script>
   <script src="js/cloud.js"></script>
   <script src="js/vision.js"></script>
+  <script src="js/draw.js"></script>
   <script src="js/plush.js"></script>
   <script src="js/lab.js"></script>
   <script src="js/notespics.js"></script>

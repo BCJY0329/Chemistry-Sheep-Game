@@ -45,11 +45,11 @@
   }
 
   /* Shrink the photo (phone photos are several MB) and return base64 JPEG */
-  function shrink(file) {
+  function shrink(file, side) {
     return new Promise(function (res, rej) {
       var url = URL.createObjectURL(file), img = new Image();
       img.onload = function () {
-        var s = Math.min(1, MAX_SIDE / Math.max(img.width, img.height));
+        var s = Math.min(1, (side || MAX_SIDE) / Math.max(img.width, img.height));
         var c = document.createElement('canvas'); c.width = Math.round(img.width * s); c.height = Math.round(img.height * s);
         c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
         URL.revokeObjectURL(url);
@@ -60,9 +60,12 @@
     });
   }
 
-  function ask(models, i, prompt, data) {
+  function ask(models, i, prompt, data, busyToo) {   // busyToo: also fall back when the first model is over its quota
     return models[i].generateContent([prompt, { inlineData: { data: data, mimeType: 'image/jpeg' } }])
-      .catch(function (e) { if (i + 1 < models.length && /not.?found|404|unsupported|model/i.test(String(e && e.message))) return ask(models, i + 1, prompt, data); throw e; });
+      .catch(function (e) {
+        var msg = String(e && e.message);
+        if (i + 1 < models.length && (/not.?found|404|unsupported|model/i.test(msg) || (busyToo && /429|quota|exhausted|overloaded|503/i.test(msg)))) return ask(models, i + 1, prompt, data, busyToo);
+        throw e; });
   }
 
   /* Does this photo show the mission item? */
@@ -82,5 +85,69 @@
       .catch(function (e) { clearTimeout(timer); return { status: 'unavailable', reason: String(e && (e.code || e.message) || e) }; });
   }
 
-  root.OrgoVision = { check: check, available: function () { return location.protocol !== 'file:' && navigator.onLine !== false; } };
+  /* ---------- Draw It!: read the player's drawn structure into SMILES ----------
+     Gemini only transcribes what is drawn (mistakes included); js/draw.js does the marking. */
+  var DRAW_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];   // the stronger model reads handwriting better; the 2nd is a fallback
+  var drawReady = null;
+  function loadDraw() {
+    if (drawReady) return drawReady;
+    if (location.protocol === 'file:') return Promise.reject(new Error('file'));
+    drawReady = load().then(function () {
+      return Promise.all([import(SDK + 'firebase-app.js'), import(SDK + 'firebase-ai.js')]);
+    }).then(function (m) {
+      var app = m[0].getApp('orgo-vision'), ai = m[1];
+      var aiInst = ai.getAI(app, { backend: new ai.GoogleAIBackend() });
+      var schema = ai.Schema.object({ properties: {
+        readable: ai.Schema.boolean(),
+        structures: ai.Schema.array({ items: ai.Schema.object({ properties: {
+          atoms: ai.Schema.array({ description: 'Every C, O, N, F, Cl, Br and I atom of this structure, one entry each (never an entry for H)', items: ai.Schema.object({ properties: {
+            id: ai.Schema.integer({ description: 'Number for this atom: 1, 2, 3 …' }),
+            el: ai.Schema.string({ description: 'C, O, N, F, Cl, Br or I' }),
+            h: ai.Schema.integer({ description: 'How many H the student wrote or drew on this atom; -1 if no H is written on it at all' })
+          } }) }),
+          bonds: ai.Schema.array({ description: 'Every bond between two of the atoms above (not bonds to H)', items: ai.Schema.object({ properties: {
+            a: ai.Schema.integer(), b: ai.Schema.integer(),
+            order: ai.Schema.integer({ description: '1 single, 2 double, 3 triple' })
+          } }) }),
+          style: ai.Schema.string({ description: 'One of: skeletal, condensed, structural, mixed' })
+        } }) }),
+        seen: ai.Schema.string({ description: 'What the picture shows, in at most 8 simple words' })
+      } });
+      return DRAW_MODELS.map(function (name) {
+        return ai.getGenerativeModel(aiInst, { model: name, generationConfig: { responseMimeType: 'application/json', responseSchema: schema, temperature: 0 } });
+      });
+    }).catch(function (e) { drawReady = null; throw e; });
+    return drawReady;
+  }
+  var DRAW_PROMPT = 'You transcribe a student\'s answer for a school organic chemistry exercise. The picture is a photo of a hand drawing or a screenshot. ' +
+    'It may be rotated or sideways: read it in whatever direction the writing goes. ' +
+    'For each chemical structure, list its atoms and its bonds EXACTLY as drawn. Never correct mistakes, never guess what the student meant, never add or remove atoms or bonds. ' +
+    'Atoms: one entry for every C, O, N, F, Cl, Br and I atom. Do NOT make entries for H. Instead, h = how many H the student wrote or drew on that atom ' +
+    '(CH3 → h 3, CH2 → h 2, OH → O with h 1, H drawn on bonds around a C → count them). If the student wrote just the letter C (or O, N) with no H at all, h = -1. ' +
+    'In skeletal (line) drawings every unlabelled corner and line end is a C with h = -1. ' +
+    'Split written groups into their atoms: CH3CH2OH = C(h3)–C(h2)–O(h1); CHO = C(h1) with a double bond to O(h -1); COOH = C(h -1) with =O and –O(h1); COO between two carbons = C with =O and –O– ; ' +
+    'CONH2 = C with =O and –N(h2); CN at the end = C triple-bonded to N; COCl = C with =O and –Cl; a bracket group such as (CH3) or (OH) is a branch on the atom just before it. ' +
+    'A benzene ring (including one drawn with a circle) = 6 C in a ring with alternating single and double bonds. ' +
+    'Bonds: every bond between two listed atoms, with order 1, 2 or 3. Before answering, count the C atoms in the drawing and check that your list has the same number. ' +
+    'Ignore crossed-out work, printed question text, names, labels, arrows and notes. ' +
+    'List every separate structure in "structures". style: skeletal (lines only), condensed (written like CH3CH2OH), structural (every bond drawn), or mixed. ' +
+    'Set readable = false and structures = [] if no chemical structure can be read.';
+  /* opts.careful: a second, slower look (bigger picture) used when the first reading marks the answer wrong */
+  var CAREFUL = ' This is a second look because the first reading may have been wrong: read very slowly and carefully, count every C and every H again, and do not invent atoms that are not drawn.';
+  function readDrawing(file, opts) {
+    var timer, careful = opts && opts.careful;
+    var work = Promise.all([loadDraw(), shrink(file, careful ? 1600 : 1024)]).then(function (r) { return ask(r[0], 0, DRAW_PROMPT + (careful ? CAREFUL : ''), r[1], true); })
+      .then(function (resp) {
+        var j = JSON.parse(resp.response.text());
+        var s = (j.structures || []).map(function (x) { return { smiles: root.OrgoDraw ? OrgoDraw.graphSmiles(x.atoms, x.bonds) : '', style: String(x.style || '').toLowerCase() }; })
+          .filter(function (x) { return x.smiles; });
+        return { status: 'ok', readable: !!j.readable && s.length > 0, structures: s, seen: String(j.seen || '').slice(0, 80) };
+      });
+    var limit = new Promise(function (_, rej) { timer = setTimeout(function () { rej(new Error('timeout')); }, careful ? 40000 : 30000); });
+    return Promise.race([work, limit])
+      .then(function (r) { clearTimeout(timer); return r; })
+      .catch(function (e) { clearTimeout(timer); return { status: 'unavailable', reason: String(e && (e.code || e.message) || e) }; });
+  }
+
+  root.OrgoVision = { check: check, readDrawing: readDrawing, available: function () { return location.protocol !== 'file:' && navigator.onLine !== false; } };
 })(window);

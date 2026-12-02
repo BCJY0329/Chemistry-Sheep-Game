@@ -59,6 +59,7 @@
     phone: svgI('<rect x="6" y="2" width="12" height="20" rx="2"/><path d="M11 18h2"/>'),
     camera: svgI('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),
     upload: svgI('<path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/>'),
+    pencil: svgI('<path d="M4 20l1-5L16 4l4 4L9 19zM14 6l4 4"/>'),
     pin: svgI('<path d="M12 22s7-7 7-12a7 7 0 0 0-14 0c0 5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/>'),
     coin: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="#f5c542" stroke="#b8860b" stroke-width="1.6"/><circle cx="12" cy="12" r="6.2" fill="none" stroke="#d9a21b" stroke-width="1.3"/><path d="M12 8.6v6.8M10 10h3.2a1.4 1.4 0 0 1 0 2.8H10.8a1.4 1.4 0 0 0 0 2.8H14" stroke="#9a6d06" stroke-width="1.3" fill="none" stroke-linecap="round"/></svg>',
     broom: svgI('<path d="M19 3l-7 9M9 12l6 4-3 5c-3 0-6-2-8-5z"/><path d="M7 17l-2 2M10 18.5l-1.5 2"/>'),
@@ -339,7 +340,7 @@
     $('#screen-' + name).classList.add('active');
     current = name;
     document.body.classList.toggle('in-game', name === 'game');
-    document.querySelectorAll('#tabbar [data-go]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-go') === (name === 'snap' || name === 'lab' ? 'home' : name)); });
+    document.querySelectorAll('#tabbar [data-go]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-go') === (name === 'snap' || name === 'draw' || name === 'lab' ? 'home' : name)); });
     var sc = $('#screen-' + name + ' .scroll'); if (sc) sc.scrollTop = 0;
     window.scrollTo(0, 0);
     if (name === 'home') renderHome();
@@ -349,6 +350,7 @@
     if (name === 'battle' && !BT) renderBattleLobby();
     if (name === 'lab') renderLab();
     if (name === 'snap') openSnap();
+    if (name === 'draw') openDraw();
     if (name !== 'game') paintScenes();
   }
   document.addEventListener('click', function (e) {
@@ -394,7 +396,7 @@
       '<button class="go' + (d.done ? ' done' : '') + '" id="btn-daily">' + (d.done ? 'Replay' : 'Start') + '</button></div>';
     $('#btn-daily').addEventListener('click', function () { startGame(d.opts.mode, d.opts); });
 
-    renderSnapCard(); renderLabChip();
+    renderSnapCard(); renderDrawCard(); renderLabChip();
     renderModeSeg();
     /* Plushie shelf: each series' plushie is trapped in glass that cracks as you clear its sets */
     var shelf = $('#shelf'), free = 0, seen = s.plushSeen = s.plushSeen || {}, changed = false;
@@ -589,6 +591,167 @@
     var st = snapStore();
     if (!snap.item) snapNext(); else renderSnap();
     if (!st.tutorial) { st.tutorial = true; save(); snapTutorial(function () {}); }
+  }
+
+  /* ---------------- Draw It! ----------------
+     A question asks for an organic structure. The player draws it, then takes a photo or uploads a screenshot.
+     Gemini (OrgoVision.readDrawing) turns the drawing into SMILES; OrgoDraw marks it with RDKit and explains mistakes.
+     Unlimited questions. DRAW_COINS coins for each question answered right (not after "Show answer"). */
+  var DRAW_COINS = 30, DQ = [], DW = window.OrgoDraw, dqLoading = null;
+  function loadDrawBank() {   // the question bank (with its pictures) is only downloaded when Draw It! is opened
+    if (DQ.length) return Promise.resolve();
+    if (!dqLoading) dqLoading = new Promise(function (res, rej) {
+      var sc = document.createElement('script'); sc.src = 'js/drawq.js';
+      sc.onload = function () { DQ = window.DRAWQ.qs; DW.setBank(window.DRAWQ); res(); };
+      sc.onerror = function () { dqLoading = null; sc.remove(); rej(new Error('bank')); };
+      document.head.appendChild(sc);
+    });
+    return dqLoading;
+  }
+  var draw = { q: null, photo: null, stage: 'question', res: null, shown: false, paid: false, tries: 0 };
+  var KIND_WORD = { chain: 'chain', positional: 'positional', functional: 'functional group' };
+  function drawStore() { var s = load(); s.draw = s.draw || { done: 0, right: 0, coins: 0, recent: [] }; return s.draw; }
+  function fmlHtml(f) { return D.fmt(String(f).replace(/(\d+)/g, '_{$1}')); }
+  function condHtml(t) { return String(t).replace(/</g, '&lt;').replace(/([A-Za-z)])(\d+)/g, '$1<sub>$2</sub>'); }
+  function renderDrawCard() {
+    var st = drawStore();
+    $('#drawcard').innerHTML = '<div class="in"><div class="snap-ico draw-ico">' + ico('pencil') + '</div><div><div class="eyebrow">Draw It!</div><h3>Draw the structure</h3>' +
+      '<p>' + (st.done ? st.right + ' right of ' + st.done + ' · ' + st.coins + ' coins earned' : 'Unlimited questions · ' + DRAW_COINS + ' coins for each right answer') + '</p></div>' +
+      '<button class="go" id="btn-draw">Play</button></div>';
+    $('#btn-draw').addEventListener('click', function () { show('draw'); });
+  }
+  function drawNext() {
+    var st = drawStore(), pool = DQ.filter(function (q) { return st.recent.indexOf(q.id) < 0; });
+    if (!pool.length) { st.recent = []; pool = DQ; }
+    draw.q = pool[Math.floor(Math.random() * pool.length)];
+    st.recent.push(draw.q.id); if (st.recent.length > 40) st.recent.shift(); save();
+    if (draw.photo) URL.revokeObjectURL(draw.photo);
+    draw.photo = null; draw.stage = 'question'; draw.res = null; draw.shown = false; draw.paid = false; draw.tries = 0;
+    renderDraw();
+  }
+  function drawQuestionHtml(q) {
+    if (q.t === 'condensed') return '<h2>Draw the condensed structural formula of this compound.</h2><div class="mol-box draw-skel">' + q.svg + '<small>Skeletal formula</small></div>';
+    if (q.t === 'formula') return '<h2>Draw the structural formula of ' + OrgoDraw.an(OrgoDraw.label(q.series)) + ' with the formula <span class="nowrap">' + fmlHtml(q.gf) + '</span>.</h2>' +
+      '<p class="draw-any">' + anyNote(q) + '</p>';
+    if (q.t === 'isomer') return '<h2>Draw a <b>' + KIND_WORD[q.kind] + ' isomer</b> of</h2><div class="draw-given">' + condHtml(q.given) + '</div>';
+    return '<h2>Draw the structure of</h2><div class="draw-given">' + q.name + '</div>';
+  }
+  function anyNote(q) {   // what the player is free to choose in a formula question
+    var where = { alkene: 'The C=C can be in any position, and the chain can be straight or branched.', alkyne: 'The C≡C can be in any position, and the chain can be straight or branched.',
+      ether: 'The O can be in any position, and the chain can be straight or branched.', alkane: 'The chain can be straight or branched.',
+      ketone: 'The carbon groups on each side of the C=O can be straight or branched.', ester: 'The carbon groups on each side can be straight or branched.' }[q.series] ||
+      'The ' + ({ alcohol: '–OH', haloalkane: 'halogen', amine: '–NH<sub>2</sub>' }[q.series] || 'group') + (/alcohol|haloalkane|amine/.test(q.series) ? ' can be on any carbon, and the' : ' is at the end of the chain, and the') + ' chain can be straight or branched.';
+    return 'Any ' + OrgoDraw.label(q.series) + ' with this formula is right. ' + where;
+  }
+  var DRAW_TYPE = { condensed: 'Skeletal → condensed', formula: 'Formula → structure', isomer: 'Isomers', name: 'Name → structure' };
+  function drawAnswerHtml(q) {
+    if (q.t === 'condensed')   // the question asks for the condensed formula, so that is the answer
+      return '<div class="draw-answer"><h3>Answer</h3><p>Condensed structural formula:</p><div class="draw-cond">' + condHtml(q.ans) + '</div></div>';
+    var head = q.t === 'name' ? '<p><b>' + q.name + '</b></p>'
+      : q.t === 'formula' ? '<p>Any ' + OrgoDraw.label(q.series) + ' with this formula is right. For example, <b>' + q.exName + '</b>:</p>'
+      : '<p>Any ' + KIND_WORD[q.kind] + ' isomer is right. For example, <b>' + q.exName + '</b>:</p>';
+    var why = q.t === 'formula' ? '<p>It is ' + OrgoDraw.an(OrgoDraw.label(q.series)) + ' that fits ' + fmlHtml(q.gf) + '. ' + OrgoDraw.GROUP_TIP[q.series] + '</p>'
+      : q.t === 'isomer' ? '<p>It has the same formula as ' + condHtml(q.given) + ' (' + fmlHtml(q.formula) + '). ' + OrgoDraw.KIND_TIP[q.kind] + '</p>' : '';
+    return '<div class="draw-answer"><h3>Answer</h3>' + head +
+      '<div class="draw-forms"><div><small>Skeletal</small><div class="mol-box">' + q.askel + '</div></div>' +
+      '<div><small>Condensed</small><div class="draw-cond">' + condHtml(q.ans) + '</div></div>' +
+      '<div><small>Expanded</small><div class="mol-box">' + q.aexp + '</div></div></div>' + why + '</div>';
+  }
+  function renderDraw() {
+    var q = draw.q, box = $('#draw-body'), st = drawStore();
+    if (!q) { drawNext(); return; }
+    var head = '<div class="eyebrow">Question ' + (st.done + 1) + ' · ' + DRAW_TYPE[q.t] + '</div>' + drawQuestionHtml(q);
+    if (draw.stage === 'checking') {
+      box.innerHTML = '<div class="card draw-q">' + head + '</div><div class="card snap-mission snap-checking"><img class="snap-photo" src="' + draw.photo + '" alt="Your answer">' +
+        '<div class="spinner" aria-hidden="true"></div><h2>Marking your answer…</h2><p>Reading your drawing</p><button class="btn small alt" id="draw-cancel">Cancel</button></div>';
+      $('#draw-cancel').addEventListener('click', function () { draw.stage = draw.res ? 'result' : 'question'; draw.cancelled = true; renderDraw(); });
+      return;
+    }
+    var html = '<div class="card draw-q">' + head + '</div>';
+    var r = draw.res;
+    if (draw.stage === 'result' && r) {
+      if (r.result === 'right') {
+        html += '<div class="card draw-result right">' + bigIcon('check') + '<h2>Correct!</h2>' +
+          (draw.paid ? '<div class="coin-earned">' + coinHtml('+' + DRAW_COINS) + ' coins for your lab</div>' : '<p class="small-note">No coins this time because the answer was shown.</p>') +
+          (draw.photo ? '<img class="snap-photo" src="' + draw.photo + '" alt="Your answer">' : '') +
+          '<div class="btns"><button class="btn" id="draw-next">Next question</button></div></div>';
+      } else {
+        var mine = r.mine && r.mine.smiles ? DW.svg(r.mine.smiles, 240, 150) : '';
+        html += '<div class="card draw-result ' + (r.result === 'unclear' ? 'unclear' : 'wrong') + '">' +
+          '<h2>' + (r.result === 'unclear' ? 'We could not mark that' : 'Not quite') + '</h2>' +
+          (mine ? '<div class="draw-read">' + (draw.photo ? '<img class="snap-photo small" src="' + draw.photo + '" alt="Your answer">' : '') +
+            '<div><small>We read your drawing as</small><div class="mol-box">' + mine + '</div><small>' + fmlHtml(r.mine.formula) + ' · ' + r.mine.series.map(OrgoDraw.label).join(', ') + '</small></div></div>' : '') +
+          '<div class="q-why">' + r.why.map(function (w) { return '<p>' + w + '</p>'; }).join('') + (r.tip ? '<p><b>Tip:</b> ' + r.tip + '</p>' : '') + '</div>' +
+          (mine ? '<p class="small-note">Not what you drew? Try again with a clearer photo.</p>' : '') +
+          (draw.shown ? drawAnswerHtml(q) : '') +
+          '<div class="btns"><button class="btn" id="draw-retry">Try again</button>' + (draw.shown ? '' : '<button class="btn alt" id="draw-show">Show answer</button>') +
+          '<button class="btn alt" id="draw-skip">Next question</button></div></div>';
+      }
+    } else {
+      html += '<div class="card snap-mission">' + (draw.shown ? drawAnswerHtml(q) : '') +
+        '<p>Draw your answer on paper (or on your device), then send a picture of it.</p>' +
+        '<div class="snap-btns"><label class="btn">' + ico('camera') + ' Take photo<input type="file" accept="image/*" capture="environment" class="snap-file"></label>' +
+        '<label class="btn alt">' + ico('upload') + ' Upload screenshot<input type="file" accept="image/*" class="snap-file"></label></div>' +
+        '<div class="draw-row">' + (draw.shown ? '' : '<button class="btn small alt" id="draw-show">Show answer</button>') + '<button class="btn small alt" id="draw-skip">Next question</button></div>' +
+        '<p class="small-note">Your picture is sent to Google\'s Gemini AI only to read your drawing. Orgo-Go does not save your pictures.</p></div>';
+    }
+    box.innerHTML = html;
+    box.querySelectorAll('.snap-file').forEach(function (inp) { inp.addEventListener('change', function () { var f = inp.files && inp.files[0]; if (f) drawCheck(f); }); });
+    var b;
+    if ((b = $('#draw-next'))) b.addEventListener('click', function () { sfx.pick(); drawNext(); drawTop(); });
+    if ((b = $('#draw-skip'))) b.addEventListener('click', function () { sfx.pick(); drawNext(); drawTop(); });
+    if ((b = $('#draw-retry'))) b.addEventListener('click', function () { sfx.pick(); draw.stage = 'question'; renderDraw(); });
+    if ((b = $('#draw-show'))) b.addEventListener('click', function () {
+      sfx.pick(); draw.shown = true; renderDraw();
+    });
+  }
+  function drawTop() { window.scrollTo(0, 0); var sc = $('#screen-draw .scroll'); if (sc) sc.scrollTop = 0; }
+  function drawCheck(f) {
+    if (!/^image\//.test(f.type)) { toast('Please choose an image'); return; }
+    if (!window.OrgoVision || !OrgoVision.available()) { toast('Marking needs the internet. Connect and try again.'); return; }
+    if (draw.photo) URL.revokeObjectURL(draw.photo);
+    draw.photo = URL.createObjectURL(f); draw.stage = 'checking'; draw.cancelled = false; sfx.pick(); renderDraw(); drawTop();
+    var want = draw.q;
+    Promise.all([OrgoVision.readDrawing(f), DW.load()]).then(function (r) {
+      if (draw.q !== want || draw.cancelled) return;
+      var read = r[0];
+      if (read.status !== 'ok') { draw.stage = 'question'; renderDraw(); toast('Marking is busy or offline. Please try again.', 2600); return; }
+      var res = DW.mark(want, read);
+      if (res.result === 'wrong') {   // before saying "wrong", take a second, more careful look in case the drawing was misread
+        $('#draw-body .snap-checking p') && ($('#draw-body .snap-checking p').textContent = 'Taking a closer look…');
+        return OrgoVision.readDrawing(f, { careful: true }).then(function (read2) {
+          if (draw.q !== want || draw.cancelled) return;
+          var res2 = read2.status === 'ok' ? DW.mark(want, read2) : null;
+          finish(res2 && res2.result === 'right' ? res2 : res);
+        });
+      }
+      finish(res);
+    }, function () {
+      if (draw.q !== want || draw.cancelled) return;
+      draw.stage = 'question'; renderDraw(); toast('Could not load the marker. Check your internet.', 2600);
+    });
+    function finish(res) {
+      draw.res = res; draw.stage = 'result';
+      if (res.result !== 'unclear') {
+        draw.tries++;
+        var st = drawStore();
+        if (res.result === 'right') {
+          st.done++; st.right++;
+          if (!draw.shown) { draw.paid = true; st.coins += DRAW_COINS; bank().earned += DRAW_COINS; }
+          sfx.win();
+        } else sfx.bad();
+        save();
+      }
+      renderDraw();
+    }
+  }
+  function openDraw() {
+    if (!DQ.length) $('#draw-body').innerHTML = '<div class="card snap-mission snap-checking"><div class="spinner" aria-hidden="true"></div><p>Loading questions…</p></div>';
+    loadDrawBank().then(function () {
+      if (current !== 'draw') return;
+      if (!draw.q) drawNext(); else renderDraw();
+    }, function () { $('#draw-body').innerHTML = '<div class="card snap-mission"><h2>Could not load Draw It!</h2><p>Check your internet, then open it again.</p></div>'; });
+    DW.load().catch(function () {});   // start loading the marker while the player draws
   }
 
   /* ---------------- Battle (1 vs 1, online) ----------------
