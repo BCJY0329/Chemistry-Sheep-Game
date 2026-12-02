@@ -21,5 +21,34 @@ service cloud.firestore {
         || (resource.data.status == 'waiting' && request.resource.data.p2.uid == request.auth.uid));
       allow delete: if false;
     }
+    // Online rankings: anyone can read; each player only writes their own record, one finished round at a time.
+    match /ranks/{id} {
+      function ok(d) {
+        return d.keys().hasOnly(['uid', 'mode', 'name', 'cls', 'bestScore', 'bestTime', 'rounds', 'totalScore', 'totalTime', 'picks', 'good', 'last', 'updatedAt'])
+          && d.mode in ['beginner', 'easy', 'medium', 'hard', 'extreme', 'battle']
+          && id == d.mode + '_' + d.uid
+          && d.name is string && d.name.size() >= 1 && d.name.size() <= 20
+          && d.cls is string && d.cls.size() >= 1 && d.cls.size() <= 10
+          && d.bestScore is int && d.bestScore >= 0 && d.bestScore <= 20000
+          && d.bestTime is number && d.bestTime >= 3000 && d.bestTime <= 7200000
+          && d.rounds is int && d.rounds >= 1
+          && d.totalScore is int && d.totalScore >= d.bestScore && d.totalScore <= d.rounds * 20000
+          && d.totalTime is number && d.totalTime >= d.bestTime && d.totalTime <= d.rounds * 7200000
+          && d.picks is int && d.good is int && d.good >= 0 && d.good <= d.picks
+          && d.last is list && d.last.size() <= 20;
+      }
+      allow read: if true;
+      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid && ok(request.resource.data);
+      allow update: if request.auth != null && resource.data.uid == request.auth.uid && ok(request.resource.data)
+        && request.resource.data.uid == resource.data.uid && request.resource.data.mode == resource.data.mode
+        && request.resource.data.rounds == resource.data.rounds + 1
+        && request.resource.data.totalScore - resource.data.totalScore <= 20000
+        && request.resource.data.totalScore >= resource.data.totalScore
+        && request.resource.data.totalTime - resource.data.totalTime >= 3000
+        && request.resource.data.bestScore >= resource.data.bestScore
+        && request.resource.data.bestTime <= resource.data.bestTime
+        && request.resource.data.picks >= resource.data.picks && request.resource.data.good >= resource.data.good;
+      allow delete: if false;
+    }
   }
 }

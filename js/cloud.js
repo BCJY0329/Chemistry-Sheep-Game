@@ -72,6 +72,53 @@
     return ref(user.uid).set(doc).then(function () { return true; });
   }
 
+  /* ---------- Online rankings ----------
+     ranks/{mode}_{uid}: one record per player per ranking (beginner … extreme, battle). Only finished (won)
+     rounds are sent. { uid, mode, name, cls, bestScore, bestTime, rounds, totalScore, totalTime,
+     picks, good, last: [recent round ids – stops the same round counting twice], updatedAt } */
+  var RANK_MODES = ['beginner', 'easy', 'medium', 'hard', 'extreme', 'battle'];
+  function ranks() { return db.collection('ranks'); }
+  function submitRank(mode, r, profile) {
+    if (!user || RANK_MODES.indexOf(mode) < 0) return Promise.reject(new Error('not-signed-in'));
+    var ref = ranks().doc(mode + '_' + user.uid);
+    return db.runTransaction(function (tx) {
+      return tx.get(ref).then(function (d) {
+        var x = d.exists ? d.data() : null;
+        if (x && (x.last || []).indexOf(r.id) >= 0) return 'duplicate';
+        var n = x ? {
+          uid: user.uid, mode: mode, name: profile.username, cls: profile.className,
+          bestScore: Math.max(x.bestScore, r.score), bestTime: Math.min(x.bestTime, r.time),
+          rounds: x.rounds + 1, totalScore: x.totalScore + r.score, totalTime: x.totalTime + r.time,
+          picks: x.picks + r.picks, good: x.good + r.good, last: (x.last || []).concat([r.id]).slice(-20)
+        } : {
+          uid: user.uid, mode: mode, name: profile.username, cls: profile.className, bestScore: r.score, bestTime: r.time,
+          rounds: 1, totalScore: r.score, totalTime: r.time, picks: r.picks, good: r.good, last: [r.id]
+        };
+        n.updatedAt = root.firebase.firestore.FieldValue.serverTimestamp();
+        tx.set(ref, n);
+        return 'ok';
+      });
+    });
+  }
+  /* first sign-in: bring existing records from this device into the online rankings (only where none exist yet) */
+  function seedRank(mode, seed, profile) {
+    if (!user) return Promise.reject(new Error('not-signed-in'));
+    var ref = ranks().doc(mode + '_' + user.uid);
+    return db.runTransaction(function (tx) {
+      return tx.get(ref).then(function (d) {
+        if (d.exists) return 'exists';
+        tx.set(ref, { uid: user.uid, mode: mode, name: profile.username, cls: profile.className, bestScore: seed.bestScore, bestTime: seed.bestTime,
+          rounds: seed.rounds, totalScore: seed.totalScore, totalTime: seed.totalTime, picks: 0, good: 0, last: ['seed'],
+          updatedAt: root.firebase.firestore.FieldValue.serverTimestamp() });
+        return 'ok';
+      });
+    });
+  }
+  function fetchRanks(mode) {
+    return init().then(function () { return ranks().where('mode', '==', mode).limit(2000).get(); })
+      .then(function (qs) { return qs.docs.map(function (d) { return d.data(); }); });
+  }
+
   /* ---------- Battle (1 vs 1) ----------
      battles/{id}: { status: waiting | playing | done | cancelled, t, seed, cols, aspect,
                      p1, p2: { uid, name, cls }, prog: { uid: sets }, seen: { uid: ms },
@@ -137,7 +184,7 @@
     return 'Something went wrong (' + c + '). Please try again.';
   }
 
-  root.OrgoCloud = { findBattle: findBattle, watchBattle: watchBattle, updateBattle: updateBattle, finishBattle: finishBattle, cancelBattle: cancelBattle,
+  root.OrgoCloud = { submitRank: submitRank, seedRank: seedRank, fetchRanks: fetchRanks, RANK_MODES: RANK_MODES, findBattle: findBattle, watchBattle: watchBattle, updateBattle: updateBattle, finishBattle: finishBattle, cancelBattle: cancelBattle,
     init: init, onChange: onChange, signIn: signIn, signOut: signOut, pull: pull, push: push,
     user: function () { return user; }, explain: explain };
 })(window);

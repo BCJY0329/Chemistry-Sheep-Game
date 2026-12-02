@@ -106,7 +106,7 @@
     store.lastMode = store.lastMode || 'beginner';
     /* coins & lab: earned only goes up; purchases are recorded, so coins = earned − cost of everything bought */
     var bk = store.bank = store.bank || {};
-    bk.earned = bk.earned || 0; bk.fix = bk.fix || {}; bk.deco = bk.deco || {}; bk.up = bk.up || {}; bk.buys = bk.buys || {}; bk.used = bk.used || {};
+    bk.earned = bk.earned || 0; if (bk.powerSpent == null) bk.powerSpent = Lab.legacyPowerSpent(bk); bk.fix = bk.fix || {}; bk.deco = bk.deco || {}; bk.up = bk.up || {}; bk.buys = bk.buys || {}; bk.used = bk.used || {};
     return store;
   }
   function save() {
@@ -142,7 +142,7 @@
       bankHints: Math.max(na.bankHints || 0, nb.bankHints || 0), bankShuffles: Math.max(na.bankShuffles || 0, nb.bankShuffles || 0), tutorial: !!(na.tutorial || nb.tutorial) };
     var ka = a.bank || {}, kb = b.bank || {};
     function maxMap(x, y) { var r = {}; Object.keys(Object.assign({}, x, y)).forEach(function (k) { r[k] = Math.max((x || {})[k] || 0, (y || {})[k] || 0); }); return r; }
-    m.bank = { earned: Math.max(ka.earned || 0, kb.earned || 0), fix: maxMap(ka.fix, kb.fix), deco: maxMap(ka.deco, kb.deco), up: maxMap(ka.up, kb.up), buys: maxMap(ka.buys, kb.buys), used: maxMap(ka.used, kb.used) };
+    m.bank = { powerSpent: Math.max(ka.powerSpent != null ? ka.powerSpent : Lab.legacyPowerSpent(ka), kb.powerSpent != null ? kb.powerSpent : Lab.legacyPowerSpent(kb)), earned: Math.max(ka.earned || 0, kb.earned || 0), fix: maxMap(ka.fix, kb.fix), deco: maxMap(ka.deco, kb.deco), up: maxMap(ka.up, kb.up), buys: maxMap(ka.buys, kb.buys), used: maxMap(ka.used, kb.used) };
     m.mastery = {}; Object.keys(Object.assign({}, a.mastery, b.mastery)).forEach(function (k) { m.mastery[k] = Math.max((a.mastery || {})[k] || 0, (b.mastery || {})[k] || 0); });
     return m;
   }
@@ -228,6 +228,8 @@
   }
   if (C) C.onChange(function (u) {
     checkUnlimited(u);
+    if (u) setTimeout(function () { seedRanks(u); flushRanks(); }, 1500);
+    RK.cache = {};
     var s = load();
     if (u) { s.cloud = true; s.welcomed = true; try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* ignore */ } syncNow(!s.cloudSeen || s.cloudSeen !== u.uid); s.cloudSeen = u.uid; }
     if (current === 'home') renderHome();
@@ -716,7 +718,8 @@
     var mine = r[uid], theirs = r[BT.opp.uid], opp = BT.opp;
     if (G && G.status === 'playing') G.status = won ? 'won' : 'lost';
     if (won) { b.wins++; b.points += BATTLE_WIN_PTS; load().xp += BATTLE_WIN_PTS; } else b.losses++;
-    var bCoins = earnCoins(G ? G.score : 0);
+    var bCoins = earnCoins(G ? G.score : 0, 'battle');
+    if (won && mine && !mine.lost && !mine.oppLeft && G && G.status === 'won') queueRank('battle', G.score, mine.time, G.picks || 0, G.setsCleared * G.types.length);
     var s = load(); s.history.push({ mode: 'battle', won: won, time: Math.round(mine ? mine.time : elapsed()), score: G ? G.score : 0, date: Date.now() });
     if (s.history.length > 50) s.history = s.history.slice(-50);
     save();
@@ -734,7 +737,7 @@
   }
 
   /* ---------------- Coins, My Lab and power-ups ----------------
-     Every round pays coins = 10% of its final score. Coins renovate the dusty lab (10 jobs), then buy
+     Every round (except Beginner) pays coins = 4% of its final score. Coins renovate the dusty lab (10 jobs), then buy
      apparatus, decorations and upgrades, and coin-only power-ups (no time or score penalty). */
   var LB = window.Lab;
   function bank() { return load().bank; }
@@ -755,7 +758,8 @@
   }
   function coinsNow() { return unlimited ? Infinity : LB.coins(bank()); }
   function coinHtml(n) { return '<span class="coin">' + ICON.coin + '<b>' + (n === Infinity ? '∞' : n) + '</b></span>'; }
-  function earnCoins(score) {
+  function earnCoins(score, mode) {
+    if (mode === 'beginner') return 0;   // no coins from Beginner rounds
     var n = Math.max(0, Math.floor((score || 0) * LB.COIN_RATE));
     bank().earned += n; save();
     return n;
@@ -814,7 +818,7 @@
       LB.POWER.forEach(function (p) { row(p.id, '<span class="sr-pu">' + ICON[p.icon] + '</span>' + p.name, p.desc, p.cost, 'Have ' + LB.owned(b, p.id), 'power'); });
     }
     $('#lab-body').innerHTML = '<div class="card shop-card"><div class="card-head"><h3>' + ICON.shop + ' Lab shop</h3><span>' + coinHtml(coinsNow()) + '</span></div>' + html + '<div class="shop-list">' + rows.join('') + '</div>' +
-      '<p class="small-note">You earn coins after every round: 10% of your score.</p></div>';
+      '<p class="small-note">You earn coins after every round from Easy upwards (and Battle): 4% of your score. Beginner rounds don\'t earn coins.</p></div>';
   }
   function buyFix(id) {
     var r = LB.RENO.filter(function (x) { return x.id === id; })[0], b = bank();
@@ -838,7 +842,7 @@
     if (kind === 'fix') { buyFix(id); return; }
     if (kind === 'deco') { var d = LB.DECO.filter(function (x) { return x.id === id; })[0]; if (spend(d.cost, function () { b.deco[id] = 1; })) { toast(d.name + ' added to your lab!'); renderLab(true); renderLabChip(); } return; }
     if (kind === 'up') { var u = LB.UP.filter(function (x) { return x.id === id; })[0], lv = b.up[id] || 0; if (spend(u.levels[lv].cost, function () { b.up[id] = lv + 1; })) { toast(u.levels[lv].name + ' installed!'); renderLab(true); renderLabChip(); } return; }
-    if (kind === 'power') { var p = LB.POWER.filter(function (x) { return x.id === id; })[0]; if (spend(p.cost, function () { b.buys[id] = (b.buys[id] || 0) + 1; })) { toast('Bought 1 ' + p.name + ' · you have ' + LB.owned(b, id)); renderLab(); renderLabChip(); } }
+    if (kind === 'power') { var p = LB.POWER.filter(function (x) { return x.id === id; })[0]; if (spend(p.cost, function () { if (b.powerSpent == null) b.powerSpent = LB.legacyPowerSpent(b); b.buys[id] = (b.buys[id] || 0) + 1; b.powerSpent += p.cost; })) { toast('Bought 1 ' + p.name + ' · you have ' + LB.owned(b, id)); renderLab(); renderLabChip(); } }
   });
 
   /* --- the power-up bar in a round --- */
@@ -1076,26 +1080,185 @@
   $('#tut-next').addEventListener('click', function () { if (tutIdx < TUT.length - 1) { tutIdx++; renderTutorial(); } else { tutIdx = 0; show('home'); } });
 
   /* ---------------- Records ---------------- */
+  /* =====================================================================
+     RANKS: My Records · Individual Ranking · Class Ranking (online, Firestore 'ranks')
+     ===================================================================== */
+  var RK = { cat: 'mine', comp: 'normal', mode: null, cache: {} };
+  var RK_TTL = 60000;
+  function rkMode() { return RK.comp === 'battle' ? 'battle' : (RK.mode || (MODE_ORDER.indexOf(load().lastMode) >= 0 ? load().lastMode : 'easy')); }
+  function me2() { var u = C && C.user(), pf = load().profile || {}; return { uid: u ? u.uid : null, cls: (pf.className || '').toUpperCase(), name: pf.username || '' }; }
   function renderRecords() {
-    var s = load(), box = $('#records'), r = rankInfo(s.xp); box.innerHTML = '';
+    var box = $('#records'); box.innerHTML = '';
+    box.appendChild(el('<div class="seg rk-cat" role="tablist">' + [['mine', 'My Records'], ['ind', 'Individual'], ['cls', 'Class']].map(function (c) {
+      return '<button role="tab" class="' + (RK.cat === c[0] ? 'on' : '') + '" data-rkcat="' + c[0] + '">' + c[1] + '</button>'; }).join('') + '</div>'));
+    if (RK.cat === 'mine') { renderMyRecords(box); return; }
+    var mode = rkMode();
+    var sel = '<div class="rk-sel"><div class="seg rk-comp">' + [['normal', 'Normal game'], ['battle', 'Real-Time Battle']].map(function (c) {
+      return '<button class="' + (RK.comp === c[0] ? 'on' : '') + '" data-rkcomp="' + c[0] + '">' + c[1] + '</button>'; }).join('') + '</div>' +
+      (RK.comp === 'normal' ? '<div class="rk-modes" role="tablist">' + MODE_ORDER.map(function (m) {
+        return '<button role="tab" class="' + (mode === m ? 'on' : '') + '" data-rkmode="' + m + '">' + E.MODES[m].label + '</button>'; }).join('') + '</div>' : '') + '</div>';
+    box.appendChild(el(sel));
+    var area = el('<div class="rec-card rk-board" id="rk-board"></div>'); box.appendChild(area);
+    loadBoard(mode, false);
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest('[data-rkcat]'), b = e.target.closest('[data-rkcomp]'), c = e.target.closest('[data-rkmode]'), r = e.target.closest('[data-rkretry]');
+    if (a) { RK.cat = a.getAttribute('data-rkcat'); renderRecords(); }
+    else if (b) { RK.comp = b.getAttribute('data-rkcomp'); renderRecords(); }
+    else if (c) { RK.mode = c.getAttribute('data-rkmode'); renderRecords(); }
+    else if (r) loadBoard(rkMode(), true);
+  });
+  function loadBoard(mode, force) {
+    var area = $('#rk-board'); if (!area) return;
+    var hit = RK.cache[mode];
+    if (hit && !force && Date.now() - hit.at < RK_TTL) { drawBoard(mode, hit.rows, hit.at); return; }
+    if (hit) drawBoard(mode, hit.rows, hit.at, true); else area.innerHTML = '<div class="rk-state"><div class="spinner"></div><p>Loading the ' + boardName(mode) + ' ranking…</p></div>';
+    if (!C || location.protocol === 'file:') { area.innerHTML = rkError('Online rankings only work on the online version of the game.'); return; }
+    if (!navigator.onLine) { if (!hit) area.innerHTML = rkError('You\'re offline. Connect to the internet to see the rankings.'); return; }
+    C.fetchRanks(mode).then(function (rows) {
+      RK.cache[mode] = { rows: rows, at: Date.now() };
+      if (rkMode() === mode && current === 'records') drawBoard(mode, rows, Date.now());
+    }).catch(function (e) { if (rkMode() === mode && $('#rk-board')) $('#rk-board').innerHTML = rkError(C.explain(e)); });
+  }
+  function rkError(msg) { return '<div class="rk-state">' + bigIcon('trophy', true) + '<p>' + msg + '</p><button class="btn alt" data-rkretry="1">Try again</button></div>'; }
+  function boardName(mode) { return mode === 'battle' ? 'Real-Time Battle' : E.MODES[mode].label; }
+  function avatar(name) {
+    var h = 0; for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 360;
+    return '<span class="rk-av" style="background:hsl(' + h + ',55%,86%);color:hsl(' + h + ',45%,30%)">' + esc((name || '?').charAt(0).toUpperCase()) + '</span>';
+  }
+  function medal(i) { return i < 3 ? '<span class="rk-medal m' + (i + 1) + '">' + (i + 1) + '</span>' : '<span class="rk-num">' + (i + 1) + '</span>'; }
+
+  /* Individual: normal modes = 50% best score + 50% best time (each compared with the best in that ranking);
+     Real-Time Battle = fastest finishing time (score breaks ties). */
+  function rankPlayers(mode, rows) {
+    rows = rows.filter(function (r) { return r.rounds > 0 && r.bestTime > 0 && r.name; });
+    if (mode === 'battle') return rows.sort(function (a, b) { return a.bestTime - b.bestTime || b.bestScore - a.bestScore; });
+    var maxS = Math.max.apply(null, rows.map(function (r) { return r.bestScore; }).concat([1])), minT = Math.min.apply(null, rows.map(function (r) { return r.bestTime; }).concat([Infinity]));
+    rows.forEach(function (r) { r.perf = 0.5 * (r.bestScore / maxS) + 0.5 * (minT / r.bestTime); });
+    return rows.sort(function (a, b) { return b.perf - a.perf || a.bestTime - b.bestTime; });
+  }
+  /* Class: each class needs 3+ ranked students. Average score = total score of all finished rounds ÷ students;
+     average time = mean of each student's average round time; accuracy = cards that made a set ÷ cards picked.
+     Combined = 70% score + 30% time, each compared with the best class in that ranking. */
+  var CLASS_MIN = 1;   // every class with at least one ranked student appears
+  function rankClasses(rows) {
+    var g = {};
+    rows.forEach(function (r) {
+      var k = (r.cls || '').toUpperCase(); if (!k || !(r.rounds > 0)) return;
+      var c = g[k] || (g[k] = { cls: k, n: 0, score: 0, time: 0, picks: 0, good: 0 });
+      c.n++; c.score += r.totalScore; c.time += r.totalTime / r.rounds; c.picks += r.picks || 0; c.good += r.good || 0;
+    });
+    var all = Object.keys(g).map(function (k) { var c = g[k]; c.avgScore = c.score / c.n; c.avgTime = c.time / c.n; c.acc = c.picks ? c.good / c.picks * 100 : null; return c; });
+    var ok = all.filter(function (c) { return c.n >= CLASS_MIN; });
+    var maxS = Math.max.apply(null, ok.map(function (c) { return c.avgScore; }).concat([1])), minT = Math.min.apply(null, ok.map(function (c) { return c.avgTime; }).concat([Infinity]));
+    ok.forEach(function (c) { c.perf = 0.7 * (c.avgScore / maxS) + 0.3 * (minT / c.avgTime); });
+    ok.sort(function (a, b) { return b.perf - a.perf || a.avgTime - b.avgTime; });
+    return { ranked: ok, waiting: all.length - ok.length, all: g };
+  }
+  function drawBoard(mode, rows, at, refreshing) {
+    var area = $('#rk-board'); if (!area) return;
+    var who = me2(), signedIn = !!who.uid, html = '';
+    var head = '<div class="card-head"><h3>' + ico(RK.cat === 'ind' ? 'trophy' : 'learn') + (RK.cat === 'ind' ? 'Top 50 players' : 'Top 20 classes') + ' · ' + boardName(mode) + '</h3>' +
+      '<button class="rk-refresh" data-rkretry="1" aria-label="Refresh">' + (refreshing ? '<span class="spinner sm"></span>' : '↻') + '</button></div>';
+    if (RK.cat === 'ind') {
+      var list = rankPlayers(mode, rows.slice());
+      if (!list.length) html = '<div class="rk-state">' + bigIcon('trophy') + '<p>No one has finished ' + (mode === 'battle' ? 'a Real-Time Battle' : 'a ' + boardName(mode) + ' round') + ' online yet.' + (signedIn ? ' Be the first!' : '') + '</p></div>';
+      else {
+        var mine = -1; list.forEach(function (r, i) { if (r.uid === who.uid) mine = i; });
+        function row(r, i) {
+          return '<tr class="' + (r.uid === who.uid ? 'me' : '') + '"><td>' + medal(i) + '</td><td><div class="rk-who">' + avatar(r.name) + '<div><b>' + esc(r.name) + (r.uid === who.uid ? ' <em>you</em>' : '') + '</b><small>' + esc(r.cls || '') + '</small></div></div></td>' +
+            '<td>' + fmtTime(r.bestTime) + '</td><td>' + r.bestScore + '</td></tr>';
+        }
+        html = '<table class="rk-table"><thead><tr><th>#</th><th>Player</th><th>Best time</th><th>Best score</th></tr></thead><tbody>' +
+          list.slice(0, 50).map(row).join('') + (mine >= 50 ? '<tr class="rk-gap"><td colspan="4">⋯</td></tr>' + row(list[mine], mine) : '') + '</tbody></table>';
+        if (signedIn && mine < 0) html += '<p class="rk-note">You\'re not on this ranking yet – finish ' + (mode === 'battle' ? 'a Real-Time Battle by clearing the board first' : 'a ' + boardName(mode) + ' round') + ' while signed in.</p>';
+        html += '<p class="rk-note">' + (mode === 'battle' ? 'Ranked by the fastest time to clear a battle board (best score breaks ties).' : 'Ranked 50/50 on best time and best score: each player\'s best time and best score are compared with the top ones here. They can come from different rounds.') + '</p>';
+      }
+    } else {
+      var rc = rankClasses(rows), top = rc.ranked.slice(0, 20), mineCls = who.cls;
+      if (!top.length) html = '<div class="rk-state">' + bigIcon('learn') + '<p>No class is on the ' + boardName(mode) + ' ranking yet.</p></div>';
+      else {
+        html = '<table class="rk-table cls"><thead><tr><th>#</th><th>Class</th><th>Avg score</th><th>Avg time</th><th>Accuracy</th></tr></thead><tbody>' +
+          top.map(function (c, i) {
+            return '<tr class="' + (c.cls === mineCls ? 'me' : '') + '"><td>' + medal(i) + '</td><td><b>' + esc(c.cls) + (c.cls === mineCls ? ' <em>yours</em>' : '') + '</b><small>' + c.n + ' student' + (c.n > 1 ? 's' : '') + '</small></td>' +
+              '<td>' + Math.round(c.avgScore) + '</td><td>' + fmtTime(c.avgTime) + '</td><td>' + (c.acc == null ? '–' : c.acc.toFixed(0) + '%') + '</td></tr>';
+          }).join('') + '</tbody></table>';
+      }
+      var myC = mineCls && rc.all[mineCls];
+      if (mineCls && !top.some(function (c) { return c.cls === mineCls; })) html += '<p class="rk-note">Your class <b>' + esc(mineCls) + '</b>: ' + (myC ? myC.n + ' student' + (myC.n > 1 ? 's' : '') + ' on this ranking' + (myC.n < CLASS_MIN ? ' (needs ' + CLASS_MIN + ' to be ranked)' : ', not in the top 20 yet') : 'no one on this ranking yet') + '.</p>';
+      html += '<details class="rk-how"><summary>How are classes ranked?</summary><ul>' +
+        '<li>Only finished rounds count' + (mode === 'battle' ? ' (battles you won by clearing the board)' : '') + ', all-time. Every class with at least one student on this ranking is included.</li>' +
+        '<li><b>Average score</b> = total score of every finished round by the class ÷ number of students.</li>' +
+        '<li><b>Average time</b> = each student\'s average finishing time, averaged across the class.</li>' +
+        '<li><b>Accuracy</b> = cards that ended up in a completed set ÷ all cards picked.</li>' +
+        '<li>Order: 70% average score + 30% average time, each compared with the best class here, so big and small classes compete fairly. Accuracy is shown but not counted.</li></ul></details>';
+    }
+    if (!signedIn) html += '<div class="rk-join">' + ico('learn') + '<span>Sign in with Google to put your results on the rankings.</span><button class="btn" id="rk-signin">Sign in</button></div>';
+    html += '<p class="rk-upd">Updated ' + new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + '</p>';
+    area.innerHTML = head + html;
+    var si = $('#rk-signin'); if (si) si.addEventListener('click', function () { if (load().profile && load().profile.username) doSignIn(); else askProfile(); });
+  }
+  function renderMyRecords(box) {
+    var s = load(), r = rankInfo(s.xp);
     box.appendChild(el('<div class="rec-card"><h3>' + ico('flask') + 'Lab ID</h3><div class="rec-stats">' +
       '<div><small>Rank</small><b>Lv ' + r.level + '</b></div><div><small>XP</small><b>' + s.xp + '</b></div><div><small>Streak</small><b>' + streakNow() + ' d</b></div></div></div>'));
     MODE_ORDER.forEach(function (m) {
       var b = s.best[m];
       box.appendChild(el('<div class="rec-card"><h3>' + (isUnlocked(m) ? ico('trophy') : ico('lock')) + E.MODES[m].label + '</h3><div class="rec-stats">' +
-        '<div><small>Wins</small><b>' + s.wins[m] + '</b></div>' +
+        '<div><small>Wins</small><b>' + (s.wins[m] || 0) + '</b></div>' +
         '<div><small>Best time</small><b>' + (b && b.time != null ? fmtTime(b.time) : '–') + '</b></div>' +
         '<div><small>Best score</small><b>' + (b && b.score != null ? b.score : '–') + '</b></div></div></div>'));
     });
     var rows = s.history.slice(-10).reverse().map(function (h) {
-      return '<tr><td>' + E.MODES[h.mode].label + (h.daily ? ' ★' : '') + '</td><td>' + (h.won ? 'Win' : 'Lost') + '</td><td>' + fmtTime(h.time) + '</td><td>' + h.score + '</td></tr>';
+      return '<tr><td>' + (E.MODES[h.mode] ? E.MODES[h.mode].label : h.mode) + (h.daily ? ' ★' : '') + '</td><td>' + (h.won ? 'Win' : 'Lost') + '</td><td>' + fmtTime(h.time) + '</td><td>' + h.score + '</td></tr>';
     }).join('');
     box.appendChild(el('<div class="rec-card"><h3>' + ico('clock') + 'Recent rounds</h3>' + (rows ? '<table class="rec-table"><tr><th>Mode</th><th>Result</th><th>Time</th><th>Score</th></tr>' + rows + '</table>'
       : '<p>No rounds played yet.</p>') + '</div>'));
     var bs = battleStore();
     box.appendChild(el('<div class="rec-card"><h3>' + ico('swords') + 'Battle</h3><div class="rec-stats"><div><small>Won</small><b>' + bs.wins + '</b></div><div><small>Lost</small><b>' + bs.losses + '</b></div><div><small>Points</small><b>' + bs.points + '</b></div></div></div>'));
-    box.appendChild(el('<div class="rec-soon"><b>Online ranking, PK and Team – coming soon</b>A ranking against other players and PK and Team modes are planned for a later update. ' +
-      'For now, your records are saved on this device.</div>'));
+    var q = (s.rankQueue || []).length;
+    box.appendChild(el('<div class="rec-soon"><b>' + (C && C.user() ? 'Online rankings are on' : 'Join the online rankings') + '</b>' +
+      (C && C.user() ? 'Every round you finish is added to the Individual and Class rankings.' + (q ? ' ' + q + ' result' + (q > 1 ? 's are' : ' is') + ' waiting to upload (needs internet).' : '')
+        : 'Sign in with Google to put your finished rounds on the Individual and Class rankings. Your records here stay on this device until then.') + '</div>'));
+  }
+
+  /* --- sending finished rounds (queued, so nothing is lost offline; each round has an id so it can't count twice) --- */
+  function queueRank(mode, score, time, picks, good) {
+    if (C.RANK_MODES.indexOf(mode) < 0) return;
+    var s = load(); s.rankQueue = s.rankQueue || [];
+    s.rankQueue.push({ mode: mode, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), score: Math.max(0, Math.round(score)), time: Math.round(time), picks: picks || 0, good: Math.min(good || 0, picks || 0) });
+    if (s.rankQueue.length > 100) s.rankQueue = s.rankQueue.slice(-100);
+    save(); flushRanks();
+  }
+  var flushing = false;
+  function flushRanks() {
+    var s = load(), pf = s.profile;
+    if (flushing || !C || !C.user() || !navigator.onLine || !(s.rankQueue || []).length || !(pf && pf.username && pf.className)) return;
+    flushing = true;
+    var item = s.rankQueue[0];
+    C.submitRank(item.mode, item, pf).then(function () {
+      var st = load(); st.rankQueue = (st.rankQueue || []).filter(function (x) { return x.id !== item.id; }); save();
+      delete RK.cache[item.mode]; flushing = false; flushRanks();
+    }).catch(function (e) {
+      flushing = false;
+      if (e && e.code === 'permission-denied') { var st = load(); st.rankQueue = (st.rankQueue || []).filter(function (x) { return x.id !== item.id; }); save(); }   // rejected as invalid: drop it
+    });
+  }
+  window.addEventListener('online', flushRanks);
+  /* first sign-in on this device: copy existing records into the online rankings (only where the player has none yet) */
+  function seedRanks(u) {
+    var s = load(), pf = s.profile; s.rankSeeded = s.rankSeeded || {};
+    if (!u || s.rankSeeded[u.uid] || !(pf && pf.username && pf.className)) return;
+    var jobs = MODE_ORDER.map(function (m) {
+      var b = s.best[m]; if (!b || b.time == null || b.score == null) return null;
+      var hist = s.history.filter(function (h) { return h.won && h.mode === m && !h.daily; });
+      var seed = hist.length ? { rounds: hist.length, totalScore: hist.reduce(function (a, h) { return a + h.score; }, 0), totalTime: hist.reduce(function (a, h) { return a + h.time; }, 0) }
+        : { rounds: 1, totalScore: b.score, totalTime: b.time };
+      seed.bestScore = b.score; seed.bestTime = b.time;
+      seed.totalScore = Math.max(seed.totalScore, b.score); seed.totalTime = Math.max(seed.totalTime, b.time);   // the best round may be older than the saved history
+      return C.seedRank(m, seed, pf);
+    }).filter(Boolean);
+    Promise.all(jobs).then(function () { var st = load(); st.rankSeeded = st.rankSeeded || {}; st.rankSeeded[u.uid] = 1; save(); RK.cache = {}; }).catch(function () { /* try again next time */ });
   }
 
   /* =====================================================================
@@ -1744,6 +1907,7 @@
       if (won) {
         var wasEasy = isUnlocked('easy'), wasMed = isUnlocked('medium'), wasHard = isUnlocked('hard'), wasExt = isUnlocked('extreme');
         s.wins[mode]++;
+        if (!ui.daily && MODE_ORDER.indexOf(mode) >= 0) queueRank(mode, G.score, time, G.picks || 0, G.setsCleared * G.types.length);
         var b = s.best[mode] || {};
         var newTime = !ui.daily && (b.time == null || time < b.time), newScore = !ui.daily && (b.score == null || G.score > b.score);
         if (newTime) b.time = Math.round(time);
@@ -1762,8 +1926,9 @@
       }
     }
     if (ui.newSpecimens.length) extra += '<div class="badge-unlock">Plushie shelf: ' + ui.newSpecimens.join(', ') + '</div>';
-    var coinsWon = earnCoins(G.score);
-    extra = '<div class="coin-earned">' + coinHtml('+' + coinsWon) + ' coins for your lab <small>(10% of ' + G.score + ' points)</small></div>' + extra;
+    var coinsWon = earnCoins(G.score, mode);
+    extra = (mode === 'beginner' ? '<div class="coin-earned">No coins in Beginner <small>– win Easy rounds and up to earn coins for your lab</small></div>'
+      : '<div class="coin-earned">' + coinHtml('+' + coinsWon) + ' coins for your lab <small>(4% of ' + G.score + ' points)</small></div>') + extra;
     var after = rankInfo(s.xp);
     if (after.level > before.level) extra += '<div class="badge-unlock">Promoted to ' + after.name + '!</div>';
     save();
