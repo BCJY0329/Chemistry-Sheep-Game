@@ -41,7 +41,7 @@ def run(page, tag):
     page.evaluate("(() => { const s = ChemSheep.store(); s.wins.beginner = 3; s.lastMode = 'easy'; ChemSheep.show('home'); })()")
     page.wait_for_timeout(200)
     check(page.locator('#mode-seg button.locked').count() == 3, f'{tag}: Easy open after 3 Beginner wins')
-    check(page.locator('#home-scene svg').count() >= 3, f'{tag}: home scene drawn')
+    check(page.locator('#home-scene .lab-svg').count() == 1, f'{tag}: home lab drawn')
     check(page.locator('#shelf .pjar').count() == 16, f'{tag}: 16 plushie jars')
 
     # 3 easy wins by clicking real tiles in solution order

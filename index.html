@@ -22,6 +22,7 @@
       <div class="scene-band home-band">
         <div class="scene" id="home-scene"></div>
         <div class="home-title"><h1>Orgo-Go!</h1><p>SK025 Chemistry Lab</p></div>
+        <button class="lab-chip" id="lab-chip" data-go="lab" aria-label="Open my lab"></button>
       </div>
       <div class="stack">
         <div class="card labid" id="labid"></div>
@@ -62,11 +63,22 @@
     </div>
     <div class="g-bottom">
       <div class="g-tray" id="tray"></div>
+      <div class="power-meter hidden" id="power-meter"></div>
+      <div class="g-power hidden" id="power-bar" aria-label="Power-ups"></div>
       <div class="g-actions">
         <button class="act" id="btn-undo"><i class="ico" data-ico="undo"></i><span>Undo</span><small><b id="cnt-undo">∞</b> · +20s −10</small></button>
         <button class="act" id="btn-hint"><i class="ico" data-ico="hint"></i><span>Hint</span><small><b id="cnt-hint">3</b> left</small></button>
         <button class="act" id="btn-shuffle"><i class="ico" data-ico="shuffle"></i><span>Shuffle</span><small><b id="cnt-shuffle">1</b> left</small></button>
       </div>
+    </div>
+  </section>
+
+  <!-- ============ MY LAB ============ -->
+  <section id="screen-lab" class="screen page-screen">
+    <div class="scroll">
+      <div class="lab-head" id="lab-head"></div>
+      <div class="lab-view" id="lab-view"></div>
+      <div class="stack" id="lab-body"></div>
     </div>
   </section>
 
@@ -146,6 +158,7 @@
   <script src="js/cloud.js"></script>
   <script src="js/vision.js"></script>
   <script src="js/plush.js"></script>
+  <script src="js/lab.js"></script>
   <script src="js/notespics.js"></script>
   <script src="js/ui.js"></script>
   <script>

@@ -96,7 +96,7 @@
       }
       function create() {
         var ref = battles().doc(), seen = {}; seen[me.uid] = Date.now();   // seen = last heartbeat of each player
-        return ref.set({ status: 'waiting', t: Date.now(), seed: Math.floor(Math.random() * 1e9), cols: 6, aspect: 1.15,
+        return ref.set({ status: 'waiting', t: Date.now(), seed: Math.floor(Math.random() * 1e9), cols: 5, aspect: 1.15, fitRows: 5,
           p1: me, p2: null, prog: {}, seen: seen, result: {}, winner: null })
           .then(function () { return { id: ref.id, role: 'p1' }; });
       }

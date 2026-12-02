@@ -67,10 +67,13 @@
 
   /* Board plate: union of padded rectangles around every slot, drawn
      outline-first so only the outer edge of the shape gets a border. */
-  function plateSvg(slots, lay, layers) {
-    var pad = Math.max(6, lay.halfW * 0.22), bandFill = (layers - 1) * lay.halfH; // fill the gap below each bottom-layer row
+  /* y is counted in quarter tiles (lay.unitH px); each layer sits `step` quarters lower */
+  function plateSvg(slots, lay, layers, step) {
+    step = step || 2;
+    var u = lay.unitH || lay.halfH / 2;
+    var pad = Math.max(6, lay.halfW * 0.22), bandFill = (layers - 1) * step * u; // fill the gap below each bottom-layer row
     var rects = slots.map(function (sl) {
-      var x = sl.x * lay.halfW - pad, y = sl.y * lay.halfH - pad;
+      var x = sl.x * lay.halfW - pad, y = sl.y * u - pad;
       var w = lay.halfW * 2 + pad * 2, h = lay.halfH * 2 + pad * 2 + (sl.layer === 0 ? bandFill : 0);
       return [x, y, w, h];
     });
@@ -80,9 +83,9 @@
         return '<rect x="' + (q[0] - extra).toFixed(1) + '" y="' + (q[1] - extra).toFixed(1) + '" width="' + (q[2] + extra * 2).toFixed(1) + '" height="' + (q[3] + extra * 2).toFixed(1) + '" rx="' + r + '"/>';
       }).join('');
     }
-    var W = lay.gridW * lay.halfW, H = lay.gridH * lay.halfH;
+    var W = lay.gridW * lay.halfW, H = lay.gridH * u;
     var m = pad + 14;
-    return '<svg class="plate" viewBox="' + (-m) + ' ' + (-m) + ' ' + (W + m * 2) + ' ' + (H + m * 2 + bandFill) + '" style="left:' + (-m) + 'px;top:' + (-m) + 'px;width:' + (W + m * 2) + 'px;height:' + (H + m * 2 + bandFill) + 'px">' +
+    return '<svg class="plate" viewBox="' + (-m) + ' ' + (-m) + ' ' + (W + m * 2) + ' ' + (H + m * 2) + '" style="left:' + (-m) + 'px;top:' + (-m) + 'px;width:' + (W + m * 2) + 'px;height:' + (H + m * 2) + 'px">' +
       '<g class="plate-shadow" transform="translate(0,8)">' + draw(4) + '</g>' +
       '<g class="plate-edge">' + draw(4) + '</g>' +
       '<g class="plate-fill">' + draw(0) + '</g></svg>';

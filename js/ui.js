@@ -60,6 +60,17 @@
     camera: svgI('<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>'),
     upload: svgI('<path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/>'),
     pin: svgI('<path d="M12 22s7-7 7-12a7 7 0 0 0-14 0c0 5 7 12 7 12z"/><circle cx="12" cy="10" r="2.5"/>'),
+    coin: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" fill="#f5c542" stroke="#b8860b" stroke-width="1.6"/><circle cx="12" cy="12" r="6.2" fill="none" stroke="#d9a21b" stroke-width="1.3"/><path d="M12 8.6v6.8M10 10h3.2a1.4 1.4 0 0 1 0 2.8H10.8a1.4 1.4 0 0 0 0 2.8H14" stroke="#9a6d06" stroke-width="1.3" fill="none" stroke-linecap="round"/></svg>',
+    broom: svgI('<path d="M19 3l-7 9M9 12l6 4-3 5c-3 0-6-2-8-5z"/><path d="M7 17l-2 2M10 18.5l-1.5 2"/>'),
+    hammer: svgI('<path d="M14 7l-9.5 9.5a2 2 0 0 0 3 3L17 10"/><path d="M12 5l3-3 6 6-3 3z"/>'),
+    wrench: svgI('<path d="M14.7 6.3a4 4 0 0 0 5 5L21 13l-8 8-3-3 8-8M14.7 6.3L10 2l-3 3 4.3 4.7"/><path d="M3 21l6-6"/>'),
+    paint: svgI('<path d="M4 4h13v5H4zM17 6.5h3V12h-8v3"/><path d="M11 15h2v6h-2z"/>'),
+    scanner: svgI('<path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M4 12h16"/>'),
+    shield: svgI('<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>'),
+    freeze: svgI('<path d="M12 2v20M4 7l16 10M20 7L4 17M9 4l3 2 3-2M9 20l3-2 3 2M3.5 10.5l3.2-.4M17.3 13.9l3.2-.4M3.5 13.5l3.2.4M17.3 10.1l3.2.4"/>', 1.9),
+    catalyst: svgI('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>'),
+    peeker: svgI('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+    shop: svgI('<path d="M4 7h16l-1 13H5zM8 7a4 4 0 0 1 8 0"/>'),
     flame: '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="flame" d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-4-1-6 1-10z" fill="#F2A23B"/></svg>'
   };
   function ico(name) { return '<i class="ico">' + ICON[name] + '</i>'; }
@@ -93,6 +104,9 @@
     store.mastery = store.mastery || {};
     store.weather = store.weather || { on: false };
     store.lastMode = store.lastMode || 'beginner';
+    /* coins & lab: earned only goes up; purchases are recorded, so coins = earned − cost of everything bought */
+    var bk = store.bank = store.bank || {};
+    bk.earned = bk.earned || 0; bk.fix = bk.fix || {}; bk.deco = bk.deco || {}; bk.up = bk.up || {}; bk.buys = bk.buys || {}; bk.used = bk.used || {};
     return store;
   }
   function save() {
@@ -103,7 +117,7 @@
   /* ---------------- Account & cloud save ----------------
      Only progress is synced (never sound, weather location or other device settings).
      Merging keeps the best of both copies, so playing offline on two devices loses nothing important. */
-  var PL = window.Plush, C = window.OrgoCloud, SYNC_KEYS = ['wins', 'best', 'history', 'xp', 'streak', 'daily', 'mastery', 'snap', 'battle'];
+  var PL = window.Plush, C = window.OrgoCloud, SYNC_KEYS = ['wins', 'best', 'history', 'xp', 'streak', 'daily', 'mastery', 'snap', 'battle', 'bank'];
   function progressOf(s) { var o = {}; SYNC_KEYS.forEach(function (k) { o[k] = s[k]; }); return JSON.parse(JSON.stringify(o)); }
   function mergeProgress(a, b) {
     if (!b) return a; if (!a) return b;
@@ -126,6 +140,9 @@
     var na = a.snap || {}, nb = b.snap || {};
     m.snap = { done: Math.max(na.done || 0, nb.done || 0), points: Math.max(na.points || 0, nb.points || 0), recent: na.recent || nb.recent || [],
       bankHints: Math.max(na.bankHints || 0, nb.bankHints || 0), bankShuffles: Math.max(na.bankShuffles || 0, nb.bankShuffles || 0), tutorial: !!(na.tutorial || nb.tutorial) };
+    var ka = a.bank || {}, kb = b.bank || {};
+    function maxMap(x, y) { var r = {}; Object.keys(Object.assign({}, x, y)).forEach(function (k) { r[k] = Math.max((x || {})[k] || 0, (y || {})[k] || 0); }); return r; }
+    m.bank = { earned: Math.max(ka.earned || 0, kb.earned || 0), fix: maxMap(ka.fix, kb.fix), deco: maxMap(ka.deco, kb.deco), up: maxMap(ka.up, kb.up), buys: maxMap(ka.buys, kb.buys), used: maxMap(ka.used, kb.used) };
     m.mastery = {}; Object.keys(Object.assign({}, a.mastery, b.mastery)).forEach(function (k) { m.mastery[k] = Math.max((a.mastery || {})[k] || 0, (b.mastery || {})[k] || 0); });
     return m;
   }
@@ -210,6 +227,7 @@
     });
   }
   if (C) C.onChange(function (u) {
+    checkUnlimited(u);
     var s = load();
     if (u) { s.cloud = true; s.welcomed = true; try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* ignore */ } syncNow(!s.cloudSeen || s.cloudSeen !== u.uid); s.cloudSeen = u.uid; }
     if (current === 'home') renderHome();
@@ -282,6 +300,7 @@
     scr.querySelectorAll('.scene').forEach(function (sc) {
       var W = sc.clientWidth, H = sc.clientHeight; if (!W || !H) return;
       var game = sc.id === 'game-scene', home = sc.id === 'home-scene';
+      if (home) { sc.innerHTML = LB.svg(bank(), labSky, { slice: true, sparkle: LB.renovated(bank()) }); return; }
       var minX = 12;
       if (game) { var t = $('.g-title'); minX = Math.max(140, t.getBoundingClientRect().right - sc.getBoundingClientRect().left + 14); }
       else if (!home) minX = Math.min(W * 0.55, 230);
@@ -310,14 +329,14 @@
   function show(name) {
     if (name === 'menu' || name === 'modes') name = 'home';
     if (name !== current) closeModal();
-    if (current === 'game' && name !== 'game') stopTimer();
+    if (current === 'game' && name !== 'game') { stopTimer(); endPowers(); }
     if (current === 'battle' && name !== 'battle' && name !== 'game' && BT && !BT.started) leaveWaiting();
     if (current === 'game' && name !== 'game' && G && G.mode === 'battle' && BT && BT.started && !BT.ended && G.status === 'playing') { G.status = 'lost'; battleFinish({ time: Math.round(elapsed()), lost: true, quit: true }); }
     document.querySelectorAll('.screen').forEach(function (s) { s.classList.remove('active'); });
     $('#screen-' + name).classList.add('active');
     current = name;
     document.body.classList.toggle('in-game', name === 'game');
-    document.querySelectorAll('#tabbar [data-go]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-go') === (name === 'snap' ? 'home' : name)); });
+    document.querySelectorAll('#tabbar [data-go]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-go') === (name === 'snap' || name === 'lab' ? 'home' : name)); });
     var sc = $('#screen-' + name + ' .scroll'); if (sc) sc.scrollTop = 0;
     window.scrollTo(0, 0);
     if (name === 'home') renderHome();
@@ -325,6 +344,7 @@
     if (name === 'tutorial') renderTutorial();
     if (name === 'records') renderRecords();
     if (name === 'battle' && !BT) renderBattleLobby();
+    if (name === 'lab') renderLab();
     if (name === 'snap') openSnap();
     if (name !== 'game') paintScenes();
   }
@@ -371,7 +391,7 @@
       '<button class="go' + (d.done ? ' done' : '') + '" id="btn-daily">' + (d.done ? 'Replay' : 'Start') + '</button></div>';
     $('#btn-daily').addEventListener('click', function () { startGame(d.opts.mode, d.opts); });
 
-    renderSnapCard();
+    renderSnapCard(); renderLabChip();
     renderModeSeg();
     /* Plushie shelf: each series' plushie is trapped in glass that cracks as you clear its sets */
     var shelf = $('#shelf'), free = 0, seen = s.plushSeen = s.plushSeen || {}, changed = false;
@@ -662,7 +682,7 @@
       if (n > 0) { if (c) c.textContent = n; sfx.pick(); return; }
       clearInterval(tm);
       if (!BT || BT.over) return;
-      startGame('battle', { seed: x.seed, cols: x.cols, aspect: x.aspect, battle: true });
+      startGame('battle', { seed: x.seed, cols: x.cols, aspect: x.aspect, fitRows: x.fitRows || 5, battle: true });   // same layout for both players
       BT.leftTimer = setInterval(function () {
         if (BT && !BT.ended && Date.now() - BT.lastOppSeen > BATTLE_LEFT_MS) battleFinish({ time: Math.round(elapsed()), left: true });
       }, 5000);
@@ -695,6 +715,7 @@
     var mine = r[uid], theirs = r[BT.opp.uid], opp = BT.opp;
     if (G && G.status === 'playing') G.status = won ? 'won' : 'lost';
     if (won) { b.wins++; b.points += BATTLE_WIN_PTS; load().xp += BATTLE_WIN_PTS; } else b.losses++;
+    var bCoins = earnCoins(G ? G.score : 0);
     var s = load(); s.history.push({ mode: 'battle', won: won, time: Math.round(mine ? mine.time : elapsed()), score: G ? G.score : 0, date: Date.now() });
     if (s.history.length > 50) s.history = s.history.slice(-50);
     save();
@@ -705,11 +726,197 @@
       '<div><small>Your sets</small><b>' + (G ? G.setsCleared : 0) + '/' + (G ? G.totalSets : 7) + '</b></div><div><small>Battle points</small><b>' + b.points + (won ? ' (+' + BATTLE_WIN_PTS + ')' : '') + '</b></div></div>';
     if (won) sfx.win(); else sfx.lose();
     var id = BT.id; battleCleanup();
-    openModal(bigIcon(won ? 'trophy' : 'swords', !won) + '<h2>' + (won ? 'You win!' : 'You lose') + '</h2><p>' + why + '</p>' + grid, [
+    openModal(bigIcon(won ? 'trophy' : 'swords', !won) + '<h2>' + (won ? 'You win!' : 'You lose') + '</h2><p>' + why + '</p>' + grid + '<div class="coin-earned">' + coinHtml('+' + bCoins) + ' coins for your lab</div>', [
       { label: 'Battle again', onClick: openBattle },
       { label: 'Home', cls: 'alt', onClick: function () { show('home'); } }
     ]);
   }
+
+  /* ---------------- Coins, My Lab and power-ups ----------------
+     Every round pays coins = 10% of its final score. Coins renovate the dusty lab (10 jobs), then buy
+     apparatus, decorations and upgrades, and coin-only power-ups (no time or score penalty). */
+  var LB = window.Lab;
+  function bank() { return load().bank; }
+  /* accounts with unlimited coins (stored as SHA-256 of the sign-in email, so the emails aren't published) */
+  var UNLIMITED = ['74f09e55df57782ce4a6a654a16010f5da48ea0670111b7ce216a503fe6b6f18', '5e13ae7cdc4c91a85c77c64645c0bad0473ea2c3b22ccf8d8be89ec25a81c2aa'];
+  var unlimited = false;
+  function checkUnlimited(u) {
+    unlimited = false;
+    if (!u || !u.email || !window.crypto || !crypto.subtle || !window.TextEncoder) return;
+    crypto.subtle.digest('SHA-256', new TextEncoder().encode(u.email.trim().toLowerCase())).then(function (buf) {
+      var hex = Array.from(new Uint8Array(buf)).map(function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+      unlimited = UNLIMITED.indexOf(hex) >= 0;
+      if (unlimited) { if (current === 'home') renderLabChip(); if (current === 'lab') renderLab(); }
+    }).catch(function () {});
+  }
+  function coinsNow() { return unlimited ? Infinity : LB.coins(bank()); }
+  function coinHtml(n) { return '<span class="coin">' + ICON.coin + '<b>' + (n === Infinity ? '∞' : n) + '</b></span>'; }
+  function earnCoins(score) {
+    var n = Math.max(0, Math.floor((score || 0) * LB.COIN_RATE));
+    bank().earned += n; save();
+    return n;
+  }
+  function labSky(w, h) { return S.skySvg(S.skyFor(new Date(), weatherCache()).sky, w, h); }
+  function spend(cost, apply) {
+    if (coinsNow() < cost) { sfx.bad(); toast('Not enough coins – you need ' + (cost - coinsNow()) + ' more. Play a round to earn some!', 2600); return false; }
+    apply(); save(); sfx.match();
+    return true;
+  }
+
+  /* --- home banner: your own lab --- */
+  function renderLabChip() {
+    var b = bank(), n = LB.fixedCount(b);
+    $('#lab-chip').innerHTML = coinHtml(coinsNow()) + '<span>' + (n < LB.RENO.length ? 'My lab · ' + n + '/' + LB.RENO.length + ' renovated' : 'My lab · Shop') + '</span>' + ICON.back.replace('<svg', '<svg class="chev"');
+  }
+
+  /* --- the Lab screen --- */
+  var labTab = null;
+  function renderLab(flash) {
+    var b = bank(), done = LB.renovated(b), n = LB.fixedCount(b);
+    var view = $('#lab-view');
+    var spots = done ? '' : LB.RENO.filter(function (r) { return !b.fix[r.id]; }).map(function (r) {
+      return '<button class="lab-spot" data-fix="' + r.id + '" style="left:' + r.at[0] + '%;top:' + r.at[1] + '%" aria-label="' + r.name + ', ' + r.cost + ' coins">' +
+        '<span class="ls-ic ' + (r.icon === 'broom' ? 'warm' : '') + '">' + ICON[r.icon] + '</span><span class="ls-cost">' + r.cost + '</span></button>';
+    }).join('');
+    view.innerHTML = LB.svg(b, labSky, { sparkle: done, label: 'Your lab, ' + n + ' of ' + LB.RENO.length + ' jobs done' }) + spots;
+    $('#lab-head').innerHTML = '<button class="lab-back" data-go="home" aria-label="Back">' + ICON.back + '</button><div class="lab-h"><b>My lab</b><small>' +
+      (done ? 'Renovated! Decorate it in the shop' : n + '/' + LB.RENO.length + ' renovated · tap a job to fix it') + '</small></div><span class="lab-pill coins">' + coinHtml(coinsNow()) + '</span>';
+    if (flash) { view.classList.remove('flash'); void view.offsetWidth; view.classList.add('flash'); }
+    if (!labTab) labTab = done ? 'deco' : 'reno';
+    var tabs = [['reno', 'Renovate'], ['deco', 'Decorate'], ['up', 'Upgrades'], ['power', 'Power-ups']];
+    var html = '<div class="seg lab-tabs">' + tabs.map(function (t) { return '<button class="' + (labTab === t[0] ? 'on' : '') + '" data-labtab="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>';
+    var rows = [];
+    function row(id, title, sub, cost, ownedTxt, act, locked) {
+      var can = coinsNow() >= cost;
+      rows.push('<div class="shop-row' + (ownedTxt === true ? ' done' : '') + '"><div class="sr-txt"><b>' + title + '</b><small>' + sub + '</small></div>' +
+        (ownedTxt === true ? '<span class="sr-owned">' + ICON.check + 'Done</span>' : locked ? '<span class="sr-lock">' + ICON.lock + '</span>' :
+          '<button class="sr-buy' + (can ? '' : ' poor') + '" data-buy="' + act + '" data-id="' + id + '">' + coinHtml(cost) + '</button>') +
+        (typeof ownedTxt === 'string' ? '<span class="sr-have">' + ownedTxt + '</span>' : '') + '</div>');
+    }
+    if (labTab === 'reno') {
+      LB.RENO.forEach(function (r) { row(r.id, r.name, 'Basic renovation', r.cost, b.fix[r.id] ? true : null, 'fix'); });
+    } else if (labTab === 'deco') {
+      if (!done) rows.push('<p class="shop-note">' + ICON.lock + ' Finish the basic renovation first (' + n + '/' + LB.RENO.length + ' jobs done). Then the shop opens for apparatus and decorations.</p>');
+      LB.DECO.forEach(function (r) { row(r.id, r.name, r.kind, r.cost, b.deco[r.id] ? true : null, 'deco', !done); });
+    } else if (labTab === 'up') {
+      if (!done) rows.push('<p class="shop-note">' + ICON.lock + ' Upgrades open after the basic renovation.</p>');
+      LB.UP.forEach(function (r) {
+        var lv = b.up[r.id] || 0;
+        if (lv >= r.levels.length) row(r.id, r.levels[lv - 1].name, r.name + ' · max level', 0, true, 'up');
+        else row(r.id, r.levels[lv].name, r.name + ' · level ' + (lv + 1) + ' of ' + r.levels.length, r.levels[lv].cost, null, 'up', !done);
+      });
+    } else {
+      rows.push('<p class="shop-note">Power-ups are bought with coins only and never add time or take away points. Use them from the bar above Undo, Hint and Shuffle (not in Battle).</p>');
+      LB.POWER.forEach(function (p) { row(p.id, '<span class="sr-pu">' + ICON[p.icon] + '</span>' + p.name, p.desc, p.cost, 'Have ' + LB.owned(b, p.id), 'power'); });
+    }
+    $('#lab-body').innerHTML = '<div class="card shop-card"><div class="card-head"><h3>' + ICON.shop + ' Lab shop</h3><span>' + coinHtml(coinsNow()) + '</span></div>' + html + '<div class="shop-list">' + rows.join('') + '</div>' +
+      '<p class="small-note">You earn coins after every round: 10% of your score.</p></div>';
+  }
+  function buyFix(id) {
+    var r = LB.RENO.filter(function (x) { return x.id === id; })[0], b = bank();
+    if (!r || b.fix[id]) return;
+    openModal('<div class="big-icon">' + ICON[r.icon] + '</div><h2>' + r.name + '?</h2><p>This costs ' + coinHtml(r.cost) + '. You have ' + coinHtml(coinsNow()) + '.</p>', [
+      { label: 'Do it', onClick: function () {
+        if (!spend(r.cost, function () { b.fix[id] = 1; })) return;
+        renderLab(true); renderLabChip();
+        if (LB.renovated(b)) setTimeout(function () {
+          labTab = 'deco';
+          openModal(bigIcon('star') + '<h2>Your lab is renovated!</h2><p>Every job is done. The shop is now open: buy apparatus and decorations, and upgrade your benches, lights and floor.</p>', [{ label: 'Open the shop', onClick: function () { renderLab(); } }]);
+        }, 500);
+      } },
+      { label: 'Not now', cls: 'alt' }]);
+  }
+  document.addEventListener('click', function (e) {
+    var sp = e.target.closest('.lab-spot'); if (sp) { buyFix(sp.getAttribute('data-fix')); return; }
+    var tb = e.target.closest('[data-labtab]'); if (tb) { labTab = tb.getAttribute('data-labtab'); renderLab(); return; }
+    var bu = e.target.closest('[data-buy]'); if (!bu) return;
+    var kind = bu.getAttribute('data-buy'), id = bu.getAttribute('data-id'), b = bank();
+    if (kind === 'fix') { buyFix(id); return; }
+    if (kind === 'deco') { var d = LB.DECO.filter(function (x) { return x.id === id; })[0]; if (spend(d.cost, function () { b.deco[id] = 1; })) { toast(d.name + ' added to your lab!'); renderLab(true); renderLabChip(); } return; }
+    if (kind === 'up') { var u = LB.UP.filter(function (x) { return x.id === id; })[0], lv = b.up[id] || 0; if (spend(u.levels[lv].cost, function () { b.up[id] = lv + 1; })) { toast(u.levels[lv].name + ' installed!'); renderLab(true); renderLabChip(); } return; }
+    if (kind === 'power') { var p = LB.POWER.filter(function (x) { return x.id === id; })[0]; if (spend(p.cost, function () { b.buys[id] = (b.buys[id] || 0) + 1; })) { toast('Bought 1 ' + p.name + ' · you have ' + LB.owned(b, id)); renderLab(); renderLabChip(); } }
+  });
+
+  /* --- the power-up bar in a round --- */
+  function powerAllowed(mode, opts) { return mode !== 'battle' && !(opts && opts.noHelp); }
+  function setPowerBar(mode, opts) {
+    clearInterval(ui.pwTick); ui.pw = { on: powerAllowed(mode, opts), shield: false, freeze: 0, catalyst: 0 };
+    $('#power-bar').classList.toggle('hidden', !ui.pw.on);
+    renderPowerBar();
+    ui.pwTick = setInterval(powerTick, 100);
+  }
+  function renderPowerBar() {
+    if (!ui.pw || !ui.pw.on) return;
+    var b = bank();
+    $('#power-bar').innerHTML = LB.POWER.map(function (p) {
+      var n = LB.owned(b, p.id), active = (p.id === 'shield' && ui.pw.shield) || (p.id === 'freeze' && ui.pw.freeze > 0) || (p.id === 'catalyst' && ui.pw.catalyst > 0);
+      var badge = active ? (p.id === 'shield' ? 'ON' : Math.ceil((p.id === 'freeze' ? ui.pw.freeze : ui.pw.catalyst) / 1000) + 's') : n;
+      return '<button class="pu' + (n || active ? '' : ' empty') + (active ? ' active' : '') + '" data-pu="' + p.id + '" aria-label="' + p.name + ', you have ' + n + '">' +
+        '<i class="ico">' + ICON[p.icon] + '</i><span>' + p.short + '</span><em>' + badge + '</em></button>';
+    }).join('');
+  }
+  function usePower(id) {
+    var b = bank(), p = LB.POWER.filter(function (x) { return x.id === id; })[0];
+    if (!G || G.status !== 'playing' || !ui.pw || !ui.pw.on) return false;
+    if (LB.owned(b, id) <= 0) { sfx.bad(); toast('No ' + p.name + ' left – buy more with coins in your lab shop', 2400); return false; }
+    function consume() { b.used[id] = (b.used[id] || 0) + 1; save(); }
+    if (id === 'scanner') {
+      if (!G.tray.length) { toast('Your tray is empty – nothing to scan'); return false; }
+      flushPending(); disarm(); clearHint();
+      var r = E.useScanner(G); if (!r.ok) return false;
+      consume(); sfx.undo(); render();
+      r.ids.forEach(function (tid) { var t = $('#board .tile[data-id="' + tid + '"]'); if (t) t.classList.add('returning'); });
+      toast('50/50 Scanner: ' + r.ids.length + ' unlikely card' + (r.ids.length > 1 ? 's' : '') + ' sent back to the board');
+    } else if (id === 'shield') {
+      if (ui.pw.shield) { toast('Safety Shield is already on'); return false; }
+      ui.pw.shield = true; sfx.hint(); toast('Safety Shield on: if your tray fills up, the last card goes back to the board', 2600);
+    } else if (id === 'freeze') {
+      if (ui.pw.freeze > 0) { toast('Time is already frozen'); return false; }
+      consume(); ui.pw.freeze = 20000; stopTimer(); sfx.hint();
+      $('.g-stats').classList.add('frozen');
+    } else if (id === 'catalyst') {
+      if (ui.pw.catalyst > 0) { toast('Catalyst Boost is already running'); return false; }
+      consume(); ui.pw.catalyst = 60000; sfx.hint(); toast('Catalyst Boost: double points for 1 minute!');
+      $('.g-stats').classList.add('boosted');
+    } else if (id === 'peeker') {
+      consume(); openPeek();
+    }
+    renderPowerBar(); renderPowerMeter();
+    return true;
+  }
+  $('#power-bar').addEventListener('click', function (e) { var bt = e.target.closest('[data-pu]'); if (bt) usePower(bt.getAttribute('data-pu')); });
+  /* freeze and catalyst count down only while the round is really being played */
+  function powerTick() {
+    if (!G || !ui.pw || current !== 'game' || G.status !== 'playing' || document.hidden) return;
+    var peeking = ui.peek;
+    if (modalOpen() && !peeking) return;
+    var changed = false;
+    if (ui.pw.freeze > 0) { ui.pw.freeze -= 100; changed = true; if (ui.pw.freeze <= 0) { ui.pw.freeze = 0; $('.g-stats').classList.remove('frozen'); if (!modalOpen() || peeking) startTimer(); toast('Time Freeze over – the clock is running again'); } }
+    if (ui.pw.catalyst > 0) { ui.pw.catalyst -= 100; changed = true; if (ui.pw.catalyst <= 0) { ui.pw.catalyst = 0; $('.g-stats').classList.remove('boosted'); toast('Catalyst Boost over'); } }
+    if (changed) { renderPowerMeter(); if (ui.pw.freeze % 1000 === 0 || ui.pw.catalyst % 1000 === 0) renderPowerBar(); }
+  }
+  function renderPowerMeter() {
+    var m = $('#power-meter');
+    var parts = [];
+    if (ui.pw.freeze > 0) parts.push('<div class="pm freeze"><span>' + ICON.freeze + 'Time frozen</span><i style="width:' + (ui.pw.freeze / 200) + '%"></i><b>' + Math.ceil(ui.pw.freeze / 1000) + 's</b></div>');
+    if (ui.pw.catalyst > 0) parts.push('<div class="pm boost"><span>' + ICON.catalyst + 'Double points</span><i style="width:' + (ui.pw.catalyst / 600) + '%"></i><b>' + Math.ceil(ui.pw.catalyst / 1000) + 's</b></div>');
+    m.innerHTML = parts.join(''); m.classList.toggle('hidden', !parts.length);
+  }
+  function endPowers() { clearInterval(ui.pwTick); if (ui.pw) { ui.pw.freeze = 0; ui.pw.catalyst = 0; ui.pw.shield = false; } $('.g-stats').classList.remove('frozen', 'boosted'); $('#power-meter').classList.add('hidden'); }
+  /* The Peeker: this board's notes for 15 seconds (the clock keeps running) */
+  function openPeek() {
+    var left = 15;
+    var rows = G.seriesIds.map(function (sid) { var sr = SERIES_BY_ID[sid]; return '<tr><th>' + sr.name + '</th><td>' + D.fmt(sr.fg) + '</td><td>' + D.fmt(sr.gf) + '</td><td>' + sr.ex.map(function (x) { return D.fmt(x[0]); }).join(', ') + '</td></tr>'; }).join('');
+    var m = openModal('<div class="peek-head">' + ICON.peeker + '<h2>The Peeker</h2><b id="peek-left">15</b></div><div class="peek-bar"><i id="peek-bar"></i></div>' +
+      '<div class="peek-wrap"><table class="peek"><thead><tr><th>Series</th><th>Group</th><th>Formula</th><th>Examples</th></tr></thead><tbody>' + rows + '</tbody></table></div>', [{ label: 'Back to the board', onClick: endPeek }]);
+    m.classList.add('peek-modal'); ui.peek = true;
+    ui.peekTimer = setInterval(function () {
+      left -= 0.1; var lb = $('#peek-left'), bar = $('#peek-bar');
+      if (lb) lb.textContent = Math.ceil(left); if (bar) bar.style.width = (left / 15 * 100) + '%';
+      if (left <= 0) { closeModal(); endPeek(); }
+    }, 100);
+  }
+  function endPeek() { clearInterval(ui.peekTimer); ui.peek = false; }
 
   /* ---------------- Settings (sound, real weather, install) ---------------- */
   function weatherDesc() {
@@ -847,13 +1054,13 @@
     $('#tut-next').textContent = tutIdx === TUT.length - 1 ? 'Done ✓' : 'Next ›';
     var demo = $('#tut-layers');
     if (demo) { // static two-layer demo
-      var lay = { gridW: 6, gridH: 3, halfW: 46, halfH: 37 };
-      demo.style.width = lay.gridW * lay.halfW + 'px'; demo.style.height = lay.gridH * lay.halfH + 6 + 'px';
+      var lay = { gridW: 6, gridH: 6, halfW: 46, halfH: 37, unitH: 18.5 };
+      demo.style.width = lay.gridW * lay.halfW + 'px'; demo.style.height = lay.gridH * lay.unitH + 6 + 'px';
       var demoTiles = [
         { x: 0, y: 0, layer: 0, type: 'gf', text: alc.gf, covered: true },
         { x: 2, y: 0, layer: 0, type: 'name', text: 'Ketone', covered: true },
         { x: 4, y: 0, layer: 0, type: 'ex', text: 'CH_3CHO', covered: false },
-        { x: 1, y: 1, layer: 1, type: 'fg', text: '–OH', covered: false }
+        { x: 1, y: 2, layer: 1, type: 'fg', text: '–OH', covered: false }
       ];
       demo.innerHTML = demoTiles.map(function (t, i) { return tileHtml({ id: 'd' + i, card: { type: t.type, text: t.text }, slot: t }, !t.covered, lay); }).join('');
       fitText(demo.querySelectorAll('.tile-top, .tile-bottom'));
@@ -896,35 +1103,59 @@
 
   function startGame(mode, opts) {
     opts = opts || {};
-    // the board area is roughly the screen minus the top bar and the tray
-    var w = window.innerWidth, h = window.innerHeight;
+    var resume = opts.resume || null;
+    if (!resume && (opts.daily || opts.seed == null) && !opts.skipSaved && mode !== 'battle' && mode !== 'practice') {
+      var skey = opts.daily ? 'daily' : mode;
+      if (savedGame(skey)) { offerSaved(skey, function () { var o = {}; Object.keys(opts).forEach(function (k) { o[k] = opts[k]; }); o.skipSaved = true; startGame(mode, o); }); return; }
+    }
+    if (resume) { opts = {}; Object.keys(resume.opts || {}).forEach(function (k) { opts[k] = resume.opts[k]; }); if (opts.dailyTypeName) opts.dailyType = DAILY_TYPES.filter(function (d) { return d.name === opts.dailyTypeName; })[0]; }
+    /* Show the game screen first and measure the space left for the board, so the whole board
+       (header, every layer, tray, power-ups and buttons) fits on one screen without scrolling. */
+    closeModal();
+    var cfg = E.MODES[mode] || E.MODES.easy;
+    $('#hud-q').classList.toggle('hidden', !(opts.questions != null ? opts.questions : cfg.questions));
+    $('#hud-opp').classList.toggle('hidden', mode !== 'battle');
+    setPowerBar(mode, opts);
+    var tsz = opts.traySize || E.TRAY_SIZE, empty = '';    // an empty tray of the right size, so it is measured at full height
+    for (var ti = 0; ti < tsz; ti++) empty += '<div class="slot"><span class="num">' + (ti + 1) + '</span></div>';
+    $('#tray').innerHTML = empty + '<div class="tray-count"><b id="hud-tray">0/' + tsz + '</b><small>IN TRAY</small></div>';
+    $('#board').innerHTML = '';
+    show('game');
+    var wrap = $('#board-wrap'), w = window.innerWidth;
+    var availW = Math.max(200, wrap.clientWidth - 40), availH = Math.max(150, wrap.clientHeight - 50);   // minus padding and the board's border
     var cols = w < 700 ? 5 : Math.max(6, Math.min(13, Math.floor(w / 115)));
-    var areaH = Math.max(200, h - (w < 560 ? 330 : 260)), areaW = Math.max(200, w - 40);
+    var halfW = Math.min(availW / (cols * 2), 64), tileH = halfW * 2 * 0.78;
     var eo = {}; Object.keys(opts).forEach(function (k) { eo[k] = opts[k]; });
-    eo.mode = mode; eo.cols = opts.cols || cols; eo.aspect = opts.aspect || areaH / areaW;   // battles use the layout stored in the battle
-    G = E.newGame(eo);
+    eo.mode = mode; eo.cols = opts.cols || cols;
+    eo.aspect = opts.aspect || availH / availW;
+    eo.fitRows = opts.fitRows || availH / tileH;     // battles use the layout stored in the battle
+    G = resume ? resume.G : E.newGame(eo);
     ui.daily = !!opts.daily; ui.dailyType = opts.dailyType || null; ui.newSpecimens = []; ui.boss = null; ui.qRecent = ui.qRecent || [];
     ui.opts = opts;
     ui.lastOpts = ui.daily ? opts : { mode: mode, shape: opts.shape };
-    $('#screen-game').className = 'screen' + (G.timeLimitMs ? ' countdown' : '');
+    $('#screen-game').classList.toggle('countdown', !!G.timeLimitMs);
     $('#hud-mode').textContent = ui.daily ? ui.dailyType.name : mode === 'battle' ? 'Battle · 1 vs 1' : G.cfg.label + (mode === 'practice' ? '' : ' round');
     $('#hud-theme').textContent = ui.daily ? "Today's Experiment · " + G.cfg.label : mode === 'battle' ? '7 series · fastest wins' : E.SHAPES[G.shape].label + ' board';
     if (mode !== 'battle') $('#hud-opp').classList.add('hidden');
     $('#time-label').textContent = G.timeLimitMs ? 'Left' : 'Time';
     var sst = snapStore();
-    if (mode !== 'practice' && mode !== 'battle' && !opts.noHelp && (sst.bankHints || sst.bankShuffles)) {
+    if (!resume && mode !== 'practice' && mode !== 'battle' && !opts.noHelp && (sst.bankHints || sst.bankShuffles)) {
       G.hintsLeft += sst.bankHints; G.shufflesLeft += sst.bankShuffles;
       var got = [sst.bankHints ? '+' + sst.bankHints + ' hint' + (sst.bankHints > 1 ? 's' : '') : '', sst.bankShuffles ? '+' + sst.bankShuffles + ' shuffle' + (sst.bankShuffles > 1 ? 's' : '') : ''].filter(Boolean).join(' and ');
       sst.bankHints = 0; sst.bankShuffles = 0; save();
       setTimeout(function () { toast('Orgo-Snap! power-ups: ' + got + ' this round', 2400); }, mode === 'easy' ? 1800 : 300);
     }
-    ui.elapsed = 0; ui.pendingTray = null; ui.pendingIds = null; ui.armed = null; ui.hintId = null;
-    closeModal();
-    show('game');
+    ui.elapsed = resume ? resume.elapsed || 0 : 0; ui.pendingTray = null; ui.pendingIds = null; ui.armed = null; ui.hintId = null;
+    if (resume) {
+      if (resume.newSpecimens) ui.newSpecimens = resume.newSpecimens;
+      var rp = resume.pw || {};
+      if (ui.pw.on) { ui.pw.freeze = rp.freeze || 0; ui.pw.catalyst = rp.catalyst || 0; ui.pw.shield = !!rp.shield; if (ui.pw.freeze) $('.g-stats').classList.add('frozen'); if (ui.pw.catalyst) $('.g-stats').classList.add('boosted'); renderPowerBar(); renderPowerMeter(); }
+    }
     $('#board-wrap').scrollTop = 0;
     render();
     paintScenes();
-    if (mode === 'easy') {   // reminder: from Easy onwards, sets have 4 cards
+    if (resume) { updateTime(); toast('Welcome back! Your saved game continues from ' + fmtTime(elapsed()), 2400); startTimer(); }
+    else if (mode === 'easy') {   // reminder: from Easy onwards, sets have 4 cards
       openModal(bigIcon('tubes') + '<h2>Easy mode: match 4 cards</h2><p>From Easy mode onwards, every set has <b>4 cards</b>: the <b>Name</b>, ' +
         '<b>Functional group</b>, <b>General formula</b> and <b>Example</b> of the same homologous series.</p>' +
         '<div class="tut-row">' + miniCard('name', 'Name') + miniCard('fg', 'Group') + miniCard('gf', 'Formula') + miniCard('ex', 'Example') + '</div>',
@@ -934,7 +1165,7 @@
 
   /* ---------- Timer (count-up, pauses with menus or when the app is hidden) ---------- */
   function startTimer() {
-    if (ui.running || !G || G.status !== 'playing') return;
+    if (ui.running || !G || G.status !== 'playing' || (ui.pw && ui.pw.freeze > 0)) return;
     ui.running = true; ui.startTs = performance.now();
     ui.timer = setInterval(updateTime, 100);
   }
@@ -961,15 +1192,15 @@
   /* ---------- Layout ---------- */
   function computeLayout() {
     var wrap = $('#board-wrap');
-    var availW = wrap.clientWidth - 40, availH = wrap.clientHeight - 56;
+    var availW = wrap.clientWidth - 40, availH = wrap.clientHeight - 50;
     var halfW = Math.min(availW / G.gridW, 64);
     var halfH = halfW * 0.78;
-    if (G.gridH * halfH > availH) {               // try to fit the whole board on screen
-      var fitHalfW = (availH / G.gridH) / 0.78;
-      halfW = Math.max(Math.min(halfW, fitHalfW), Math.min(halfW, window.innerWidth >= 700 ? 36 : 34)); // never shrink below a readable size
+    if (G.gridH * halfH / 2 > availH) {           // very small screens: shrink a little, never below a readable size
+      var fitHalfW = (availH / (G.gridH / 2)) / 0.78;
+      halfW = Math.max(Math.min(halfW, fitHalfW), Math.min(halfW, window.innerWidth >= 700 ? 36 : 30));
       halfH = halfW * 0.78;
     }
-    return { halfW: halfW, halfH: halfH, gridW: G.gridW, gridH: G.gridH };
+    return { halfW: halfW, halfH: halfH, unitH: halfH / 2, gridW: G.gridW, gridH: G.gridH };
   }
 
   function tileHtml(t, free, lay) {
@@ -980,7 +1211,7 @@
     var lbl = Math.max(7.5, Math.min(lay.halfH * 0.3, 12));
     var cls = 'tile t-' + t.card.type + (free ? ' free' : ' covered') + (ui.hintId === t.id ? ' hinted' : '');
     if (t.card.type === 'q') fs = Math.min(lay.halfH * 0.85, 34);
-    return '<div class="' + cls + '" data-id="' + t.id + '" style="left:' + (sl.x * lay.halfW) + 'px;top:' + (sl.y * lay.halfH) + 'px;width:' + w +
+    return '<div class="' + cls + '" data-id="' + t.id + '" style="left:' + (sl.x * lay.halfW) + 'px;top:' + (sl.y * lay.unitH) + 'px;width:' + w +
       'px;height:' + h + 'px;z-index:' + (sl.layer * 1000 + sl.y) + '">' +
       '<div class="tile-top" style="font-size:' + fs.toFixed(1) + 'px"><span class="ct">' + D.fmt(t.card.text) + '</span></div>' +
       '<div class="tile-bottom" style="font-size:' + lbl.toFixed(1) + 'px">' + SHORT_LABEL[t.card.type] + '</div>' +
@@ -1007,8 +1238,8 @@
   function renderBoard() {
     var lay = ui.lay = computeLayout(), board = $('#board');
     board.style.width = lay.gridW * lay.halfW + 'px';
-    board.style.height = (lay.gridH * lay.halfH + 10) + 'px';
-    var html = window.ChemDeco.plateSvg(G.tiles.map(function (t) { return t.slot; }), lay, G.cfg.layers);
+    board.style.height = (lay.gridH * lay.unitH + 4) + 'px';
+    var html = window.ChemDeco.plateSvg(G.tiles.map(function (t) { return t.slot; }), lay, G.layers || G.cfg.layers, G.step);
     G.tiles.forEach(function (t) { if (t.where === 'board') html += tileHtml(t, E.isFree(G, t.id), lay); });
     board.innerHTML = html;
     fitText(board.querySelectorAll('.tile-top, .tile-bottom'));
@@ -1107,6 +1338,17 @@
     var res = E.pickTile(G, id);
     if (!res.ok) return;
     disarm(); clearHint();
+    if (res.status === 'lost' && G.lossReason === 'tray' && ui.pw && ui.pw.shield && LB.owned(bank(), 'shield') > 0) {
+      var saved = E.rescueTray(G);   // Safety Shield: the last card goes back instead of game over
+      if (saved.ok) {
+        ui.pw.shield = false; bank().used.shield = (bank().used.shield || 0) + 1; save();
+        sfx.undo(); render(); renderPowerBar();
+        var back = $('#board .tile[data-id="' + saved.id + '"]'); if (back) back.classList.add('returning');
+        toast('Safety Shield! Your tray was full, so the last card went back to the board', 2800);
+        return;
+      }
+    }
+    if (res.matched && ui.pw && ui.pw.catalyst > 0) { G.score += res.gained; res.gained *= 2; res.bonus = (res.bonus || 0) + 1; ui.boosted = true; }
     sfx.pick();
     if (res.matched) {
       ui.pendingTray = trayBefore.concat([id]);
@@ -1118,7 +1360,8 @@
     if (res.matched) {
       setTimeout(sfx.match, 180);
       bump('#hud-score'); bump('#hud-sets');
-      setTimeout(function () { floatScore('+' + res.gained + (res.bonus ? ' combo!' : ''), $('#tray'), true); }, 150);
+      var boosted = ui.pw && ui.pw.catalyst > 0;
+      setTimeout(function () { floatScore('+' + res.gained + (boosted ? ' ×2 catalyst!' : res.bonus ? ' combo!' : ''), $('#tray'), true); }, 150);
       collectSpecimen(res.matched.series);
       if (G.mode === 'battle') battleProgress();
       ui.pendingTimer = setTimeout(function () { ui.pendingTray = null; ui.pendingIds = null; renderTray(); }, 480);
@@ -1390,17 +1633,87 @@
       return;
     }
     stopTimer();
-    openModal(bigIcon('pause') + '<h2>Paused</h2><p>' + G.cfg.label + ' · ' + fmtTime(elapsed()) + '</p>', [
+    var canSave = G.mode !== 'practice' && G.status === 'playing';
+    openModal(bigIcon('pause') + '<h2>Paused</h2><p>' + G.cfg.label + ' · ' + fmtTime(elapsed()) + '</p>' +
+      (canSave ? '<p class="small-note">Need to stop? <b>Save progress</b> and continue this board next time you open the game.</p>' : ''), [
       { label: 'Resume', onClick: startTimer },
+      canSave ? { label: 'Save progress', cls: 'alt', onClick: saveProgress } : null,
       { label: 'Restart round', cls: 'alt', onClick: function () { var o = {}; Object.keys(ui.opts).forEach(function (k) { o[k] = ui.opts[k]; }); o.seed = G.seed; o.shape = G.shape; startGame(G.mode, o); } },
       { label: ui.daily ? 'Normal round' : 'New board', cls: 'alt', onClick: function () { startGame(ui.daily ? (isUnlocked(load().lastMode) ? load().lastMode : 'beginner') : G.mode, ui.daily ? {} : ui.lastOpts); } },
       { label: 'Home', cls: 'alt', onClick: function () { show('home'); } }
     ]);
   });
 
+  /* ---------- Save progress / continue later ----------
+     One saved game per mode (plus one for Today's Experiment). Kept on this device only. */
+  function savedGame(key) {
+    var sv = (load().saved || {})[key];
+    if (sv && key === 'daily' && sv.day !== dayKey()) { delete load().saved[key]; save(); return null; }   // yesterday's experiment is over
+    return sv || null;
+  }
+  function savedList() { return Object.keys(load().saved || {}).filter(function (k) { return savedGame(k); }); }
+  function savedLabel(key) {
+    var sv = savedGame(key), g = sv.G;
+    return (key === 'daily' ? "Today's Experiment" : g.cfg.label + ' round') + ' · ' + g.setsCleared + '/' + g.totalSets + ' sets · ' + fmtTime(sv.elapsed + (g.timePenaltyMs || 0));
+  }
+  function ago(ts) {
+    var m = Math.round((Date.now() - ts) / 60000);
+    return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.round(m / 60) + ' h ago' : Math.round(m / 1440) + ' day' + (m >= 2880 ? 's' : '') + ' ago';
+  }
+  function saveProgress() {
+    if (!G || G.status !== 'playing') return;
+    flushPending(); stopTimer();
+    var o = {}; Object.keys(ui.opts || {}).forEach(function (k) { if (k !== 'dailyType' && k !== 'skipSaved' && k !== 'resume') o[k] = ui.opts[k]; });
+    if (ui.dailyType) o.dailyTypeName = ui.dailyType.name;
+    var st = load(); st.saved = st.saved || {};
+    var key = ui.daily ? 'daily' : G.mode;
+    st.saved[key] = { G: JSON.parse(JSON.stringify(G)), elapsed: ui.elapsed, opts: o, day: dayKey(), at: Date.now(), newSpecimens: ui.newSpecimens || [],
+      pw: ui.pw ? { freeze: ui.pw.freeze, catalyst: ui.pw.catalyst, shield: ui.pw.shield } : null };
+    save();
+    show('home');
+    toast('Progress saved! Continue this ' + (key === 'daily' ? "experiment" : G.cfg.label + ' board') + ' any time.', 2600);
+  }
+  function resumeSaved(key) {
+    var sv = savedGame(key); if (!sv) return;
+    delete load().saved[key]; save();
+    startGame(sv.G.mode, { resume: sv });
+  }
+  function startDaily() { var d = dailyInfo(); d.opts.skipSaved = true; startGame(d.opts.mode, d.opts); }
+  function dropSaved(key) { if (load().saved) { delete load().saved[key]; save(); } }
+  /* asked when starting a mode that has a saved game */
+  function offerSaved(key, startNew) {
+    var sv = savedGame(key);
+    openModal(bigIcon('play') + '<h2>Continue your saved game?</h2><p>You saved a <b>' + savedLabel(key) + '</b> ' + ago(sv.at) + '.</p>', [
+      { label: 'Continue saved game', onClick: function () { resumeSaved(key); } },
+      { label: 'Start a new game', cls: 'alt', onClick: function () { dropSaved(key); startNew(); } },
+      { label: 'Cancel', cls: 'alt' }]);
+  }
+  /* asked when the game is opened and there are saved games */
+  function offerSavedOnOpen() {
+    var keys = savedList();
+    if (!keys.length || current !== 'home' || modalOpen()) return;
+    if (keys.length === 1) {
+      var k = keys[0], mode = savedGame(k).G.mode;
+      openModal(bigIcon('play') + '<h2>Welcome back!</h2><p>You have a saved <b>' + savedLabel(k) + '</b> from ' + ago(savedGame(k).at) + '.</p>', [
+        { label: 'Continue saved game', onClick: function () { resumeSaved(k); } },
+        { label: 'Start a new game', cls: 'alt', onClick: function () { dropSaved(k); if (k === 'daily') startDaily(); else startGame(mode, { skipSaved: true }); } },
+        { label: 'Not now', cls: 'alt' }]);
+      return;
+    }
+    openModal(bigIcon('play') + '<h2>Welcome back!</h2><p>You have saved games. Continue one, or start that mode again from the beginning.</p><div class="saved-list">' +
+      keys.map(function (k) { return '<div class="saved-row"><div><b>' + savedLabel(k) + '</b><small>Saved ' + ago(savedGame(k).at) + '</small></div>' +
+        '<button class="btn" data-saved-go="' + k + '">Continue</button><button class="btn alt" data-saved-new="' + k + '">New</button></div>'; }).join('') + '</div>',
+      [{ label: 'Not now', cls: 'alt' }]);
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest('[data-saved-go]'), b = e.target.closest('[data-saved-new]');
+    if (a) resumeSaved(a.getAttribute('data-saved-go'));
+    else if (b) { var k = b.getAttribute('data-saved-new'), m = savedGame(k).G.mode; dropSaved(k); if (k === 'daily') startDaily(); else startGame(m, { skipSaved: true }); }
+  });
+
   /* ---------- Result ---------- */
   function showResult() {
-    clearInterval(ui.qTimer); ui.qOpen = false;
+    clearInterval(ui.qTimer); ui.qOpen = false; endPowers();
     var won = G.status === 'won', time = elapsed(), mode = G.mode, s = load();
     if (G.timeLimitMs) time = Math.min(time, G.timeLimitMs);
     var extra = '', before = rankInfo(s.xp), xp = 0;
@@ -1438,6 +1751,8 @@
       }
     }
     if (ui.newSpecimens.length) extra += '<div class="badge-unlock">Plushie shelf: ' + ui.newSpecimens.join(', ') + '</div>';
+    var coinsWon = earnCoins(G.score);
+    extra = '<div class="coin-earned">' + coinHtml('+' + coinsWon) + ' coins for your lab <small>(10% of ' + G.score + ' points)</small></div>' + extra;
     var after = rankInfo(s.xp);
     if (after.level > before.level) extra += '<div class="badge-unlock">Promoted to ' + after.name + '!</div>';
     save();
@@ -1477,6 +1792,7 @@
   // Firebase loads only for players who signed in before, or when someone presses "Sign in"
   if (C && load().cloud) C.init().catch(function () { /* offline: keep playing as before */ });
   if (C && !(load().profile && load().profile.username) && !load().cloud) setTimeout(openWelcome, 400);
+  else setTimeout(offerSavedOnOpen, 600);
   window.addEventListener('online', function () { refreshWeather(); });
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { refreshWeather(); paintScenes(); } });
   // re-measure card text once the bundled font has loaded (sizes change slightly)

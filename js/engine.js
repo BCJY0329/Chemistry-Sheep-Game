@@ -1,12 +1,14 @@
 /* =====================================================================
    CHEMISTRY SHEEP – GAME ENGINE (pure logic, no DOM)
    ---------------------------------------------------------------------
-   Board geometry uses a half-tile grid: a tile covers 2 x 2 cells.
-   Inside each horizontal "band", layer k sits k half-rows lower than
-   layer k-1, so an upper tile only ever covers the BOTTOM half of the
-   tiles beneath it. The top half (where the card text is printed) of
-   every tile therefore stays visible, while selectability is decided
-   separately: a tile is free only when no board tile covers it.
+   Board geometry: x is counted in half tiles (a tile is 2 wide) and
+   y in quarter tiles (a tile is TH = 4 high). Inside each horizontal
+   "band", layer k sits k·step lower than layer k-1 (and odd layers are
+   shifted half a tile sideways). step 2 = the roomy layout where the top
+   half of every card shows; step 1 = the compact layout used when the
+   board would not fit the screen: layers are stacked deeper (more Z)
+   so the board stays short and never needs scrolling. A tile is free
+   only when no board tile covers it.
    ===================================================================== */
 (function (root) {
   'use strict';
@@ -73,13 +75,16 @@
   }
 
   /* ---------- Geometry ---------- */
-  function overlap(a, b) { return a.x < b.x + 2 && b.x < a.x + 2 && a.y < b.y + 2 && b.y < a.y + 2; }
-  function overlapsTopStrip(upper, lower) { // lower's top half: [x,x+2) x [y,y+1)
-    return upper.x < lower.x + 2 && lower.x < upper.x + 2 && upper.y < lower.y + 1 && lower.y < upper.y + 2;
+  var TH = 4;
+  function overlap(a, b) { return a.x < b.x + 2 && b.x < a.x + 2 && a.y < b.y + TH && b.y < a.y + TH; }
+  function overlapsTopStrip(upper, lower, step) { // lower's visible top strip: [x,x+2) x [y,y+step)
+    step = step || 2;
+    return upper.x < lower.x + 2 && lower.x < upper.x + 2 && upper.y < lower.y + step && lower.y < upper.y + TH;
   }
 
-  function genSlots(cols, B, layers, mask) {
-    var gridW = cols * 2, s = layers + 1, slots = [];
+  function genSlots(cols, B, layers, mask, step) {
+    step = step || 2;
+    var gridW = cols * 2, s = TH + (layers - 1) * step, slots = [];
     for (var b = 0; b < B; b++) {
       var v = (b + 0.5) / B, prevLayer = [];
       for (var k = 0; k < layers; k++) {
@@ -91,7 +96,7 @@
         }
         ok.forEach(function (x) {
           if (k > 0 && !prevLayer.some(function (p) { return Math.abs(p.x - x) < 2; })) return;
-          var sl = { x: x, y: b * s + k, layer: k, band: b };
+          var sl = { x: x, y: b * s + k * step, layer: k, band: b };
           cur.push(sl); slots.push(sl);
         });
         prevLayer = cur;
@@ -100,22 +105,53 @@
     return slots;
   }
 
-  function buildLayout(count, layers, maxCols, shapeName, rng, aspect) {
-    var mask = (SHAPES[shapeName] || SHAPES.square).fn, s = layers + 1;
-    aspect = aspect || 1.2;                             // wanted board height / width
-    var best = null;
+  /* roomy layout picked by shape (aspect = wanted height / width) */
+  function roomyPlan(count, layers, maxCols, mask, aspect) {
+    var s = TH + (layers - 1) * 2, best = null;
     for (var cols = 4; cols <= Math.max(4, maxCols); cols++) {
       var found = 0;
       for (var B = 1; B <= 40 && found < 2; B++) {
-        var cap = genSlots(cols, B, layers, mask).length;
+        var cap = genSlots(cols, B, layers, mask, 2).length;
         if (cap < count) continue;
         found++;
-        var ratio = (B * s * 0.78) / (2 * cols);
+        var ratio = (B * s / 2 * 0.78) / (2 * cols);
         var score = Math.abs(Math.log(ratio / aspect)) + 2 * (cap - count) / count;
-        if (!best || score < best.score) best = { cols: cols, B: B, score: score };
+        if (!best || score < best.score) best = { cols: cols, B: B, score: score, layers: layers, step: 2 };
       }
     }
-    var slots = genSlots(best.cols, best.B, layers, mask);
+    return best;
+  }
+  /* height of a plan in tiles (before pruning) */
+  function planRows(p) { return p.B * (TH + (p.layers - 1) * p.step) / TH; }
+  /* fitRows = how many tile-heights fit on the screen. Keep the roomy layout when it fits,
+     otherwise stack more layers more tightly (same tile size) until the board fits. */
+  function fitPlan(count, layers, maxCols, mask, fitRows, aspect) {
+    var roomy = roomyPlan(count, layers, maxCols, mask, aspect || fitRows * 0.78 / Math.max(4, maxCols));
+    if (planRows(roomy) <= fitRows) return roomy;
+    var best = null, cols = Math.max(4, maxCols);
+    for (var L = layers; L <= 24; L++) {
+      for (var step = 2; step >= 1; step--) {
+        for (var B = 1; B <= 40; B++) {
+          if (genSlots(cols, B, L, mask, step).length < count) continue;
+          var p = { cols: cols, B: B, layers: L, step: step };
+          if (planRows(p) <= fitRows) return p;
+          if (!best || planRows(p) < planRows(best)) best = p;
+          break;
+        }
+      }
+    }
+    return best;
+  }
+
+  function buildLayout(count, layers, maxCols, shapeName, rng, aspect, fitRows) {
+    if (!SHAPES[shapeName]) shapeName = 'square';
+    var mask = SHAPES[shapeName].fn;
+    var best = fitRows ? fitPlan(count, layers, maxCols, mask, fitRows, aspect) : roomyPlan(count, layers, maxCols, mask, aspect || 1.2);
+    if (fitRows && planRows(best) > fitRows && shapeName !== 'square') {   // this shape is too tall for the screen: use a plain block
+      var sq = fitPlan(count, layers, maxCols, SHAPES.square.fn, fitRows, aspect);
+      if (planRows(sq) < planRows(best)) { best = sq; shapeName = 'square'; mask = SHAPES.square.fn; }
+    }
+    var slots = genSlots(best.cols, best.B, best.layers, mask, best.step);
     // prune down to the exact count: take from the top layers first so the outline keeps its shape
     while (slots.length > count) {
       var cands = slots.filter(function (a) {
@@ -126,9 +162,9 @@
       slots.splice(slots.indexOf(victim), 1);
     }
     var minX = Infinity, minY = Infinity, maxX = 0, maxY = 0;
-    slots.forEach(function (a) { minX = Math.min(minX, a.x); minY = Math.min(minY, a.y); maxX = Math.max(maxX, a.x + 2); maxY = Math.max(maxY, a.y + 2); });
+    slots.forEach(function (a) { minX = Math.min(minX, a.x); minY = Math.min(minY, a.y); maxX = Math.max(maxX, a.x + 2); maxY = Math.max(maxY, a.y + TH); });
     slots.forEach(function (a, i) { a.x -= minX; a.y -= minY; a.id = i; });
-    return { gridW: maxX - minX, gridH: maxY - minY, slots: slots };
+    return { gridW: maxX - minX, gridH: maxY - minY, slots: slots, step: best.step, layers: best.layers, shape: shapeName };
   }
 
   function computeCoveredBy(slots) {
@@ -258,7 +294,7 @@
     var count = instances.length * types.length + qCount;
     var shape = opts.shape || pick(Object.keys(SHAPES), rng);
     var theme = opts.theme || pick(THEMES, rng);
-    var layout = buildLayout(count, mode.layers, cols, shape, rng, opts.aspect);
+    var layout = buildLayout(count, mode.layers, cols, shape, rng, opts.aspect, opts.fitRows);
     var coveredBy = computeCoveredBy(layout.slots);
     var allIds = layout.slots.map(function (s) { return s.id; });
     var order = removalOrder(allIds, coveredBy, rng);
@@ -270,7 +306,7 @@
       var spread = [];  // avoid two ? blocks on the same spot of neighbouring layers
       for (var ci = 0; ci < cand.length && spread.length < qCount; ci++) {
         var a = layout.slots[cand[ci]];
-        if (!spread.some(function (j) { var b = layout.slots[j]; return Math.abs(a.x - b.x) < 3 && Math.abs(a.y - b.y) < 3; })) spread.push(cand[ci]);
+        if (!spread.some(function (j) { var b = layout.slots[j]; return Math.abs(a.x - b.x) < 3 && Math.abs(a.y - b.y) < 6; })) spread.push(cand[ci]);
       }
       for (ci = 0; ci < cand.length && spread.length < qCount; ci++) if (spread.indexOf(cand[ci]) < 0) spread.push(cand[ci]);
       spread.forEach(function (i) { qIds[i] = true; });
@@ -287,8 +323,8 @@
     });
 
     return {
-      mode: mode.id, cfg: mode, seed: seed, theme: theme, shape: shape, cols: cols,
-      gridW: layout.gridW, gridH: layout.gridH,
+      mode: mode.id, cfg: mode, seed: seed, theme: theme, shape: layout.shape, cols: cols,
+      gridW: layout.gridW, gridH: layout.gridH, step: layout.step, layers: layout.layers,
       tiles: tiles, coveredBy: coveredBy, tray: [], solutionOrder: order, traySize: traySize, types: types,
       qTotal: qCount, qWrong: 0, qRight: 0, qMaxWrong: Q_MAX_WRONG, timeLimitMs: opts.timeLimitMs || 0, lossReason: null,
       seriesIds: chosen.map(function (s) { return s.id; }),
@@ -393,6 +429,48 @@
     return { ok: true, scoreLost: lost, timeAdded: UNDO_TIME_PENALTY_MS };
   }
 
+  /* ---------- Coin power-ups (no time or score penalty) ---------- */
+  /* Put tray cards back on their own board spots (they were free when picked, so they are free again). */
+  function returnToBoard(state, ids) {
+    ids.forEach(function (id) {
+      var i = state.tray.indexOf(id);
+      if (i >= 0) { state.tray.splice(i, 1); state.tiles[id].where = 'board'; }
+    });
+    return { ok: true, ids: ids };
+  }
+  /* 50/50 Scanner: the two tray cards least likely to complete a set of 4
+     (fewest partners already in the tray, then fewest partners free on the board). */
+  function scannerPick(state) {
+    if (state.status !== 'playing' || !state.tray.length) return [];
+    var freeIds = state.tiles.filter(function (t) { return t.where === 'board' && isFree(state, t.id); }).map(function (t) { return t.id; });
+    var rated = state.tray.map(function (id, pos) {
+      var c = state.tiles[id].card, best = 0;
+      cardKeys(c).forEach(function (k) {
+        var inTray = {}, onBoard = {};
+        state.tray.forEach(function (o) { var oc = state.tiles[o].card; if (o !== id && cardKeys(oc).indexOf(k) >= 0 && oc.type !== c.type) inTray[oc.type] = 1; });
+        freeIds.forEach(function (o) { var oc = state.tiles[o].card; if (cardKeys(oc).indexOf(k) >= 0 && oc.type !== c.type) onBoard[oc.type] = 1; });
+        best = Math.max(best, Object.keys(inTray).length * 10 + Object.keys(onBoard).length);
+      });
+      return { id: id, chance: best, pos: pos };
+    });
+    rated.sort(function (a, b) { return a.chance - b.chance || a.pos - b.pos; });
+    return rated.slice(0, 2).map(function (r) { return r.id; });
+  }
+  function useScanner(state) {
+    var ids = scannerPick(state);
+    if (!ids.length) return { ok: false, reason: 'empty' };
+    returnToBoard(state, ids);
+    return { ok: true, ids: ids };
+  }
+  /* Safety Shield: the tray just filled up – send the last card back and keep playing. */
+  function rescueTray(state) {
+    if (state.status !== 'lost' || state.lossReason !== 'tray' || !state.tray.length) return { ok: false };
+    var last = state.tray[state.tray.length - 1];
+    returnToBoard(state, [last]);
+    state.status = 'playing'; state.lossReason = null;
+    return { ok: true, id: last };
+  }
+
   /* Hint: best free tile to pick next (heuristic). */
   function findHint(state) {
     var trayTypes = {};
@@ -481,7 +559,8 @@
   var api = {
     MODES: MODES, UNDO_TIME_PENALTY_MS: UNDO_TIME_PENALTY_MS, UNDO_SCORE_PENALTY: UNDO_SCORE_PENALTY, SHAPES: SHAPES, THEMES: THEMES, TYPES: TYPES, TRAY_SIZE: TRAY_SIZE, UNLOCK_WINS: UNLOCK_WINS,
     rngFrom: rngFrom, buildLayout: buildLayout, computeCoveredBy: computeCoveredBy, removalOrder: removalOrder,
-    assignCards: assignCards, overlap: overlap, overlapsTopStrip: overlapsTopStrip, cardKeys: cardKeys,
+    returnToBoard: returnToBoard, scannerPick: scannerPick, useScanner: useScanner, rescueTray: rescueTray,
+    assignCards: assignCards, overlap: overlap, TH: TH, overlapsTopStrip: overlapsTopStrip, cardKeys: cardKeys,
     newGame: newGame, isFree: isFree, pickTile: pickTile, undoTile: undoTile, findMatch: findMatch,
     findHint: findHint, useHint: useHint, shuffleBoard: shuffleBoard, boardCount: boardCount,
     answerQuestion: answerQuestion, checkTimeLimit: checkTimeLimit,

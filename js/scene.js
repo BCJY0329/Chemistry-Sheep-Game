@@ -182,6 +182,6 @@
     });
   }
 
-  root.ChemScene = { paint: paint, skyFor: skyFor, timeState: timeState, weatherKind: weatherKind,
+  root.ChemScene = { skySvg: skySvg, paint: paint, skyFor: skyFor, timeState: timeState, weatherKind: weatherKind,
                      getWeather: getWeather, findCity: findCity, getPosition: getPosition, WX_TTL: WX_TTL };
 })(window);
