@@ -30,7 +30,7 @@ service cloud.firestore {
           && d.name is string && d.name.size() >= 1 && d.name.size() <= 20
           && d.cls is string && d.cls.size() >= 1 && d.cls.size() <= 10
           && d.bestScore is int && d.bestScore >= 0 && d.bestScore <= 20000
-          && d.bestTime is number && d.bestTime >= 3000 && d.bestTime <= 7200000
+          && d.bestTime is number && d.bestTime >= 0 && d.bestTime <= 7200000
           && d.rounds is int && d.rounds >= 1
           && d.totalScore is int && d.totalScore >= d.bestScore && d.totalScore <= d.rounds * 20000
           && d.totalTime is number && d.totalTime >= d.bestTime && d.totalTime <= d.rounds * 7200000
@@ -44,7 +44,7 @@ service cloud.firestore {
         && request.resource.data.rounds == resource.data.rounds + 1
         && request.resource.data.totalScore - resource.data.totalScore <= 20000
         && request.resource.data.totalScore >= resource.data.totalScore
-        && request.resource.data.totalTime - resource.data.totalTime >= 3000
+        && request.resource.data.totalTime >= resource.data.totalTime
         && request.resource.data.bestScore >= resource.data.bestScore
         && request.resource.data.bestTime <= resource.data.bestTime
         && request.resource.data.picks >= resource.data.picks && request.resource.data.good >= resource.data.good;

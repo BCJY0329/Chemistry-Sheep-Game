@@ -228,7 +228,7 @@
   }
   if (C) C.onChange(function (u) {
     checkUnlimited(u);
-    if (u) setTimeout(function () { seedRanks(u); flushRanks(); }, 1500);
+    if (u) setTimeout(function () { recoverFastRounds(u); seedRanks(u); flushRanks(); }, 1500);
     RK.cache = {};
     var s = load();
     if (u) { s.cloud = true; s.welcomed = true; try { localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) { /* ignore */ } syncNow(!s.cloudSeen || s.cloudSeen !== u.uid); s.cloudSeen = u.uid; }
@@ -1223,11 +1223,13 @@
   }
 
   /* --- sending finished rounds (queued, so nothing is lost offline; each round has an id so it can't count twice) --- */
-  function queueRank(mode, score, time, picks, good) {
+  var RANK_MIN_MS = 0;   // no minimum time: Time Freeze can make a round take almost no time on the clock
+  function queueRank(mode, score, time, picks, good, id) {
     if (C.RANK_MODES.indexOf(mode) < 0) return;
-    if (!(time >= 3000 && time <= 7200000 && score >= 0 && score <= 20000)) return;   // outside what the database accepts
+    if (!(time >= RANK_MIN_MS && time <= 7200000 && score >= 0 && score <= 20000)) return;   // outside what the database accepts
     var s = load(); s.rankQueue = s.rankQueue || [];
-    s.rankQueue.push({ mode: mode, id: Date.now().toString(36) + Math.random().toString(36).slice(2, 8), score: Math.max(0, Math.round(score)), time: Math.round(time), picks: picks || 0, good: Math.min(good || 0, picks || 0) });
+    if (id && s.rankQueue.some(function (x) { return x.id === id; })) return;
+    s.rankQueue.push({ mode: mode, id: id || Date.now().toString(36) + Math.random().toString(36).slice(2, 8), score: Math.max(0, Math.round(score)), time: Math.round(time), picks: picks || 0, good: Math.min(good || 0, picks || 0) });
     if (s.rankQueue.length > 100) s.rankQueue = s.rankQueue.slice(-100);
     save(); flushRanks();
   }
@@ -1242,6 +1244,8 @@
     (function next() {
       if (i >= items.length) {
         flushing = false;
+        var seen = items.map(function (x) { return x.id; });
+        if ((load().rankQueue || []).some(function (x) { return seen.indexOf(x.id) < 0; })) { setTimeout(flushRanks, 0); return; }   // results added while uploading
         clearTimeout(flushTimer); if (failed) flushTimer = setTimeout(flushRanks, 60000);   // try the refused ones again in a minute
         return;
       }
@@ -1258,6 +1262,18 @@
   }
   var rankError = '';
   window.addEventListener('online', flushRanks);
+  /* One-off: rounds finished in under 3 s since the rankings started (2 Dec 2026) were refused by the old 3-second
+     minimum and never uploaded. Put them back in the queue from this phone's round history. */
+  function recoverFastRounds(u) {
+    var s = load(); if (s.rankRecovered1) return;
+    if (!(s.rankSeeded || {})[u.uid]) { s.rankRecovered1 = 1; save(); return; }   // first sign-in: the record copy below already includes these rounds
+    var since = Date.UTC(2026, 11, 2, 6, 0);   // 2 Dec 2026, 2 pm Malaysia time
+    (s.history || []).forEach(function (h) {
+      if (h.won && !h.daily && h.date >= since && h.time >= RANK_MIN_MS && h.time < 3000 && MODE_ORDER.indexOf(h.mode) >= 0)
+        queueRank(h.mode, h.score, h.time, 0, 0, 'rec' + h.date);
+    });
+    s.rankRecovered1 = 1; save();
+  }
   /* first sign-in on this device: copy existing records into the online rankings (only where the player has none yet) */
   function seedRanks(u) {
     var s = load(), pf = s.profile; s.rankSeeded = s.rankSeeded || {};
