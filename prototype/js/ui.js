@@ -338,8 +338,9 @@
     if (current === 'game' && name !== 'game') { stopTimer(); endPowers(); }
     if (current === 'battle' && name !== 'battle' && name !== 'game' && BT && !BT.started) leaveWaiting();
     if (current === 'game' && name !== 'game' && G && G.mode === 'battle' && BT && BT.started && !BT.ended && G.status === 'playing') { G.status = 'lost'; battleFinish({ time: Math.round(elapsed()), lost: true, quit: true }); }
-    document.querySelectorAll('.screen').forEach(function (s) { s.classList.remove('active'); });
-    $('#screen-' + name).classList.add('active');
+    document.querySelectorAll('.screen').forEach(function (s) { s.classList.remove('active', 'enter'); });
+    var scr = $('#screen-' + name); scr.classList.add('active');
+    if (name !== 'game') { void scr.offsetWidth; scr.classList.add('enter'); }   // page fades in; its cards rise in one after another
     current = name;
     document.body.classList.toggle('in-game', name === 'game');
     document.querySelectorAll('#tabbar [data-go]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-go') === (name === 'snap' || name === 'draw' || name === 'lab' ? 'home' : name)); });

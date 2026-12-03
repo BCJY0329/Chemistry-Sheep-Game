@@ -16,6 +16,44 @@
 </head>
 <body>
   <div class="proto-tag" aria-hidden="true">Prototype · separate save</div>
+  <!-- Loading screen: a flask fills and bubbles while the game loads (about 1.5 s each time the game opens) -->
+  <div id="splash" aria-hidden="true">
+    <div class="sp-in">
+      <svg class="sp-flask" viewBox="0 0 120 140" width="120" height="140">
+        <defs><clipPath id="sp-clip"><path d="M48 10h24v38l34 62a14 14 0 0 1-12 21H26a14 14 0 0 1-12-21l34-62z"/></clipPath></defs>
+        <g clip-path="url(#sp-clip)">
+          <rect class="sp-liq" x="0" y="0" width="120" height="140" fill="#B7D0B2"/>
+          <path class="sp-wave" d="M-40 0q15-6 30 0t30 0 30 0 30 0 30 0 30 0 30 0v12h-210z" fill="#8DAA88"/>
+          <circle class="sp-bub b1" cx="46" cy="124" r="4" fill="#F4F5E5"/><circle class="sp-bub b2" cx="64" cy="128" r="3" fill="#F4F5E5"/>
+          <circle class="sp-bub b3" cx="78" cy="122" r="5" fill="#F4F5E5"/><circle class="sp-bub b4" cx="56" cy="130" r="2.5" fill="#F4F5E5"/>
+        </g>
+        <path d="M48 10h24v38l34 62a14 14 0 0 1-12 21H26a14 14 0 0 1-12-21l34-62z" fill="none" stroke="#1F4035" stroke-width="5" stroke-linejoin="round"/>
+        <rect x="42" y="4" width="36" height="9" rx="4.5" fill="#1F4035"/>
+        <path d="M30 96l6-11" stroke="#FBFAEF" stroke-width="4" stroke-linecap="round" opacity=".7"/>
+      </svg>
+      <h1 class="sp-title">Orgo-Go!</h1>
+      <p class="sp-sub">SK025 Chemistry Lab</p>
+      <div class="sp-bar"><i></i></div>
+      <p class="sp-tip" id="sp-tip"></p>
+    </div>
+  </div>
+  <script>
+    /* loading screen: a random tip, then fade out once the game has loaded and at least 1.5 s have passed */
+    (function () {
+      var tips = ['Alkanes have only C–C single bonds: C<sub>n</sub>H<sub>2n+2</sub>.', 'Alkenes have a C=C double bond: C<sub>n</sub>H<sub>2n</sub>.',
+        'An aldehyde has its C=O at the end of the chain; a ketone has it in the middle.', 'Esters have –COO– between two carbon parts.',
+        'Isomers have the same molecular formula but a different structure.', 'A primary amine has –NH<sub>2</sub> joined to one carbon.',
+        'Carboxylic acids have –COOH: a C=O and an –OH on the same carbon.'];
+      document.getElementById('sp-tip').innerHTML = 'Tip: ' + tips[Math.floor(Math.random() * tips.length)];
+      var t0 = Date.now(), MIN = 1500;
+      function hide() {
+        var sp = document.getElementById('splash'); if (!sp) return;
+        sp.classList.add('out'); setTimeout(function () { sp.remove(); }, 450);
+      }
+      window.addEventListener('load', function () { setTimeout(hide, Math.max(0, MIN - (Date.now() - t0))); });
+      setTimeout(hide, 6000);   // never stay longer than 6 s, even if something is slow to load
+    })();
+  </script>
 
   <!-- ============ HOME ============ -->
   <section id="screen-home" class="screen page-screen active">
