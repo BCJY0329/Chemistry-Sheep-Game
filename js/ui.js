@@ -71,6 +71,7 @@
     freeze: svgI('<path d="M12 2v20M4 7l16 10M20 7L4 17M9 4l3 2 3-2M9 20l3-2 3 2M3.5 10.5l3.2-.4M17.3 13.9l3.2-.4M3.5 13.5l3.2.4M17.3 10.1l3.2.4"/>', 1.9),
     catalyst: svgI('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>'),
     peeker: svgI('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+    home: svgI('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>'),
     shop: svgI('<path d="M4 7h16l-1 13H5zM8 7a4 4 0 0 1 8 0"/>'),
     flame: '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="flame" d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-4-1-6 1-10z" fill="#F2A23B"/></svg>'
   };
@@ -281,8 +282,32 @@
       o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + dur + 0.02);
     } catch (e) { /* audio unavailable */ }
   }
+  /* a short 'bloop': a sine that slides quickly upwards, plus a tiny higher pop – sounds like a bubble */
+  var lastBubble = 0;
+  function bubble() {
+    if (load().muted || Date.now() - lastBubble < 80) return;
+    lastBubble = Date.now();
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+      var t = actx.currentTime;
+      [[320, 980, 0.075, 0.16, 0], [900, 1500, 0.045, 0.06, 0.05]].forEach(function (x) {
+        var o = actx.createOscillator(), g = actx.createGain();
+        o.type = 'sine'; o.frequency.setValueAtTime(x[0], t + x[4]); o.frequency.exponentialRampToValueAtTime(x[1], t + x[4] + x[2]);
+        g.gain.setValueAtTime(0.0001, t + x[4]); g.gain.exponentialRampToValueAtTime(x[3], t + x[4] + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + x[4] + x[2] + 0.05);
+        o.connect(g); g.connect(actx.destination); o.start(t + x[4]); o.stop(t + x[4] + x[2] + 0.07);
+      });
+    } catch (e) { /* audio unavailable */ }
+  }
+  /* every button makes the bubble sound when pressed (buttons whose own code also plays it still only make one) */
+  var TAPPABLE = 'button:not(:disabled), label.btn, [role="button"], [role="tab"], .lab-spot, .pjar, .tube';
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest(TAPPABLE);
+    if (b && !b.closest('#splash')) bubble();
+  }, true);
   var sfx = {
-    pick: function () { tone(540, 0.07, 'triangle', 0.07); },
+    pick: function () { bubble(); },
     bad: function () { tone(170, 0.14, 'square', 0.035); },
     undo: function () { tone(440, 0.08, 'triangle'); tone(330, 0.1, 'triangle', 0.06, 0.07); },
     match: function () { tone(660, 0.1); tone(880, 0.11, 'sine', 0.07, 0.08); tone(1175, 0.16, 'sine', 0.06, 0.16); },
@@ -290,6 +315,59 @@
     win: function () { [523, 659, 784, 1047].forEach(function (f, i) { tone(f, 0.18, 'triangle', 0.08, i * 0.12); }); },
     lose: function () { [392, 330, 262].forEach(function (f, i) { tone(f, 0.22, 'sawtooth', 0.04, i * 0.16); }); }
   };
+
+  /* ---------------- Background music ----------------
+     calm: home and every other page, Beginner, Easy (and practice) · medium: Medium · hard: Hard · intense: Extreme and Battle.
+     The tracks were levelled to the same loudness (-18 LUFS) when they were added, and play at MUSIC_VOL through a gain
+     node (iPhones ignore an audio element's own volume). Tracks crossfade; music waits for the first tap (browsers block
+     sound before that), pauses when the app is in the background, and has its own on/off switch in Settings. */
+  var MUSIC = { calm: 'music/calm.mp3', medium: 'music/medium.mp3', hard: 'music/hard.mp3', intense: 'music/intense.mp3' };
+  var MUSIC_VOL = 0.42, MUSIC_FADE = 0.8;
+  var mus = { key: null, cur: null, tapped: false, boss: false };   // boss: a boss question is on (from the intro to the end of that round)
+  function musicTrack() {
+    if (current === 'battle') return 'intense';
+    if (current === 'game' && G) {
+      if (mus.boss) return 'intense';
+      var m = G.mode;
+      if (m === 'battle' || m === 'extreme') return 'intense';
+      if (m === 'hard') return 'hard';
+      if (m === 'medium') return 'medium';
+    }
+    return 'calm';
+  }
+  function musicCtx() {
+    try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { actx = null; }
+    if (actx && actx.state === 'suspended') actx.resume().catch(function () {});
+    return actx;
+  }
+  function musicFade(p, to, done) {   // p = { el, gain }
+    var ctx = actx, t0 = Date.now(), from = p.gain ? p.gain.gain.value : p.el.volume;
+    if (p.timer) clearInterval(p.timer);
+    p.timer = setInterval(function () {
+      var k = Math.min(1, (Date.now() - t0) / (MUSIC_FADE * 1000)), v = from + (to - from) * k;
+      if (p.gain && ctx) p.gain.gain.value = v; else p.el.volume = Math.max(0, Math.min(1, v));
+      if (k >= 1) { clearInterval(p.timer); p.timer = null; if (done) done(); }
+    }, 50);
+  }
+  function musicStop(p) { if (!p) return; musicFade(p, 0, function () { p.el.pause(); if (p.src) { try { p.src.disconnect(); } catch (e) {} } p.el.removeAttribute('src'); p.el.load(); }); }
+  function musicUpdate() {
+    var s = load(), want = s.musicOff || document.hidden || !mus.tapped ? null : musicTrack();
+    if (want === mus.key) { if (mus.cur && mus.cur.el.paused) mus.cur.el.play().catch(function () {}); return; }
+    musicStop(mus.cur); mus.cur = null; mus.key = want;
+    if (!want) return;
+    var el = new Audio(MUSIC[want]); el.loop = true; el.preload = 'auto';
+    var p = { el: el }, ctx = musicCtx();
+    if (ctx && ctx.createMediaElementSource) {
+      try { p.src = ctx.createMediaElementSource(el); p.gain = ctx.createGain(); p.gain.gain.value = 0; p.src.connect(p.gain); p.gain.connect(ctx.destination); }
+      catch (e) { p.src = p.gain = null; }
+    }
+    if (!p.gain) el.volume = 0;
+    mus.cur = p;
+    el.play().then(function () { musicFade(p, MUSIC_VOL); }, function () { /* not allowed yet: tried again on the next tap */ if (mus.cur === p) { mus.cur = null; mus.key = null; } });
+  }
+  function musicFirstTap() { if (mus.tapped) return; mus.tapped = true; musicUpdate(); }
+  ['pointerdown', 'keydown', 'touchend'].forEach(function (ev) { document.addEventListener(ev, function () { if (!mus.tapped) musicFirstTap(); else if (!mus.key && !load().musicOff) musicUpdate(); }, true); });
+  document.addEventListener('visibilitychange', musicUpdate);
 
   /* ---------------- Scenes: wall, window (live sky) and bench ---------------- */
   function weatherCache() {
@@ -336,8 +414,12 @@
     if (current === 'game' && name !== 'game') { stopTimer(); endPowers(); }
     if (current === 'battle' && name !== 'battle' && name !== 'game' && BT && !BT.started) leaveWaiting();
     if (current === 'game' && name !== 'game' && G && G.mode === 'battle' && BT && BT.started && !BT.ended && G.status === 'playing') { G.status = 'lost'; battleFinish({ time: Math.round(elapsed()), lost: true, quit: true }); }
-    document.querySelectorAll('.screen').forEach(function (s) { s.classList.remove('active'); });
-    $('#screen-' + name).classList.add('active');
+    document.querySelectorAll('.screen').forEach(function (s) { s.classList.remove('active', 'enter'); });
+    var scr = $('#screen-' + name); scr.classList.add('active');
+    document.body.setAttribute('data-screen', name);   // shows the top-right Home button on the other pages
+    if (name !== 'game') { void scr.offsetWidth; scr.classList.add('enter'); }   // page fades in; its cards rise in one after another
+    if (name !== 'game') mus.boss = false;
+    setTimeout(musicUpdate, 0);   // the right track for this page / round
     current = name;
     document.body.classList.toggle('in-game', name === 'game');
     document.querySelectorAll('#tabbar [data-go]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-go') === (name === 'snap' || name === 'draw' || name === 'lab' ? 'home' : name)); });
@@ -940,6 +1022,36 @@
     $('#lab-chip').innerHTML = coinHtml(coinsNow()) + '<span>' + (n < LB.RENO.length ? 'My lab · ' + n + '/' + LB.RENO.length + ' renovated' : 'My lab · Shop') + '</span>' + ICON.back.replace('<svg', '<svg class="chev"');
   }
 
+  /* small picture of each shop item (power-ups use their own icons) */
+  var ITEM_ICO = {
+    trash: ICON.broom,
+    boxes: '<path d="M3 8l9-4 9 4v9l-9 4-9-4z"/><path d="M3 8l9 4 9-4M12 12v9"/>',
+    bulb: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
+    benches: '<rect x="3" y="11" width="13" height="8" rx="2"/><path d="M6 11V9a2 2 0 0 1 2-2h3M19 3v4M17 5h4M20 11v3M18.5 12.5h3"/>',
+    stools: '<rect x="4" y="4" width="16" height="3" rx="1"/><path d="M7 7l-2 14M17 7l2 14M8 14h8"/>',
+    cabinet: '<rect x="4" y="3" width="16" height="18" rx="1"/><path d="M12 3v18M10 11v2M14 11v2"/>',
+    rack: '<path d="M5 3v18M19 3v18M5 7h14M5 12h14M5 17h14"/>',
+    taps: '<path d="M4 8h8a3 3 0 0 1 3 3v2M8 8V5M5 5h6"/><path d="M15 16c-1 1.5-1.5 2.3-1.5 3a1.5 1.5 0 0 0 3 0c0-.7-.5-1.5-1.5-3z"/>',
+    window: '<rect x="4" y="3" width="16" height="18" rx="1"/><path d="M12 3v18M4 12h16"/>',
+    walls: ICON.paint,
+    plant: '<path d="M7 14h10l-1.5 7h-7z"/><path d="M12 14V8M12 9c0-3 2-5 5-5 0 3-2 5-5 5zM12 11c0-2.5-1.8-4-4.5-4 0 2.5 1.8 4 4.5 4z"/>',
+    safety: '<path d="M2 10a2.5 2.5 0 0 1 2.5-2.5h15A2.5 2.5 0 0 1 22 10v3a3 3 0 0 1-3 3h-2.5l-2-2h-5l-2 2H5a3 3 0 0 1-3-3z"/><path d="M12 9.5v3"/>',
+    clock: ICON.clock,
+    poster: '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M6 8h2M16 8h2M6 11h12M6 14h12M8 17h8"/>',
+    beakers: '<path d="M5 3h9M6 3v16a2 2 0 0 0 2 2h3a2 2 0 0 0 2-2V3M6 12h7M16 9h3v10a2 2 0 0 1-2 2h-1"/>',
+    model: '<circle cx="6" cy="7" r="2.5"/><circle cx="18" cy="7" r="2.5"/><circle cx="12" cy="17" r="3"/><path d="M8 8.5l2.5 6M16 8.5l-2.5 6M8.5 7h7"/>',
+    burner: '<path d="M12 3c2 3 4 4.5 4 7a4 4 0 0 1-8 0c0-1.5 1-2.5 1.5-3.5.5 1.5 1.5 2 2.5 2 0-2-1-3.5 0-5.5z"/><path d="M10 14v4M14 14v4M6 21h12M8 18h8"/>',
+    microscope: '<path d="M6 21h12M9 21v-2h6M13 19a6 6 0 0 0 5-6"/><path d="M8 3l4 1.2-2.6 8.2-4-1.2z"/><path d="M10 12.5l.8 3"/>',
+    distill: '<circle cx="7" cy="15" r="5"/><path d="M7 10V5M5 5h4M8.5 7.5L21 13M19 12l-1 2.5M5 15h4"/>',
+    'up-bench': '<path d="M2 9h20v3H2zM4 12v9M20 12v9M4 16h16"/>',
+    'up-light': '<rect x="4" y="3" width="16" height="5" rx="1"/><path d="M12 8v2M7 12l-1.5 3M12 12v3.5M17 12l1.5 3"/>',
+    'up-floor': '<rect x="3" y="3" width="18" height="18"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>'
+  };
+  function itemIco(id) {
+    var d = ITEM_ICO[id]; if (!d) return '';
+    return '<span class="sr-pu sr-item">' + (d.indexOf('<svg') === 0 ? d : svgI(d)) + '</span>';
+  }
+
   /* --- the Lab screen --- */
   var labTab = null;
   function renderLab(flash) {
@@ -951,7 +1063,7 @@
     }).join('');
     view.innerHTML = LB.svg(b, labSky, { sparkle: done, label: 'Your lab, ' + n + ' of ' + LB.RENO.length + ' jobs done' }) + spots;
     $('#lab-head').innerHTML = '<button class="lab-back" data-go="home" aria-label="Back">' + ICON.back + '</button><div class="lab-h"><b>My lab</b><small>' +
-      (done ? 'Renovated! Decorate it in the shop' : n + '/' + LB.RENO.length + ' renovated · tap a job to fix it') + '</small></div><span class="lab-pill coins">' + coinHtml(coinsNow()) + '</span>';
+      (done ? 'Renovated! Decorate it in the shop' : n + '/' + LB.RENO.length + ' renovated · tap a job to fix it') + '</small></div><span class="lab-pill coins">' + coinHtml(coinsNow()) + '</span><button class="home-fab in-lab" data-go="home" aria-label="Home">' + ICON.home + '</button>';
     if (flash) { view.classList.remove('flash'); void view.offsetWidth; view.classList.add('flash'); }
     if (!labTab) labTab = done ? 'deco' : 'reno';
     var tabs = [['reno', 'Renovate'], ['deco', 'Decorate'], ['up', 'Upgrades'], ['power', 'Power-ups']];
@@ -965,16 +1077,16 @@
         (typeof ownedTxt === 'string' ? '<span class="sr-have">' + ownedTxt + '</span>' : '') + '</div>');
     }
     if (labTab === 'reno') {
-      LB.RENO.forEach(function (r) { row(r.id, r.name, 'Basic renovation', r.cost, b.fix[r.id] ? true : null, 'fix'); });
+      LB.RENO.forEach(function (r) { row(r.id, itemIco(r.id) + r.name, 'Basic renovation', r.cost, b.fix[r.id] ? true : null, 'fix'); });
     } else if (labTab === 'deco') {
       if (!done) rows.push('<p class="shop-note">' + ICON.lock + ' Finish the basic renovation first (' + n + '/' + LB.RENO.length + ' jobs done). Then the shop opens for apparatus and decorations.</p>');
-      LB.DECO.forEach(function (r) { row(r.id, r.name, r.kind, r.cost, b.deco[r.id] ? true : null, 'deco', !done); });
+      LB.DECO.forEach(function (r) { row(r.id, itemIco(r.id) + r.name, r.kind, r.cost, b.deco[r.id] ? true : null, 'deco', !done); });
     } else if (labTab === 'up') {
       if (!done) rows.push('<p class="shop-note">' + ICON.lock + ' Upgrades open after the basic renovation.</p>');
       LB.UP.forEach(function (r) {
         var lv = b.up[r.id] || 0;
-        if (lv >= r.levels.length) row(r.id, r.levels[lv - 1].name, r.name + ' · max level', 0, true, 'up');
-        else row(r.id, r.levels[lv].name, r.name + ' · level ' + (lv + 1) + ' of ' + r.levels.length, r.levels[lv].cost, null, 'up', !done);
+        if (lv >= r.levels.length) row(r.id, itemIco('up-' + r.id) + r.levels[lv - 1].name, r.name + ' · max level', 0, true, 'up');
+        else row(r.id, itemIco('up-' + r.id) + r.levels[lv].name, r.name + ' · level ' + (lv + 1) + ' of ' + r.levels.length, r.levels[lv].cost, null, 'up', !done);
       });
     } else {
       rows.push('<p class="shop-note">Power-ups are bought with coins only and never add time or take away points. Use them from the bar above Undo, Hint and Shuffle (not in Battle).</p>');
@@ -1107,11 +1219,13 @@
         '<button class="btn small" id="btn-signin">' + GOOGLE_G + ' Sign in with Google</button>';
     var m = openModal(bigIcon('gear') + '<h2>Settings</h2><div class="set-list">' + acct +
       '<div class="set-row">' + ico('sound') + '<div><b>Sound</b><small>Game sound effects</small></div><button class="switch' + (s.muted ? '' : ' on') + '" id="sw-sound" aria-label="Sound"></button></div>' +
+      '<div class="set-row">' + ico('sound') + '<div><b>Music</b><small>Background music</small></div><button class="switch' + (s.musicOff ? '' : ' on') + '" id="sw-music" aria-label="Music"></button></div>' +
       '<div class="set-row">' + ico('sun') + '<div><b>Real weather in the window</b><small id="wx-desc">' + weatherDesc() + '</small></div><button class="switch' + (s.weather.on ? ' on' : '') + '" id="sw-wx" aria-label="Real weather"></button></div>' +
       (s.weather.on ? '<button class="btn small alt" id="wx-city">' + ico('pin') + ' Change location</button>' : '') +
       (inst ? '<button class="btn small" id="btn-install">Install app on this phone</button>' : '') +
       '</div>', [{ label: 'Done' }]);
     $('#sw-sound', m).addEventListener('click', function () { s.muted = !s.muted; save(); this.classList.toggle('on', !s.muted); sfx.pick(); });
+    $('#sw-music', m).addEventListener('click', function () { s.musicOff = !s.musicOff; save(); this.classList.toggle('on', !s.musicOff); musicUpdate(); });
     $('#sw-wx', m).addEventListener('click', function () {
       if (s.weather.on) { s.weather.on = false; save(); paintScenes(); openSettings(); toast('Window follows the clock again'); }
       else askWeather();
@@ -1248,7 +1362,11 @@
      ===================================================================== */
   var RK = { cat: 'mine', comp: 'normal', mode: null, cache: {} };
   var RK_TTL = 60000;
-  function rkMode() { return RK.comp === 'battle' ? 'battle' : (RK.mode || (MODE_ORDER.indexOf(load().lastMode) >= 0 ? load().lastMode : 'easy')); }
+  function rkMode() {
+    if (RK.comp === 'battle') return 'battle';
+    if (RK.cat === 'cls') return 'overall';   // class ranking for normal games: every difficulty added together
+    return RK.mode || (MODE_ORDER.indexOf(load().lastMode) >= 0 ? load().lastMode : 'easy');
+  }
   function me2() { var u = C && C.user(), pf = load().profile || {}; return { uid: u ? u.uid : null, cls: (pf.className || '').toUpperCase(), name: pf.username || '' }; }
   function renderRecords() {
     var box = $('#records'); box.innerHTML = '';
@@ -1258,7 +1376,7 @@
     var mode = rkMode();
     var sel = '<div class="rk-sel"><div class="seg rk-comp">' + [['normal', 'Normal game'], ['battle', 'Real-Time Battle']].map(function (c) {
       return '<button class="' + (RK.comp === c[0] ? 'on' : '') + '" data-rkcomp="' + c[0] + '">' + c[1] + '</button>'; }).join('') + '</div>' +
-      (RK.comp === 'normal' ? '<div class="rk-modes" role="tablist">' + MODE_ORDER.map(function (m) {
+      (RK.comp === 'normal' && RK.cat === 'ind' ? '<div class="rk-modes" role="tablist">' + MODE_ORDER.map(function (m) {
         return '<button role="tab" class="' + (mode === m ? 'on' : '') + '" data-rkmode="' + m + '">' + E.MODES[m].label + '</button>'; }).join('') + '</div>' : '') + '</div>';
     box.appendChild(el(sel));
     var area = el('<div class="rec-card rk-board" id="rk-board"></div>'); box.appendChild(area);
@@ -1278,13 +1396,15 @@
     if (hit) drawBoard(mode, hit.rows, hit.at, true); else area.innerHTML = '<div class="rk-state"><div class="spinner"></div><p>Loading the ' + boardName(mode) + ' ranking…</p></div>';
     if (!C || location.protocol === 'file:') { area.innerHTML = rkError('Online rankings only work on the online version of the game.'); return; }
     if (!navigator.onLine) { if (!hit) area.innerHTML = rkError('You\'re offline. Connect to the internet to see the rankings.'); return; }
-    C.fetchRanks(mode).then(function (rows) {
+    (mode === 'overall' ? Promise.all(MODE_ORDER.map(function (m) {   // all five difficulties together
+      var h = RK.cache[m]; return h && !force && Date.now() - h.at < RK_TTL ? h.rows : C.fetchRanks(m).then(function (r) { RK.cache[m] = { rows: r, at: Date.now() }; return r; });
+    })).then(function (lists) { return [].concat.apply([], lists); }) : C.fetchRanks(mode)).then(function (rows) {
       RK.cache[mode] = { rows: rows, at: Date.now() };
       if (rkMode() === mode && current === 'records') drawBoard(mode, rows, Date.now());
     }).catch(function (e) { if (rkMode() === mode && $('#rk-board')) $('#rk-board').innerHTML = rkError(C.explain(e)); });
   }
   function rkError(msg) { return '<div class="rk-state">' + bigIcon('trophy', true) + '<p>' + msg + '</p><button class="btn alt" data-rkretry="1">Try again</button></div>'; }
-  function boardName(mode) { return mode === 'battle' ? 'Real-Time Battle' : E.MODES[mode].label; }
+  function boardName(mode) { return mode === 'battle' ? 'Real-Time Battle' : mode === 'overall' ? 'All modes' : E.MODES[mode].label; }
   function avatar(name) {
     var h = 0; for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 360;
     return '<span class="rk-av" style="background:hsl(' + h + ',55%,86%);color:hsl(' + h + ',45%,30%)">' + esc((name || '?').charAt(0).toUpperCase()) + '</span>';
@@ -1339,6 +1459,28 @@
         if (signedIn && mine < 0) html += '<p class="rk-note">You\'re not on this ranking yet – finish ' + (mode === 'battle' ? 'a Real-Time Battle by clearing the board first' : 'a ' + boardName(mode) + ' round') + ' while signed in.</p>';
         html += '<p class="rk-note">' + (mode === 'battle' ? 'Ranked by the fastest time to clear a battle board (best score breaks ties).' : 'Ranked 50/50 on best time and best score: each player\'s best time and best score are compared with the top ones here. They can come from different rounds.') + '</p>';
       }
+    } else if (mode === 'overall') {
+      /* Class ranking (normal games): total score of every finished round by the class, all five difficulties added together */
+      var tc = {}, mc = who.cls;
+      rows.forEach(function (r) {
+        var k = (r.cls || '').toUpperCase(); if (!k || !(r.rounds > 0)) return;
+        var c = tc[k] || (tc[k] = { cls: k, score: 0, rounds: 0, uids: {} });
+        c.score += r.totalScore || 0; c.rounds += r.rounds; c.uids[r.uid] = 1;
+      });
+      var tl = Object.keys(tc).map(function (k) { var c = tc[k]; c.n = Object.keys(c.uids).length; return c; })
+        .sort(function (a, b) { return b.score - a.score || a.cls.localeCompare(b.cls); });
+      if (!tl.length) html = '<div class="rk-state">' + bigIcon('learn') + '<p>No class is on the ranking yet.</p></div>';
+      else html = '<table class="rk-table cls"><thead><tr><th>#</th><th>Class</th><th>Total score</th><th>Rounds</th></tr></thead><tbody>' +
+        tl.slice(0, 20).map(function (c, i) {
+          return '<tr class="' + (c.cls === mc ? 'me' : '') + '"><td>' + medal(i) + '</td><td><b>' + esc(c.cls) + (c.cls === mc ? ' <em>yours</em>' : '') + '</b><small>' + c.n + ' student' + (c.n > 1 ? 's' : '') + '</small></td>' +
+            '<td>' + c.score.toLocaleString() + '</td><td>' + c.rounds + '</td></tr>';
+        }).join('') + '</tbody></table>';
+      var myPos = -1; tl.forEach(function (c, i) { if (c.cls === mc) myPos = i; });
+      if (mc && myPos >= 20) html += '<p class="rk-note">Your class <b>' + esc(mc) + '</b> is #' + (myPos + 1) + ' with ' + tl[myPos].score.toLocaleString() + ' points.</p>';
+      else if (mc && myPos < 0) html += '<p class="rk-note">Your class <b>' + esc(mc) + '</b> has no finished rounds on the ranking yet.</p>';
+      html += '<details class="rk-how"><summary>How are classes ranked?</summary><ul>' +
+        '<li>Every finished round by every student in the class counts, in all five modes (Beginner to Extreme), all-time.</li>' +
+        '<li><b>Total score</b> = all those round scores added together. The class with the highest total is #1.</li></ul></details>';
     } else {
       var rc = rankClasses(rows), top = rc.ranked.slice(0, 20), mineCls = who.cls;
       if (!top.length) html = '<div class="rk-state">' + bigIcon('learn') + '<p>No class is on the ' + boardName(mode) + ' ranking yet.</p></div>';
@@ -1367,13 +1509,13 @@
     var s = load(), r = rankInfo(s.xp);
     box.appendChild(el('<div class="rec-card"><h3>' + ico('flask') + 'Lab ID</h3><div class="rec-stats">' +
       '<div><small>Rank</small><b>Lv ' + r.level + '</b></div><div><small>XP</small><b>' + s.xp + '</b></div><div><small>Streak</small><b>' + streakNow() + ' d</b></div></div></div>'));
-    MODE_ORDER.forEach(function (m) {
-      var b = s.best[m];
-      box.appendChild(el('<div class="rec-card"><h3>' + (isUnlocked(m) ? ico('trophy') : ico('lock')) + E.MODES[m].label + '</h3><div class="rec-stats">' +
-        '<div><small>Wins</small><b>' + (s.wins[m] || 0) + '</b></div>' +
-        '<div><small>Best time</small><b>' + (b && b.time != null ? fmtTime(b.time) : '–') + '</b></div>' +
-        '<div><small>Best score</small><b>' + (b && b.score != null ? b.score : '–') + '</b></div></div></div>'));
-    });
+    // all five difficulties in one table, so they are easy to compare
+    box.appendChild(el('<div class="rec-card"><h3>' + ico('trophy') + 'Normal game</h3><table class="rec-table rec-modes"><tr><th>Mode</th><th>Wins</th><th>Best time</th><th>Best score</th></tr>' +
+      MODE_ORDER.map(function (m) {
+        var b = s.best[m], open = isUnlocked(m);
+        return '<tr class="' + (open ? '' : 'locked') + '"><td>' + (open ? '' : ico('lock')) + E.MODES[m].label + '</td><td>' + (s.wins[m] || 0) + '</td>' +
+          '<td>' + (b && b.time != null ? fmtTime(b.time) : '–') + '</td><td>' + (b && b.score != null ? b.score : '–') + '</td></tr>';
+      }).join('') + '</table></div>'));
     var rows = s.history.slice(-10).reverse().map(function (h) {
       return '<tr><td>' + (E.MODES[h.mode] ? E.MODES[h.mode].label : h.mode) + (h.daily ? ' ★' : '') + '</td><td>' + (h.won ? 'Win' : 'Lost') + '</td><td>' + fmtTime(h.time) + '</td><td>' + h.score + '</td></tr>';
     }).join('');
@@ -1464,6 +1606,8 @@
 
   function startGame(mode, opts) {
     opts = opts || {};
+    mus.boss = false;   // a new round starts with its own music
+    ui.trayShown = [];
     var resume = opts.resume || null;
     if (!resume && (opts.daily || opts.seed == null) && !opts.skipSaved && mode !== 'battle' && mode !== 'practice') {
       var skey = opts.daily ? 'daily' : mode;
@@ -1645,18 +1789,20 @@
 
   function renderTray() {
     var list = ui.pendingTray || G.tray, tray = $('#tray'), html = '';
+    var before = ui.trayShown || [];   // only a card that has just arrived plays the drop-in animation; the others stay still
     for (var i = 0; i < G.traySize; i++) {
       var id = list[i];
       html += '<div class="slot"><span class="num">' + (i + 1) + '</span>';
       if (id != null) {
         var c = G.tiles[id].card;
-        var cls = 'tcard t-' + c.type + (ui.pendingIds && ui.pendingIds.indexOf(id) >= 0 ? ' matching' : '') + (ui.armed === id ? ' armed' : '');
+        var cls = 'tcard t-' + c.type + (ui.pendingIds && ui.pendingIds.indexOf(id) >= 0 ? ' matching' : '') + (ui.armed === id ? ' armed' : '') + (before.indexOf(id) < 0 ? ' new' : '');
         html += '<div class="' + cls + '" data-id="' + id + '"><div class="tc-lbl">' + SHORT_LABEL[c.type] + '</div><div class="tc-txt"><span class="tw">' + breakable(D.fmt(c.text)) + '</span></div></div>';
       }
       html += '</div>';
     }
     html += '<div class="tray-count"><b id="hud-tray">' + G.tray.length + '/' + G.traySize + '</b><small>IN TRAY</small></div>';
     tray.innerHTML = html;
+    ui.trayShown = list.filter(function (x) { return x != null; });
     fitStep(tray.querySelectorAll('.tc-txt'), 11);
     tray.classList.toggle('danger', G.tray.length >= G.traySize - 2 && G.status === 'playing');
   }
@@ -1667,16 +1813,18 @@
   function fly(fromRect, toEl, type, text) {
     if (!fromRect || !toEl) return;
     var to = toEl.getBoundingClientRect();
-    var f = el('<div class="tcard t-' + type + ' fly" style="animation:none"><div class="tc-lbl">' + SHORT_LABEL[type] + '</div><div class="tc-txt">' + D.fmt(text) + '</div></div>');
-    f.style.left = fromRect.left + 'px'; f.style.top = fromRect.top + 'px'; f.style.width = fromRect.width + 'px'; f.style.height = fromRect.height + 'px';
+    // drawn at the tray slot's size, then moved/scaled from the tile's spot with a transform (no re-layout while it flies)
+    var f = el('<div class="tcard t-' + type + ' fly"><div class="tc-lbl">' + SHORT_LABEL[type] + '</div><div class="tc-txt"><span class="tw">' + breakable(D.fmt(text)) + '</span></div></div>');
+    f.style.left = to.left + 'px'; f.style.top = to.top + 'px'; f.style.width = to.width + 'px'; f.style.height = to.height + 'px';
+    var sx = fromRect.width / Math.max(1, to.width), sy = fromRect.height / Math.max(1, to.height);
+    f.style.transform = 'translate(' + (fromRect.left - to.left) + 'px,' + (fromRect.top - to.top) + 'px) scale(' + sx + ',' + sy + ')';
     document.body.appendChild(f);
+    fitStep(f.querySelectorAll('.tc-txt'), 11);
     toEl.style.visibility = 'hidden';
     requestAnimationFrame(function () {
-      requestAnimationFrame(function () {
-        f.style.left = to.left + 'px'; f.style.top = to.top + 'px'; f.style.width = to.width + 'px'; f.style.height = to.height + 'px';
-      });
+      requestAnimationFrame(function () { f.style.transform = 'none'; });
     });
-    setTimeout(function () { f.remove(); toEl.style.visibility = ''; }, 280);
+    setTimeout(function () { f.remove(); toEl.style.visibility = ''; }, 270);
   }
   function floatScore(text, anchor, good) {
     var r = anchor.getBoundingClientRect();
@@ -1724,6 +1872,7 @@
     }
     renderHud(); renderBoard(); renderTray();
     var target = $('#tray .tcard[data-id="' + id + '"]');
+    if (target) target.classList.remove('new');   // it arrives by flying, so no extra drop-in
     fly(rect, target, G.tiles[id].card.type, G.tiles[id].card.text);
     if (res.matched) {
       setTimeout(sfx.match, 180);
@@ -1837,8 +1986,29 @@
     m.classList.add('wide');
   }
 
+  /* ---------- Boss intro: the screen dims, a BOSS banner slams in with a short shake, then the boss question opens.
+     About 1.5 s; tap to skip. The boss timer only starts when the question appears. ---------- */
+  function bossIntro(label, done) {
+    var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reduce) { done(); return; }
+    var wrap = el('<div class="boss-intro" role="presentation"><div class="bi-band"><div class="bi-word">BOSS</div>' +
+      '<div class="bi-sub">' + label + ' · Name its functional groups</div></div></div>');
+    document.body.appendChild(wrap);
+    var game = $('#screen-game'), ended = false, timers = [];
+    timers.push(setTimeout(function () { if (game) { game.classList.remove('boss-quake'); void game.offsetWidth; game.classList.add('boss-quake'); } }, 430));
+    timers.push(setTimeout(function () { wrap.classList.add('out'); }, 1250));
+    timers.push(setTimeout(finish, 1550));
+    function finish() {
+      if (ended) return; ended = true;
+      timers.forEach(clearTimeout); wrap.remove(); if (game) game.classList.remove('boss-quake');
+      done();
+    }
+    wrap.addEventListener('click', finish);
+  }
+
   /* ---------- Boss: name every functional group in a real molecule ---------- */
-  function openBoss() {
+  function openBoss() { mus.boss = true; musicUpdate(); bossIntro(G.cfg.label, openBossNow); }   // boss music starts with the intro
+  function openBossNow() {
     var tier = ui.dailyType && !BOSS_MODES[G.mode] ? 'medium' : BOSS_MODES[G.mode];
     var key = BOSS_MODES[G.mode] ? G.mode : 'medium';
     var s = load(), b = Q.boss(tier, Math.random, s.recentBoss);
@@ -1850,10 +2020,11 @@
     }
     sfx.win(); $('#toast').classList.remove('show');
     var big = b.mol.a.length > 16;
-    var m = openModal('<div class="eyebrow">Boss · ' + G.cfg.label + '</div><h2>Name its functional groups</h2>' +
-      '<p class="boss-sub">You have 5 tries. Tick <b>every</b> functional group in this molecule (' + D.fmt(b.formula.replace(/(\d+)/g, '_{$1}')) + '), then Submit.</p>' +
+    var need = b.groups.length;
+    var m = openModal('<div class="eyebrow">Boss · ' + G.cfg.label + '</div><h2>Name its ' + need + ' functional group' + (need > 1 ? 's' : '') + '</h2>' +
+      '<p class="boss-sub">This molecule (' + D.fmt(b.formula.replace(/(\d+)/g, '_{$1}')) + ') has <b>' + need + ' functional group' + (need > 1 ? 's' : '') + '</b>. Tick ' + (need > 1 ? 'all ' + need : 'it') + ', then Submit. You have 5 tries.</p>' +
       '<div class="mol-box boss-mol">' + MV.svg(b.mol, { width: 340, height: big ? 196 : 170, maxBond: big ? 28 : 42, title: 'Boss molecule' }) + '</div>' +
-      '<div class="boss-stat"><span id="boss-time">0:00</span><span>Tries left <b id="boss-tries">' + MAX_TRIES + '/' + MAX_TRIES + '</b></span><span>Bonus <b id="boss-bonus">+' + base + '</b></span></div>' +
+      '<div class="boss-stat"><span id="boss-time">0:00</span><span>Ticked <b id="boss-picked">0/' + need + '</b></span><span>Tries left <b id="boss-tries">' + MAX_TRIES + '/' + MAX_TRIES + '</b></span><span>Bonus <b id="boss-bonus">+' + base + '</b></span></div>' +
       '<div class="chips" id="boss-chips">' + Q.BOSS_GROUPS.map(function (g) {
         var sr = Q.SERIES[g]; return '<button class="chip" data-g="' + g + '"><b>' + sr.name + '</b><small>' + D.fmt(sr.fg) + '</small></button>'; }).join('') + '</div>' +
       '<p class="q-feedback hidden" id="boss-msg"></p>', [
@@ -1870,6 +2041,8 @@
       var c = e.target.closest('.chip'); if (!c || finished) return;
       var g = c.getAttribute('data-g'); picked[g] = !picked[g];
       c.classList.toggle('on', picked[g]); c.classList.remove('bad'); sfx.pick();
+      var nOn = Object.keys(picked).filter(function (k) { return picked[k]; }).length, pk = $('#boss-picked', m);
+      pk.textContent = nOn + '/' + need; pk.classList.toggle('full', nOn === need); pk.classList.toggle('over', nOn > need);
     });
     function submit() {
       if (finished) return;
@@ -2157,12 +2330,14 @@
 
   fillIcons();
   $('#btn-pause').innerHTML = ICON.pause;
+  $('#home-fab').innerHTML = ICON.home;
   show('home');
   refreshWeather();
   // Firebase loads only for players who signed in before, or when someone presses "Sign in"
   if (C && load().cloud) C.init().catch(function () { /* offline: keep playing as before */ });
-  if (C && !(load().profile && load().profile.username) && !load().cloud) setTimeout(openWelcome, 400);
-  else setTimeout(offerSavedOnOpen, 600);
+  var afterSplash = window.afterSplash || function (fn) { fn(); };   // opening pop-ups wait for the loading screen to finish
+  if (C && !(load().profile && load().profile.username) && !load().cloud) afterSplash(function () { setTimeout(openWelcome, 250); });
+  else afterSplash(function () { setTimeout(offerSavedOnOpen, 250); });
   window.addEventListener('online', function () { refreshWeather(); });
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { refreshWeather(); paintScenes(); } });
   // re-measure card text once the bundled font has loaded (sizes change slightly)

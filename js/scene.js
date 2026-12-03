@@ -8,7 +8,7 @@
 (function (root) {
   'use strict';
 
-  var TEAL = '#0f7a7a', WALL = '#cfe6e1', LINE = '#b7d4cd', WOOD = '#b8925c';
+  var TEAL = '#0f7a7a', WALL = '#D9EBDD', LINE = '#C2D7BD', WOOD = '#294C3C';   // wall: pale mint with sage tile lines; bench: dark botanical green
   var uid = 0;
 
   /* ---------------- Sky state ---------------- */
@@ -139,7 +139,7 @@
       '<defs><pattern id="' + pid + '" width="36" height="24" patternUnits="userSpaceOnUse"><path d="M0 12h36M0 0v12M18 12v12" stroke="' + LINE + '" stroke-width="1.2" fill="none"/></pattern></defs>' +
       '<rect width="' + W + '" height="' + benchY + '" fill="' + WALL + '"/><rect width="' + W + '" height="' + benchY + '" fill="url(#' + pid + ')"/>' +
       '<rect x="' + wx + '" y="' + wy + '" width="' + ww + '" height="' + wh + '" rx="6" fill="#fff" stroke="' + LINE + '"/>' +
-      '<rect y="' + benchY + '" width="' + W + '" height="' + bench + '" fill="' + WOOD + '"/><rect y="' + benchY + '" width="' + W + '" height="3" fill="#cfa86e"/></svg>';
+      '<rect y="' + benchY + '" width="' + W + '" height="' + bench + '" fill="' + WOOD + '"/><rect y="' + benchY + '" width="' + W + '" height="3" fill="#3E6352"/></svg>';
     var sky = '<div class="sc-win" style="left:' + px + 'px;top:' + py + 'px;width:' + pw + 'px;height:' + ph + 'px">' + skySvg(opts.sky, pw, ph) + '</div>';
     var items = '', x = wx - 14;
     for (var i = 0; i < ORDER.length; i++) {

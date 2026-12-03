@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#cfe6e1">
+  <meta name="theme-color" content="#D9EBDD">
   <title>Orgo-Go! – SK025 Functional Groups</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" href="icons/icon-192.png">
@@ -15,6 +15,61 @@
   <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
+  <!-- Loading screen: a flask fills and bubbles while the game loads (about 1.5 s each time the game opens) -->
+  <div id="splash" aria-hidden="true">
+    <div class="sp-in">
+      <svg class="sp-flask" viewBox="0 0 120 140" width="120" height="140">
+        <defs><clipPath id="sp-clip"><path d="M48 10h24v38l34 62a14 14 0 0 1-12 21H26a14 14 0 0 1-12-21l34-62z"/></clipPath></defs>
+        <g clip-path="url(#sp-clip)">
+          <rect class="sp-liq" x="0" y="0" width="120" height="140" fill="#B7D0B2"/>
+          <path class="sp-wave" d="M-40 0q15-6 30 0t30 0 30 0 30 0 30 0 30 0 30 0v12h-210z" fill="#8DAA88"/>
+          <circle class="sp-bub b1" cx="46" cy="124" r="4" fill="#F4F5E5"/><circle class="sp-bub b2" cx="64" cy="128" r="3" fill="#F4F5E5"/>
+          <circle class="sp-bub b3" cx="78" cy="122" r="5" fill="#F4F5E5"/><circle class="sp-bub b4" cx="56" cy="130" r="2.5" fill="#F4F5E5"/>
+        </g>
+        <path d="M48 10h24v38l34 62a14 14 0 0 1-12 21H26a14 14 0 0 1-12-21l34-62z" fill="none" stroke="#1F4035" stroke-width="5" stroke-linejoin="round"/>
+        <rect x="42" y="4" width="36" height="9" rx="4.5" fill="#1F4035"/>
+        <path d="M30 96l6-11" stroke="#FBFAEF" stroke-width="4" stroke-linecap="round" opacity=".7"/>
+      </svg>
+      <h1 class="sp-title">Orgo-Go!</h1>
+      <p class="sp-sub">SK025 Chemistry Lab</p>
+      <div class="sp-bar"><i></i></div>
+      <p class="sp-tip" id="sp-tip"></p>
+    </div>
+  </div>
+  <script>
+    /* Loading screen. The flask animation and its 1.5 s only start once the page has loaded (so it isn't half over
+       behind the phone's own launch screen). Plays again when the player comes back after 30 s or more away
+       (not mid-round). Pop-ups that appear when the game opens wait for it: window.afterSplash(fn). */
+    (function () {
+      var tips = ['Alkanes have only C–C single bonds: C<sub>n</sub>H<sub>2n+2</sub>.', 'Alkenes have a C=C double bond: C<sub>n</sub>H<sub>2n</sub>.',
+        'An aldehyde has its C=O at the end of the chain; a ketone has it in the middle.', 'Esters have –COO– between two carbon parts.',
+        'Isomers have the same molecular formula but a different structure.', 'A primary amine has –NH<sub>2</sub> joined to one carbon.',
+        'Carboxylic acids have –COOH: a C=O and an –OH on the same carbon.'];
+      var SHOW = 1600, AWAY = 30000, tpl = document.getElementById('splash').outerHTML, loaded = false, waiting = [], after = [];
+      window.afterSplash = function (fn) { if (document.getElementById('splash')) after.push(fn); else setTimeout(fn, 0); };
+      function play(sp) {
+        sp.querySelector('#sp-tip').innerHTML = 'Tip: ' + tips[Math.floor(Math.random() * tips.length)];
+        var gone = false;
+        function hide() {
+          if (gone) return; gone = true;
+          sp.classList.add('out');
+          setTimeout(function () { sp.remove(); var f = after; after = []; f.forEach(function (fn) { fn(); }); }, 450);
+        }
+        function go() { requestAnimationFrame(function () { requestAnimationFrame(function () { sp.classList.add('go'); setTimeout(hide, SHOW); }); }); }
+        if (loaded) go(); else waiting.push(go);
+        setTimeout(hide, 9000);   // never stay longer than 9 s, even if something is very slow to load
+      }
+      play(document.getElementById('splash'));
+      window.addEventListener('load', function () { loaded = true; var w = waiting; waiting = []; w.forEach(function (f) { f(); }); });
+      var hiddenAt = 0;
+      document.addEventListener('visibilitychange', function () {
+        if (document.hidden) { hiddenAt = Date.now(); return; }
+        if (!hiddenAt || Date.now() - hiddenAt < AWAY || document.getElementById('splash') || document.body.classList.contains('in-game')) return;
+        var box = document.createElement('div'); box.innerHTML = tpl;
+        var sp = box.firstElementChild; document.body.appendChild(sp); play(sp);
+      });
+    })();
+  </script>
 
   <!-- ============ HOME ============ -->
   <section id="screen-home" class="screen page-screen active">
@@ -26,14 +81,20 @@
       </div>
       <div class="stack">
         <div class="card labid" id="labid"></div>
+        <div class="sec-head">Today</div>
         <div class="card daily" id="daily"></div>
+        <div class="sec-head">Play</div>
         <div class="card play-card">
           <div class="seg" id="mode-seg" role="tablist" aria-label="Difficulty"></div>
           <p class="mode-note" id="mode-note"></p>
           <button class="btn-main" id="btn-play"></button>
         </div>
-        <div class="card snapcard" id="snapcard"></div>
-        <div class="card snapcard drawcard" id="drawcard"></div>
+        <div class="sec-head">More ways to learn</div>
+        <div class="duo">
+          <div class="card snapcard" id="snapcard"></div>
+          <div class="card snapcard drawcard" id="drawcard"></div>
+        </div>
+        <div class="sec-head">Collection</div>
         <div class="card shelf-card">
           <div class="card-head"><h3>Plushie shelf</h3><span id="shelf-count"></span></div>
           <div class="shelf" id="shelf"></div>
@@ -143,6 +204,7 @@
   </section>
 
   <!-- ============ TAB BAR ============ -->
+  <button class="home-fab" id="home-fab" data-go="home" aria-label="Home"></button>
   <nav class="tabbar" id="tabbar" aria-label="Main">
     <button data-go="home"><i class="ico" data-ico="flask"></i>Play</button>
     <button data-go="tutorial"><i class="ico" data-ico="learn"></i>Tutorial</button>
