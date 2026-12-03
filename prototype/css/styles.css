@@ -683,16 +683,17 @@ body.in-game .tabbar { display: none; }
 #splash { position: fixed; inset: 0; z-index: 200; display: flex; align-items: center; justify-content: center; text-align: center;
   background-color: var(--ivory); background-image: conic-gradient(at 2px 2px, var(--ivory) 75%, #DFE4CF 0); background-size: 14px 14px; transition: opacity .4s ease, transform .4s ease; }
 #splash.out { opacity: 0; transform: scale(1.04); pointer-events: none; }
-.sp-in { display: grid; justify-items: center; gap: 4px; padding: 24px; animation: sp-rise .5s ease-out both; }
+.sp-in { display: grid; justify-items: center; gap: 4px; padding: 24px; opacity: 0; }
+#splash.go .sp-in { opacity: 1; animation: sp-rise .5s ease-out both; }
 .sp-flask { overflow: visible; animation: sp-wobble 1.4s ease-in-out infinite; transform-origin: 50% 90%; }
-.sp-liq { animation: sp-fill 1.5s cubic-bezier(.3,.6,.4,1) both; }
-.sp-wave { animation: sp-fill-wave 1.5s cubic-bezier(.3,.6,.4,1) both, sp-wave 1.2s linear infinite; }
+.sp-liq { transform: translateY(128px); } #splash.go .sp-liq { animation: sp-fill 1.5s cubic-bezier(.3,.6,.4,1) both; }
+.sp-wave { transform: translateY(122px); } #splash.go .sp-wave { animation: sp-fill-wave 1.5s cubic-bezier(.3,.6,.4,1) both, sp-wave 1.2s linear infinite; }
 .sp-bub { animation: sp-bub 1.3s ease-in infinite; } .sp-bub.b2 { animation-delay: .35s; } .sp-bub.b3 { animation-delay: .7s; } .sp-bub.b4 { animation-delay: 1s; }
 .sp-title { margin: 10px 0 0; font-size: 38px; font-weight: 900; color: var(--forest); letter-spacing: .02em; }
 .sp-sub { margin: 0; font-size: 14px; font-weight: 800; color: var(--botanical); letter-spacing: .08em; text-transform: uppercase; }
 .sp-bar { width: 180px; height: 10px; margin-top: 14px; border-radius: 99px; background: var(--cream); border: 2px solid var(--sage-dk); overflow: hidden; }
-.sp-bar i { display: block; height: 100%; background: var(--gold); animation: sp-bar 1.5s cubic-bezier(.3,.6,.4,1) both; }
-.sp-tip { max-width: 280px; margin: 14px 0 0; font-size: 13.5px; font-weight: 700; color: var(--muted); line-height: 1.45; animation: sp-rise .5s ease-out .3s both; }
+.sp-bar i { display: block; height: 100%; width: 4%; background: var(--gold); } #splash.go .sp-bar i { animation: sp-bar 1.5s cubic-bezier(.3,.6,.4,1) both; }
+.sp-tip { max-width: 280px; margin: 14px 0 0; font-size: 13.5px; font-weight: 700; color: var(--muted); line-height: 1.45; } #splash.go .sp-tip { animation: sp-rise .5s ease-out .3s both; }
 @keyframes sp-rise { from { opacity: 0; transform: translateY(10px); } }
 @keyframes sp-fill { from { transform: translateY(128px); } to { transform: translateY(62px); } }
 @keyframes sp-fill-wave { from { transform: translateY(122px); } to { transform: translateY(56px); } }
@@ -727,5 +728,5 @@ body.in-game .tabbar { display: none; }
 .eyebrow { letter-spacing: .1em; margin-bottom: 1px; }
 .small-note { line-height: 1.4; }
 
-@media (prefers-reduced-motion: reduce) { #splash, .sp-in, .sp-flask, .sp-liq, .sp-wave, .sp-bub, .sp-bar i, .sp-tip { animation: none !important; } .sp-liq { transform: translateY(62px); } }
+@media (prefers-reduced-motion: reduce) { #splash *, #splash.go * { animation: none !important; } #splash .sp-liq { transform: translateY(62px); } #splash .sp-wave { transform: translateY(56px); } #splash .sp-bar i { width: 100%; } }
 .proto-tag { position: fixed; z-index: 200; bottom: calc(70px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); background: rgba(168,88,26,.9); color: #fff; font-size: 10.5px; font-weight: 800; padding: 2px 10px; border-radius: 999px; pointer-events: none; white-space: nowrap; }

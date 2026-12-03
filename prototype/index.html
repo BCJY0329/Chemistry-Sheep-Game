@@ -38,27 +38,30 @@
     </div>
   </div>
   <script>
-    /* loading screen: plays when the game opens, and again when the player comes back to it after 30 s or more away
-       (not in the middle of a round). Fades out once the game has loaded and at least 1.5 s have passed. */
+    /* Loading screen. The flask animation and its 1.5 s only start once the page has loaded (so it isn't half over
+       behind the phone's own launch screen). Plays again when the player comes back after 30 s or more away
+       (not mid-round). Pop-ups that appear when the game opens wait for it: window.afterSplash(fn). */
     (function () {
       var tips = ['Alkanes have only C–C single bonds: C<sub>n</sub>H<sub>2n+2</sub>.', 'Alkenes have a C=C double bond: C<sub>n</sub>H<sub>2n</sub>.',
         'An aldehyde has its C=O at the end of the chain; a ketone has it in the middle.', 'Esters have –COO– between two carbon parts.',
         'Isomers have the same molecular formula but a different structure.', 'A primary amine has –NH<sub>2</sub> joined to one carbon.',
         'Carboxylic acids have –COOH: a C=O and an –OH on the same carbon.'];
-      var MIN = 1500, AWAY = 30000, tpl = document.getElementById('splash').outerHTML, loaded = false, waiting = [];
-      function tip(sp) { sp.querySelector('#sp-tip').innerHTML = 'Tip: ' + tips[Math.floor(Math.random() * tips.length)]; }
+      var SHOW = 1600, AWAY = 30000, tpl = document.getElementById('splash').outerHTML, loaded = false, waiting = [], after = [];
+      window.afterSplash = function (fn) { if (document.getElementById('splash')) after.push(fn); else setTimeout(fn, 0); };
       function play(sp) {
-        tip(sp);
-        var t0 = Date.now(), gone = false;
+        sp.querySelector('#sp-tip').innerHTML = 'Tip: ' + tips[Math.floor(Math.random() * tips.length)];
+        var gone = false;
         function hide() {
           if (gone) return; gone = true;
-          sp.classList.add('out'); setTimeout(function () { sp.remove(); }, 450);
+          sp.classList.add('out');
+          setTimeout(function () { sp.remove(); var f = after; after = []; f.forEach(function (fn) { fn(); }); }, 450);
         }
-        if (loaded) setTimeout(hide, MIN); else waiting.push(function () { setTimeout(hide, Math.max(0, MIN - (Date.now() - t0))); });
-        setTimeout(hide, 6000);   // never stay longer than 6 s, even if something is slow to load
+        function go() { requestAnimationFrame(function () { requestAnimationFrame(function () { sp.classList.add('go'); setTimeout(hide, SHOW); }); }); }
+        if (loaded) go(); else waiting.push(go);
+        setTimeout(hide, 9000);   // never stay longer than 9 s, even if something is very slow to load
       }
       play(document.getElementById('splash'));
-      window.addEventListener('load', function () { loaded = true; waiting.forEach(function (f) { f(); }); waiting = []; });
+      window.addEventListener('load', function () { loaded = true; var w = waiting; waiting = []; w.forEach(function (f) { f(); }); });
       var hiddenAt = 0;
       document.addEventListener('visibilitychange', function () {
         if (document.hidden) { hiddenAt = Date.now(); return; }

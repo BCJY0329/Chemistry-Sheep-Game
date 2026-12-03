@@ -2185,8 +2185,9 @@
   refreshWeather();
   // Firebase loads only for players who signed in before, or when someone presses "Sign in"
   if (C && load().cloud) C.init().catch(function () { /* offline: keep playing as before */ });
-  if (C && !(load().profile && load().profile.username) && !load().cloud) setTimeout(openWelcome, 400);
-  else setTimeout(offerSavedOnOpen, 600);
+  var afterSplash = window.afterSplash || function (fn) { fn(); };   // opening pop-ups wait for the loading screen to finish
+  if (C && !(load().profile && load().profile.username) && !load().cloud) afterSplash(function () { setTimeout(openWelcome, 250); });
+  else afterSplash(function () { setTimeout(offerSavedOnOpen, 250); });
   window.addEventListener('online', function () { refreshWeather(); });
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { refreshWeather(); paintScenes(); } });
   // re-measure card text once the bundled font has loaded (sizes change slightly)
