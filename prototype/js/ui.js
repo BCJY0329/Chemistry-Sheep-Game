@@ -300,10 +300,11 @@
      sound before that), pauses when the app is in the background, and has its own on/off switch in Settings. */
   var MUSIC = { calm: 'music/calm.mp3', medium: 'music/medium.mp3', hard: 'music/hard.mp3', intense: 'music/intense.mp3' };
   var MUSIC_VOL = 0.42, MUSIC_FADE = 0.8;
-  var mus = { key: null, cur: null, tapped: false };
+  var mus = { key: null, cur: null, tapped: false, boss: false };   // boss: a boss question is on (from the intro to the end of that round)
   function musicTrack() {
     if (current === 'battle') return 'intense';
     if (current === 'game' && G) {
+      if (mus.boss) return 'intense';
       var m = G.mode;
       if (m === 'battle' || m === 'extreme') return 'intense';
       if (m === 'hard') return 'hard';
@@ -393,6 +394,7 @@
     document.querySelectorAll('.screen').forEach(function (s) { s.classList.remove('active', 'enter'); });
     var scr = $('#screen-' + name); scr.classList.add('active');
     if (name !== 'game') { void scr.offsetWidth; scr.classList.add('enter'); }   // page fades in; its cards rise in one after another
+    if (name !== 'game') mus.boss = false;
     setTimeout(musicUpdate, 0);   // the right track for this page / round
     current = name;
     document.body.classList.toggle('in-game', name === 'game');
@@ -657,7 +659,7 @@
   function loadDrawBank() {   // the question bank (with its pictures) is only downloaded when Draw It! is opened
     if (DQ.length) return Promise.resolve();
     if (!dqLoading) dqLoading = new Promise(function (res, rej) {
-      var sc = document.createElement('script'); sc.src = 'js/drawq.js?v=p8';
+      var sc = document.createElement('script'); sc.src = 'js/drawq.js?v=p9';
       sc.onload = function () { DQ = window.DRAWQ.qs; DW.setBank(window.DRAWQ); res(); };
       sc.onerror = function () { dqLoading = null; sc.remove(); rej(new Error('bank')); };
       document.head.appendChild(sc);
@@ -1550,6 +1552,7 @@
 
   function startGame(mode, opts) {
     opts = opts || {};
+    mus.boss = false;   // a new round starts with its own music
     var resume = opts.resume || null;
     if (!resume && (opts.daily || opts.seed == null) && !opts.skipSaved && mode !== 'battle' && mode !== 'practice') {
       var skey = opts.daily ? 'daily' : mode;
@@ -1944,7 +1947,7 @@
   }
 
   /* ---------- Boss: name every functional group in a real molecule ---------- */
-  function openBoss() { bossIntro(G.cfg.label, openBossNow); }
+  function openBoss() { mus.boss = true; musicUpdate(); bossIntro(G.cfg.label, openBossNow); }   // boss music starts with the intro
   function openBossNow() {
     var tier = ui.dailyType && !BOSS_MODES[G.mode] ? 'medium' : BOSS_MODES[G.mode];
     var key = BOSS_MODES[G.mode] ? G.mode : 'medium';
