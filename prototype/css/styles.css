@@ -35,7 +35,7 @@
 html, body { margin: 0; height: 100%; }
 body { font-family: var(--ui-font); color: var(--ink); -webkit-tap-highlight-color: transparent; overscroll-behavior: none;
   /* warm ivory with a faint grid of 2px "pixels" */
-  background-color: var(--ivory); background-image: conic-gradient(at 2px 2px, var(--ivory) 75%, #DFE4CF 0); background-size: 14px 14px; background-attachment: fixed; }
+  background-color: var(--ivory); background-image: conic-gradient(at 2px 2px, var(--ivory) 75%, #DFE4CF 0); background-size: 14px 14px; }
 button, input, select, textarea { font-family: inherit; cursor: pointer; color: inherit; }
 button { transition: transform .12s ease, box-shadow .12s ease, background-color .15s; }
 button:active:not(:disabled) { transform: translateY(2px) scale(.97); }
@@ -214,7 +214,7 @@ body.in-game .tabbar { display: none; }
 .tcard .tc-lbl { background: var(--tc); color: #fff; border-radius: 6px; padding: 1px 8px; font-size: 9.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
 .tcard .tc-txt { flex: 1 1 auto; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden; font-weight: 800; font-size: 15px; line-height: 1.12; }
 .tcard .tc-txt .tw { display: block; text-align: center; white-space: normal; overflow-wrap: normal; word-break: keep-all; }
-.tcard.static .tc-txt, .fly .tc-txt { flex: none; }
+.tcard.static .tc-txt { flex: none; }
 .tcard.armed { outline: 3px solid var(--gold); outline-offset: -1px; }
 .tcard.armed::after { content: "Tap again to undo"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center;
   background: rgba(216,182,93,.95); color: var(--forest); font-size: 11px; font-weight: 800; padding: 2px; }
@@ -222,7 +222,9 @@ body.in-game .tabbar { display: none; }
 @media (min-width: 640px) { .slot, .tray-count { height: 72px; } .tcard .tc-txt { font-size: 16px; } }
 .tut-row .tcard, .tcard.static { position: relative; inset: auto; width: 96px; height: 60px; animation: none; cursor: default; }
 
-.fly { position: fixed; z-index: 50; pointer-events: none; transition: all .28s cubic-bezier(.3,.7,.4,1); }
+/* the card flying from the board to the tray: moved with transform only (smooth on phones) */
+.tcard.fly { position: fixed; inset: auto; z-index: 50; pointer-events: none; transform-origin: 0 0; will-change: transform; animation: none;
+  transition: transform .26s cubic-bezier(.3,.7,.4,1); }
 .fly.lift { transform: scale(1.12) translateY(-6px); }
 .float-score { position: fixed; z-index: 60; pointer-events: none; font-weight: 900; font-size: 22px; color: #fff; background: #a8581a; border-radius: 6px; padding: 2px 12px;
   box-shadow: 0 3px 8px rgba(0,0,0,.2); animation: floatUp 1s forwards; white-space: nowrap; }
@@ -716,9 +718,9 @@ body.in-game .tabbar { display: none; }
 
 /* ---------- Touch feedback ---------- */
 .tile.free:active { transform: translateY(1px) scale(.96); }
-.tcard:active { transform: scale(.95); }
+.tcard:not(.fly):active { transform: scale(.95); }
 .chip:active, .q-opt:active:not(:disabled), .act:active:not(:disabled), .pu:active, .rk-modes button:active, .seg button:active, .sr-buy:active, .pjar:active, .tube:active { transform: translateY(1px) scale(.96); }
-.chip, .q-opt, .act, .pu, .rk-modes button, .seg button, .sr-buy, .pjar, .tube, .tcard, .rk-refresh { transition: transform .1s ease, background-color .15s, box-shadow .15s; }
+.chip, .q-opt, .act, .pu, .rk-modes button, .seg button, .sr-buy, .pjar, .tube, .rk-refresh { transition: transform .1s ease, background-color .15s, box-shadow .15s; }
 .tabbar button:active .ico { transform: scale(.88); } .tabbar button .ico { transition: transform .12s ease, background-color .15s; }
 .btn:focus-visible, .btn-main:focus-visible, .chip:focus-visible, .q-opt:focus-visible, .tabbar button:focus-visible, .seg button:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
 

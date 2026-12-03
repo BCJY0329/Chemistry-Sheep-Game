@@ -685,7 +685,7 @@
   function loadDrawBank() {   // the question bank (with its pictures) is only downloaded when Draw It! is opened
     if (DQ.length) return Promise.resolve();
     if (!dqLoading) dqLoading = new Promise(function (res, rej) {
-      var sc = document.createElement('script'); sc.src = 'js/drawq.js?v=p11';
+      var sc = document.createElement('script'); sc.src = 'js/drawq.js?v=p12';
       sc.onload = function () { DQ = window.DRAWQ.qs; DW.setBank(window.DRAWQ); res(); };
       sc.onerror = function () { dqLoading = null; sc.remove(); rej(new Error('bank')); };
       document.head.appendChild(sc);
@@ -1815,16 +1815,18 @@
   function fly(fromRect, toEl, type, text) {
     if (!fromRect || !toEl) return;
     var to = toEl.getBoundingClientRect();
-    var f = el('<div class="tcard t-' + type + ' fly" style="animation:none"><div class="tc-lbl">' + SHORT_LABEL[type] + '</div><div class="tc-txt">' + D.fmt(text) + '</div></div>');
-    f.style.left = fromRect.left + 'px'; f.style.top = fromRect.top + 'px'; f.style.width = fromRect.width + 'px'; f.style.height = fromRect.height + 'px';
+    // drawn at the tray slot's size, then moved/scaled from the tile's spot with a transform (no re-layout while it flies)
+    var f = el('<div class="tcard t-' + type + ' fly"><div class="tc-lbl">' + SHORT_LABEL[type] + '</div><div class="tc-txt"><span class="tw">' + breakable(D.fmt(text)) + '</span></div></div>');
+    f.style.left = to.left + 'px'; f.style.top = to.top + 'px'; f.style.width = to.width + 'px'; f.style.height = to.height + 'px';
+    var sx = fromRect.width / Math.max(1, to.width), sy = fromRect.height / Math.max(1, to.height);
+    f.style.transform = 'translate(' + (fromRect.left - to.left) + 'px,' + (fromRect.top - to.top) + 'px) scale(' + sx + ',' + sy + ')';
     document.body.appendChild(f);
+    fitStep(f.querySelectorAll('.tc-txt'), 11);
     toEl.style.visibility = 'hidden';
     requestAnimationFrame(function () {
-      requestAnimationFrame(function () {
-        f.style.left = to.left + 'px'; f.style.top = to.top + 'px'; f.style.width = to.width + 'px'; f.style.height = to.height + 'px';
-      });
+      requestAnimationFrame(function () { f.style.transform = 'none'; });
     });
-    setTimeout(function () { f.remove(); toEl.style.visibility = ''; }, 280);
+    setTimeout(function () { f.remove(); toEl.style.visibility = ''; }, 270);
   }
   function floatScore(text, anchor, good) {
     var r = anchor.getBoundingClientRect();
@@ -1872,6 +1874,7 @@
     }
     renderHud(); renderBoard(); renderTray();
     var target = $('#tray .tcard[data-id="' + id + '"]');
+    if (target) target.classList.remove('new');   // it arrives by flying, so no extra drop-in
     fly(rect, target, G.tiles[id].card.type, G.tiles[id].card.text);
     if (res.matched) {
       setTimeout(sfx.match, 180);
