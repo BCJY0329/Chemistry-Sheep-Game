@@ -604,7 +604,7 @@
   function loadDrawBank() {   // the question bank (with its pictures) is only downloaded when Draw It! is opened
     if (DQ.length) return Promise.resolve();
     if (!dqLoading) dqLoading = new Promise(function (res, rej) {
-      var sc = document.createElement('script'); sc.src = 'js/drawq.js?v=p6';
+      var sc = document.createElement('script'); sc.src = 'js/drawq.js?v=p7';
       sc.onload = function () { DQ = window.DRAWQ.qs; DW.setBank(window.DRAWQ); res(); };
       sc.onerror = function () { dqLoading = null; sc.remove(); rej(new Error('bank')); };
       document.head.appendChild(sc);
@@ -1370,13 +1370,13 @@
     var s = load(), r = rankInfo(s.xp);
     box.appendChild(el('<div class="rec-card"><h3>' + ico('flask') + 'Lab ID</h3><div class="rec-stats">' +
       '<div><small>Rank</small><b>Lv ' + r.level + '</b></div><div><small>XP</small><b>' + s.xp + '</b></div><div><small>Streak</small><b>' + streakNow() + ' d</b></div></div></div>'));
-    MODE_ORDER.forEach(function (m) {
-      var b = s.best[m];
-      box.appendChild(el('<div class="rec-card"><h3>' + (isUnlocked(m) ? ico('trophy') : ico('lock')) + E.MODES[m].label + '</h3><div class="rec-stats">' +
-        '<div><small>Wins</small><b>' + (s.wins[m] || 0) + '</b></div>' +
-        '<div><small>Best time</small><b>' + (b && b.time != null ? fmtTime(b.time) : '–') + '</b></div>' +
-        '<div><small>Best score</small><b>' + (b && b.score != null ? b.score : '–') + '</b></div></div></div>'));
-    });
+    // all five difficulties in one table, so they are easy to compare
+    box.appendChild(el('<div class="rec-card"><h3>' + ico('trophy') + 'Normal game</h3><table class="rec-table rec-modes"><tr><th>Mode</th><th>Wins</th><th>Best time</th><th>Best score</th></tr>' +
+      MODE_ORDER.map(function (m) {
+        var b = s.best[m], open = isUnlocked(m);
+        return '<tr class="' + (open ? '' : 'locked') + '"><td>' + (open ? '' : ico('lock')) + E.MODES[m].label + '</td><td>' + (s.wins[m] || 0) + '</td>' +
+          '<td>' + (b && b.time != null ? fmtTime(b.time) : '–') + '</td><td>' + (b && b.score != null ? b.score : '–') + '</td></tr>';
+      }).join('') + '</table></div>'));
     var rows = s.history.slice(-10).reverse().map(function (h) {
       return '<tr><td>' + (E.MODES[h.mode] ? E.MODES[h.mode].label : h.mode) + (h.daily ? ' ★' : '') + '</td><td>' + (h.won ? 'Win' : 'Lost') + '</td><td>' + fmtTime(h.time) + '</td><td>' + h.score + '</td></tr>';
     }).join('');
