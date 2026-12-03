@@ -71,6 +71,7 @@
     freeze: svgI('<path d="M12 2v20M4 7l16 10M20 7L4 17M9 4l3 2 3-2M9 20l3-2 3 2M3.5 10.5l3.2-.4M17.3 13.9l3.2-.4M3.5 13.5l3.2.4M17.3 10.1l3.2.4"/>', 1.9),
     catalyst: svgI('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>'),
     peeker: svgI('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
+    home: svgI('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>'),
     shop: svgI('<path d="M4 7h16l-1 13H5zM8 7a4 4 0 0 1 8 0"/>'),
     flame: '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="flame" d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-4-1-6 1-10z" fill="#F2A23B"/></svg>'
   };
@@ -283,8 +284,24 @@
       o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + dur + 0.02);
     } catch (e) { /* audio unavailable */ }
   }
+  /* a short 'bloop': a sine that slides quickly upwards, plus a tiny higher pop – sounds like a bubble */
+  function bubble() {
+    if (load().muted) return;
+    try {
+      actx = actx || new (window.AudioContext || window.webkitAudioContext)();
+      if (actx.state === 'suspended') actx.resume();
+      var t = actx.currentTime;
+      [[320, 980, 0.075, 0.16, 0], [900, 1500, 0.045, 0.06, 0.05]].forEach(function (x) {
+        var o = actx.createOscillator(), g = actx.createGain();
+        o.type = 'sine'; o.frequency.setValueAtTime(x[0], t + x[4]); o.frequency.exponentialRampToValueAtTime(x[1], t + x[4] + x[2]);
+        g.gain.setValueAtTime(0.0001, t + x[4]); g.gain.exponentialRampToValueAtTime(x[3], t + x[4] + 0.012);
+        g.gain.exponentialRampToValueAtTime(0.0001, t + x[4] + x[2] + 0.05);
+        o.connect(g); g.connect(actx.destination); o.start(t + x[4]); o.stop(t + x[4] + x[2] + 0.07);
+      });
+    } catch (e) { /* audio unavailable */ }
+  }
   var sfx = {
-    pick: function () { tone(540, 0.07, 'triangle', 0.07); },
+    pick: function () { bubble(); },
     bad: function () { tone(170, 0.14, 'square', 0.035); },
     undo: function () { tone(440, 0.08, 'triangle'); tone(330, 0.1, 'triangle', 0.06, 0.07); },
     match: function () { tone(660, 0.1); tone(880, 0.11, 'sine', 0.07, 0.08); tone(1175, 0.16, 'sine', 0.06, 0.16); },
@@ -393,6 +410,7 @@
     if (current === 'game' && name !== 'game' && G && G.mode === 'battle' && BT && BT.started && !BT.ended && G.status === 'playing') { G.status = 'lost'; battleFinish({ time: Math.round(elapsed()), lost: true, quit: true }); }
     document.querySelectorAll('.screen').forEach(function (s) { s.classList.remove('active', 'enter'); });
     var scr = $('#screen-' + name); scr.classList.add('active');
+    document.body.setAttribute('data-screen', name);   // shows the top-right Home button on the other pages
     if (name !== 'game') { void scr.offsetWidth; scr.classList.add('enter'); }   // page fades in; its cards rise in one after another
     if (name !== 'game') mus.boss = false;
     setTimeout(musicUpdate, 0);   // the right track for this page / round
@@ -659,7 +677,7 @@
   function loadDrawBank() {   // the question bank (with its pictures) is only downloaded when Draw It! is opened
     if (DQ.length) return Promise.resolve();
     if (!dqLoading) dqLoading = new Promise(function (res, rej) {
-      var sc = document.createElement('script'); sc.src = 'js/drawq.js?v=p9';
+      var sc = document.createElement('script'); sc.src = 'js/drawq.js?v=p10';
       sc.onload = function () { DQ = window.DRAWQ.qs; DW.setBank(window.DRAWQ); res(); };
       sc.onerror = function () { dqLoading = null; sc.remove(); rej(new Error('bank')); };
       document.head.appendChild(sc);
@@ -998,6 +1016,36 @@
     $('#lab-chip').innerHTML = coinHtml(coinsNow()) + '<span>' + (n < LB.RENO.length ? 'My lab · ' + n + '/' + LB.RENO.length + ' renovated' : 'My lab · Shop') + '</span>' + ICON.back.replace('<svg', '<svg class="chev"');
   }
 
+  /* small picture of each shop item (power-ups use their own icons) */
+  var ITEM_ICO = {
+    trash: ICON.broom,
+    boxes: '<path d="M3 8l9-4 9 4v9l-9 4-9-4z"/><path d="M3 8l9 4 9-4M12 12v9"/>',
+    bulb: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>',
+    benches: '<rect x="3" y="11" width="13" height="8" rx="2"/><path d="M6 11V9a2 2 0 0 1 2-2h3M19 3v4M17 5h4M20 11v3M18.5 12.5h3"/>',
+    stools: '<rect x="4" y="4" width="16" height="3" rx="1"/><path d="M7 7l-2 14M17 7l2 14M8 14h8"/>',
+    cabinet: '<rect x="4" y="3" width="16" height="18" rx="1"/><path d="M12 3v18M10 11v2M14 11v2"/>',
+    rack: '<path d="M5 3v18M19 3v18M5 7h14M5 12h14M5 17h14"/>',
+    taps: '<path d="M4 8h8a3 3 0 0 1 3 3v2M8 8V5M5 5h6"/><path d="M15 16c-1 1.5-1.5 2.3-1.5 3a1.5 1.5 0 0 0 3 0c0-.7-.5-1.5-1.5-3z"/>',
+    window: '<rect x="4" y="3" width="16" height="18" rx="1"/><path d="M12 3v18M4 12h16"/>',
+    walls: ICON.paint,
+    plant: '<path d="M7 14h10l-1.5 7h-7z"/><path d="M12 14V8M12 9c0-3 2-5 5-5 0 3-2 5-5 5zM12 11c0-2.5-1.8-4-4.5-4 0 2.5 1.8 4 4.5 4z"/>',
+    safety: '<path d="M2 10a2.5 2.5 0 0 1 2.5-2.5h15A2.5 2.5 0 0 1 22 10v3a3 3 0 0 1-3 3h-2.5l-2-2h-5l-2 2H5a3 3 0 0 1-3-3z"/><path d="M12 9.5v3"/>',
+    clock: ICON.clock,
+    poster: '<rect x="3" y="4" width="18" height="16" rx="1"/><path d="M6 8h2M16 8h2M6 11h12M6 14h12M8 17h8"/>',
+    beakers: '<path d="M5 3h9M6 3v16a2 2 0 0 0 2 2h3a2 2 0 0 0 2-2V3M6 12h7M16 9h3v10a2 2 0 0 1-2 2h-1"/>',
+    model: '<circle cx="6" cy="7" r="2.5"/><circle cx="18" cy="7" r="2.5"/><circle cx="12" cy="17" r="3"/><path d="M8 8.5l2.5 6M16 8.5l-2.5 6M8.5 7h7"/>',
+    burner: '<path d="M12 3c2 3 4 4.5 4 7a4 4 0 0 1-8 0c0-1.5 1-2.5 1.5-3.5.5 1.5 1.5 2 2.5 2 0-2-1-3.5 0-5.5z"/><path d="M10 14v4M14 14v4M6 21h12M8 18h8"/>',
+    microscope: '<path d="M6 21h12M9 21v-2h6M13 19a6 6 0 0 0 5-6"/><path d="M8 3l4 1.2-2.6 8.2-4-1.2z"/><path d="M10 12.5l.8 3"/>',
+    distill: '<circle cx="7" cy="15" r="5"/><path d="M7 10V5M5 5h4M8.5 7.5L21 13M19 12l-1 2.5M5 15h4"/>',
+    'up-bench': '<path d="M2 9h20v3H2zM4 12v9M20 12v9M4 16h16"/>',
+    'up-light': '<rect x="4" y="3" width="16" height="5" rx="1"/><path d="M12 8v2M7 12l-1.5 3M12 12v3.5M17 12l1.5 3"/>',
+    'up-floor': '<rect x="3" y="3" width="18" height="18"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>'
+  };
+  function itemIco(id) {
+    var d = ITEM_ICO[id]; if (!d) return '';
+    return '<span class="sr-pu sr-item">' + (d.indexOf('<svg') === 0 ? d : svgI(d)) + '</span>';
+  }
+
   /* --- the Lab screen --- */
   var labTab = null;
   function renderLab(flash) {
@@ -1009,7 +1057,7 @@
     }).join('');
     view.innerHTML = LB.svg(b, labSky, { sparkle: done, label: 'Your lab, ' + n + ' of ' + LB.RENO.length + ' jobs done' }) + spots;
     $('#lab-head').innerHTML = '<button class="lab-back" data-go="home" aria-label="Back">' + ICON.back + '</button><div class="lab-h"><b>My lab</b><small>' +
-      (done ? 'Renovated! Decorate it in the shop' : n + '/' + LB.RENO.length + ' renovated · tap a job to fix it') + '</small></div><span class="lab-pill coins">' + coinHtml(coinsNow()) + '</span>';
+      (done ? 'Renovated! Decorate it in the shop' : n + '/' + LB.RENO.length + ' renovated · tap a job to fix it') + '</small></div><span class="lab-pill coins">' + coinHtml(coinsNow()) + '</span><button class="home-fab in-lab" data-go="home" aria-label="Home">' + ICON.home + '</button>';
     if (flash) { view.classList.remove('flash'); void view.offsetWidth; view.classList.add('flash'); }
     if (!labTab) labTab = done ? 'deco' : 'reno';
     var tabs = [['reno', 'Renovate'], ['deco', 'Decorate'], ['up', 'Upgrades'], ['power', 'Power-ups']];
@@ -1023,16 +1071,16 @@
         (typeof ownedTxt === 'string' ? '<span class="sr-have">' + ownedTxt + '</span>' : '') + '</div>');
     }
     if (labTab === 'reno') {
-      LB.RENO.forEach(function (r) { row(r.id, r.name, 'Basic renovation', r.cost, b.fix[r.id] ? true : null, 'fix'); });
+      LB.RENO.forEach(function (r) { row(r.id, itemIco(r.id) + r.name, 'Basic renovation', r.cost, b.fix[r.id] ? true : null, 'fix'); });
     } else if (labTab === 'deco') {
       if (!done) rows.push('<p class="shop-note">' + ICON.lock + ' Finish the basic renovation first (' + n + '/' + LB.RENO.length + ' jobs done). Then the shop opens for apparatus and decorations.</p>');
-      LB.DECO.forEach(function (r) { row(r.id, r.name, r.kind, r.cost, b.deco[r.id] ? true : null, 'deco', !done); });
+      LB.DECO.forEach(function (r) { row(r.id, itemIco(r.id) + r.name, r.kind, r.cost, b.deco[r.id] ? true : null, 'deco', !done); });
     } else if (labTab === 'up') {
       if (!done) rows.push('<p class="shop-note">' + ICON.lock + ' Upgrades open after the basic renovation.</p>');
       LB.UP.forEach(function (r) {
         var lv = b.up[r.id] || 0;
-        if (lv >= r.levels.length) row(r.id, r.levels[lv - 1].name, r.name + ' · max level', 0, true, 'up');
-        else row(r.id, r.levels[lv].name, r.name + ' · level ' + (lv + 1) + ' of ' + r.levels.length, r.levels[lv].cost, null, 'up', !done);
+        if (lv >= r.levels.length) row(r.id, itemIco('up-' + r.id) + r.levels[lv - 1].name, r.name + ' · max level', 0, true, 'up');
+        else row(r.id, itemIco('up-' + r.id) + r.levels[lv].name, r.name + ' · level ' + (lv + 1) + ' of ' + r.levels.length, r.levels[lv].cost, null, 'up', !done);
       });
     } else {
       rows.push('<p class="shop-note">Power-ups are bought with coins only and never add time or take away points. Use them from the bar above Undo, Hint and Shuffle (not in Battle).</p>');
@@ -1960,10 +2008,11 @@
     }
     sfx.win(); $('#toast').classList.remove('show');
     var big = b.mol.a.length > 16;
-    var m = openModal('<div class="eyebrow">Boss · ' + G.cfg.label + '</div><h2>Name its functional groups</h2>' +
-      '<p class="boss-sub">You have 5 tries. Tick <b>every</b> functional group in this molecule (' + D.fmt(b.formula.replace(/(\d+)/g, '_{$1}')) + '), then Submit.</p>' +
+    var need = b.groups.length;
+    var m = openModal('<div class="eyebrow">Boss · ' + G.cfg.label + '</div><h2>Name its ' + need + ' functional group' + (need > 1 ? 's' : '') + '</h2>' +
+      '<p class="boss-sub">This molecule (' + D.fmt(b.formula.replace(/(\d+)/g, '_{$1}')) + ') has <b>' + need + ' functional group' + (need > 1 ? 's' : '') + '</b>. Tick ' + (need > 1 ? 'all ' + need : 'it') + ', then Submit. You have 5 tries.</p>' +
       '<div class="mol-box boss-mol">' + MV.svg(b.mol, { width: 340, height: big ? 196 : 170, maxBond: big ? 28 : 42, title: 'Boss molecule' }) + '</div>' +
-      '<div class="boss-stat"><span id="boss-time">0:00</span><span>Tries left <b id="boss-tries">' + MAX_TRIES + '/' + MAX_TRIES + '</b></span><span>Bonus <b id="boss-bonus">+' + base + '</b></span></div>' +
+      '<div class="boss-stat"><span id="boss-time">0:00</span><span>Ticked <b id="boss-picked">0/' + need + '</b></span><span>Tries left <b id="boss-tries">' + MAX_TRIES + '/' + MAX_TRIES + '</b></span><span>Bonus <b id="boss-bonus">+' + base + '</b></span></div>' +
       '<div class="chips" id="boss-chips">' + Q.BOSS_GROUPS.map(function (g) {
         var sr = Q.SERIES[g]; return '<button class="chip" data-g="' + g + '"><b>' + sr.name + '</b><small>' + D.fmt(sr.fg) + '</small></button>'; }).join('') + '</div>' +
       '<p class="q-feedback hidden" id="boss-msg"></p>', [
@@ -1980,6 +2029,8 @@
       var c = e.target.closest('.chip'); if (!c || finished) return;
       var g = c.getAttribute('data-g'); picked[g] = !picked[g];
       c.classList.toggle('on', picked[g]); c.classList.remove('bad'); sfx.pick();
+      var nOn = Object.keys(picked).filter(function (k) { return picked[k]; }).length, pk = $('#boss-picked', m);
+      pk.textContent = nOn + '/' + need; pk.classList.toggle('full', nOn === need); pk.classList.toggle('over', nOn > need);
     });
     function submit() {
       if (finished) return;
@@ -2267,6 +2318,7 @@
 
   fillIcons();
   $('#btn-pause').innerHTML = ICON.pause;
+  $('#home-fab').innerHTML = ICON.home;
   show('home');
   refreshWeather();
   // Firebase loads only for players who signed in before, or when someone presses "Sign in"
