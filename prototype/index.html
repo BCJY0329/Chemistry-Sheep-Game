@@ -38,20 +38,34 @@
     </div>
   </div>
   <script>
-    /* loading screen: a random tip, then fade out once the game has loaded and at least 1.5 s have passed */
+    /* loading screen: plays when the game opens, and again when the player comes back to it after 30 s or more away
+       (not in the middle of a round). Fades out once the game has loaded and at least 1.5 s have passed. */
     (function () {
       var tips = ['Alkanes have only C–C single bonds: C<sub>n</sub>H<sub>2n+2</sub>.', 'Alkenes have a C=C double bond: C<sub>n</sub>H<sub>2n</sub>.',
         'An aldehyde has its C=O at the end of the chain; a ketone has it in the middle.', 'Esters have –COO– between two carbon parts.',
         'Isomers have the same molecular formula but a different structure.', 'A primary amine has –NH<sub>2</sub> joined to one carbon.',
         'Carboxylic acids have –COOH: a C=O and an –OH on the same carbon.'];
-      document.getElementById('sp-tip').innerHTML = 'Tip: ' + tips[Math.floor(Math.random() * tips.length)];
-      var t0 = Date.now(), MIN = 1500;
-      function hide() {
-        var sp = document.getElementById('splash'); if (!sp) return;
-        sp.classList.add('out'); setTimeout(function () { sp.remove(); }, 450);
+      var MIN = 1500, AWAY = 30000, tpl = document.getElementById('splash').outerHTML, loaded = false, waiting = [];
+      function tip(sp) { sp.querySelector('#sp-tip').innerHTML = 'Tip: ' + tips[Math.floor(Math.random() * tips.length)]; }
+      function play(sp) {
+        tip(sp);
+        var t0 = Date.now(), gone = false;
+        function hide() {
+          if (gone) return; gone = true;
+          sp.classList.add('out'); setTimeout(function () { sp.remove(); }, 450);
+        }
+        if (loaded) setTimeout(hide, MIN); else waiting.push(function () { setTimeout(hide, Math.max(0, MIN - (Date.now() - t0))); });
+        setTimeout(hide, 6000);   // never stay longer than 6 s, even if something is slow to load
       }
-      window.addEventListener('load', function () { setTimeout(hide, Math.max(0, MIN - (Date.now() - t0))); });
-      setTimeout(hide, 6000);   // never stay longer than 6 s, even if something is slow to load
+      play(document.getElementById('splash'));
+      window.addEventListener('load', function () { loaded = true; waiting.forEach(function (f) { f(); }); waiting = []; });
+      var hiddenAt = 0;
+      document.addEventListener('visibilitychange', function () {
+        if (document.hidden) { hiddenAt = Date.now(); return; }
+        if (!hiddenAt || Date.now() - hiddenAt < AWAY || document.getElementById('splash') || document.body.classList.contains('in-game')) return;
+        var box = document.createElement('div'); box.innerHTML = tpl;
+        var sp = box.firstElementChild; document.body.appendChild(sp); play(sp);
+      });
     })();
   </script>
 
