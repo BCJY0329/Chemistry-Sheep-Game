@@ -25,7 +25,7 @@
   --fg: #3d5fb0;   --fg-bg: #dfe6f7;   --fg-dk: #2a4485;
   --gf: #a8581a;   --gf-bg: #f6e3d3;   --gf-dk: #7a3f12;
   --ex: #4f7d22;   --ex-bg: #e3efd6;   --ex-dk: #385a17;
-  --pixel-font: "Pixelify Sans", "Nunito", sans-serif;   /* chunky titles */
+  --pixel-font: "Lilita One", "Nunito", sans-serif;   /* chunky game-style titles */
   --mono-font: "IBM Plex Mono", ui-monospace, "Courier New", monospace;   /* small labels */
   --ui-font: "Nunito", "Segoe UI", Roboto, Arial, sans-serif;
   --card-font: var(--ui-font);
@@ -732,13 +732,13 @@ body.in-game .tabbar { display: none; }
 
 @media (prefers-reduced-motion: reduce) { #splash *, #splash.go * { animation: none !important; } #splash .sp-liq { transform: translateY(62px); } #splash .sp-wave { transform: translateY(56px); } #splash .sp-bar i { width: 100%; } }
 
-/* ---------- Pixel lab notebook: display + label fonts (bundled, SIL OFL: see fonts/) ---------- */
-@font-face { font-family: "Pixelify Sans"; src: url("../fonts/pixelify-sans-700.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
+/* ---------- Lab notebook look: game title font + label font (bundled, SIL OFL: see fonts/) ---------- */
+@font-face { font-family: "Lilita One"; src: url("../fonts/lilita-one-400.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
 @font-face { font-family: "IBM Plex Mono"; src: url("../fonts/ibm-plex-mono-600.woff2") format("woff2"); font-weight: 400 900; font-display: swap; }
 
 /* chunky pixel titles */
 .home-title h1, .page-title h2, .modal h2, .sp-title, .boss-intro .bi-word, .snap-mission h2, .discovery h2, .bt-wait h2, .bt-vs h2, .draw-result h2, .g-title b, .rec-card h2 {
-  font-family: var(--pixel-font); font-weight: 700; letter-spacing: .01em; }
+  font-family: var(--pixel-font); font-weight: 400; letter-spacing: .02em; }
 .home-title h1 { font-size: 30px; } .page-title h2 { font-size: 26px; } .modal h2 { font-size: 26px; } .sp-title { font-size: 42px; }
 /* typewriter labels */
 .eyebrow, .sp-sub, .rk-modes button, .seg button, .stat small, .result-grid small, .rec-stats small, .badge-new, .hud-q, .draw-forms small, .pm, .sr-have, .lab-pill, .pu em, .slot .num, .tut-dots + small, .bi-sub {
@@ -767,7 +767,7 @@ body.in-game .tabbar { display: none; }
 
 /* buttons: square-edged with a darker base, primary gets a small pixel arrow feel */
 .btn, .btn-main, .daily .go, .snapcard .go { border-radius: 6px; }
-.btn-main { font-family: var(--pixel-font); font-weight: 700; letter-spacing: .02em; }
+.btn-main { font-family: var(--pixel-font); font-weight: 400; letter-spacing: .04em; font-size: 19px; }
 /* bottom bar: square gold chip on the active tab */
 .tabbar button .ico { border-radius: 6px; }
 .modal .big-icon { border-radius: 8px; }

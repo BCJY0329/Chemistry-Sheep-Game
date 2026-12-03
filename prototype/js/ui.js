@@ -293,6 +293,58 @@
     lose: function () { [392, 330, 262].forEach(function (f, i) { tone(f, 0.22, 'sawtooth', 0.04, i * 0.16); }); }
   };
 
+  /* ---------------- Background music ----------------
+     calm: home and every other page, Beginner, Easy (and practice) · medium: Medium · hard: Hard · intense: Extreme and Battle.
+     The tracks were levelled to the same loudness (-18 LUFS) when they were added, and play at MUSIC_VOL through a gain
+     node (iPhones ignore an audio element's own volume). Tracks crossfade; music waits for the first tap (browsers block
+     sound before that), pauses when the app is in the background, and has its own on/off switch in Settings. */
+  var MUSIC = { calm: 'music/calm.mp3', medium: 'music/medium.mp3', hard: 'music/hard.mp3', intense: 'music/intense.mp3' };
+  var MUSIC_VOL = 0.42, MUSIC_FADE = 0.8;
+  var mus = { key: null, cur: null, tapped: false };
+  function musicTrack() {
+    if (current === 'battle') return 'intense';
+    if (current === 'game' && G) {
+      var m = G.mode;
+      if (m === 'battle' || m === 'extreme') return 'intense';
+      if (m === 'hard') return 'hard';
+      if (m === 'medium') return 'medium';
+    }
+    return 'calm';
+  }
+  function musicCtx() {
+    try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { actx = null; }
+    if (actx && actx.state === 'suspended') actx.resume().catch(function () {});
+    return actx;
+  }
+  function musicFade(p, to, done) {   // p = { el, gain }
+    var ctx = actx, t0 = Date.now(), from = p.gain ? p.gain.gain.value : p.el.volume;
+    if (p.timer) clearInterval(p.timer);
+    p.timer = setInterval(function () {
+      var k = Math.min(1, (Date.now() - t0) / (MUSIC_FADE * 1000)), v = from + (to - from) * k;
+      if (p.gain && ctx) p.gain.gain.value = v; else p.el.volume = Math.max(0, Math.min(1, v));
+      if (k >= 1) { clearInterval(p.timer); p.timer = null; if (done) done(); }
+    }, 50);
+  }
+  function musicStop(p) { if (!p) return; musicFade(p, 0, function () { p.el.pause(); if (p.src) { try { p.src.disconnect(); } catch (e) {} } p.el.removeAttribute('src'); p.el.load(); }); }
+  function musicUpdate() {
+    var s = load(), want = s.musicOff || document.hidden || !mus.tapped ? null : musicTrack();
+    if (want === mus.key) { if (mus.cur && mus.cur.el.paused) mus.cur.el.play().catch(function () {}); return; }
+    musicStop(mus.cur); mus.cur = null; mus.key = want;
+    if (!want) return;
+    var el = new Audio(MUSIC[want]); el.loop = true; el.preload = 'auto';
+    var p = { el: el }, ctx = musicCtx();
+    if (ctx && ctx.createMediaElementSource) {
+      try { p.src = ctx.createMediaElementSource(el); p.gain = ctx.createGain(); p.gain.gain.value = 0; p.src.connect(p.gain); p.gain.connect(ctx.destination); }
+      catch (e) { p.src = p.gain = null; }
+    }
+    if (!p.gain) el.volume = 0;
+    mus.cur = p;
+    el.play().then(function () { musicFade(p, MUSIC_VOL); }, function () { /* not allowed yet: tried again on the next tap */ if (mus.cur === p) { mus.cur = null; mus.key = null; } });
+  }
+  function musicFirstTap() { if (mus.tapped) return; mus.tapped = true; musicUpdate(); }
+  ['pointerdown', 'keydown', 'touchend'].forEach(function (ev) { document.addEventListener(ev, function () { if (!mus.tapped) musicFirstTap(); else if (!mus.key && !load().musicOff) musicUpdate(); }, true); });
+  document.addEventListener('visibilitychange', musicUpdate);
+
   /* ---------------- Scenes: wall, window (live sky) and bench ---------------- */
   function weatherCache() {
     var w = load().weather;
@@ -341,6 +393,7 @@
     document.querySelectorAll('.screen').forEach(function (s) { s.classList.remove('active', 'enter'); });
     var scr = $('#screen-' + name); scr.classList.add('active');
     if (name !== 'game') { void scr.offsetWidth; scr.classList.add('enter'); }   // page fades in; its cards rise in one after another
+    setTimeout(musicUpdate, 0);   // the right track for this page / round
     current = name;
     document.body.classList.toggle('in-game', name === 'game');
     document.querySelectorAll('#tabbar [data-go]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-go') === (name === 'snap' || name === 'draw' || name === 'lab' ? 'home' : name)); });
@@ -604,7 +657,7 @@
   function loadDrawBank() {   // the question bank (with its pictures) is only downloaded when Draw It! is opened
     if (DQ.length) return Promise.resolve();
     if (!dqLoading) dqLoading = new Promise(function (res, rej) {
-      var sc = document.createElement('script'); sc.src = 'js/drawq.js?v=p7';
+      var sc = document.createElement('script'); sc.src = 'js/drawq.js?v=p8';
       sc.onload = function () { DQ = window.DRAWQ.qs; DW.setBank(window.DRAWQ); res(); };
       sc.onerror = function () { dqLoading = null; sc.remove(); rej(new Error('bank')); };
       document.head.appendChild(sc);
@@ -1110,11 +1163,13 @@
         '<button class="btn small" id="btn-signin">' + GOOGLE_G + ' Sign in with Google</button>';
     var m = openModal(bigIcon('gear') + '<h2>Settings</h2><div class="set-list">' + acct +
       '<div class="set-row">' + ico('sound') + '<div><b>Sound</b><small>Game sound effects</small></div><button class="switch' + (s.muted ? '' : ' on') + '" id="sw-sound" aria-label="Sound"></button></div>' +
+      '<div class="set-row">' + ico('sound') + '<div><b>Music</b><small>Background music</small></div><button class="switch' + (s.musicOff ? '' : ' on') + '" id="sw-music" aria-label="Music"></button></div>' +
       '<div class="set-row">' + ico('sun') + '<div><b>Real weather in the window</b><small id="wx-desc">' + weatherDesc() + '</small></div><button class="switch' + (s.weather.on ? ' on' : '') + '" id="sw-wx" aria-label="Real weather"></button></div>' +
       (s.weather.on ? '<button class="btn small alt" id="wx-city">' + ico('pin') + ' Change location</button>' : '') +
       (inst ? '<button class="btn small" id="btn-install">Install app on this phone</button>' : '') +
       '</div>', [{ label: 'Done' }]);
     $('#sw-sound', m).addEventListener('click', function () { s.muted = !s.muted; save(); this.classList.toggle('on', !s.muted); sfx.pick(); });
+    $('#sw-music', m).addEventListener('click', function () { s.musicOff = !s.musicOff; save(); this.classList.toggle('on', !s.musicOff); musicUpdate(); });
     $('#sw-wx', m).addEventListener('click', function () {
       if (s.weather.on) { s.weather.on = false; save(); paintScenes(); openSettings(); toast('Window follows the clock again'); }
       else askWeather();
@@ -1251,7 +1306,11 @@
      ===================================================================== */
   var RK = { cat: 'mine', comp: 'normal', mode: null, cache: {} };
   var RK_TTL = 60000;
-  function rkMode() { return RK.comp === 'battle' ? 'battle' : (RK.mode || (MODE_ORDER.indexOf(load().lastMode) >= 0 ? load().lastMode : 'easy')); }
+  function rkMode() {
+    if (RK.comp === 'battle') return 'battle';
+    if (RK.cat === 'cls') return 'overall';   // class ranking for normal games: every difficulty added together
+    return RK.mode || (MODE_ORDER.indexOf(load().lastMode) >= 0 ? load().lastMode : 'easy');
+  }
   function me2() { var u = C && C.user(), pf = load().profile || {}; return { uid: u ? u.uid : null, cls: (pf.className || '').toUpperCase(), name: pf.username || '' }; }
   function renderRecords() {
     var box = $('#records'); box.innerHTML = '';
@@ -1261,7 +1320,7 @@
     var mode = rkMode();
     var sel = '<div class="rk-sel"><div class="seg rk-comp">' + [['normal', 'Normal game'], ['battle', 'Real-Time Battle']].map(function (c) {
       return '<button class="' + (RK.comp === c[0] ? 'on' : '') + '" data-rkcomp="' + c[0] + '">' + c[1] + '</button>'; }).join('') + '</div>' +
-      (RK.comp === 'normal' ? '<div class="rk-modes" role="tablist">' + MODE_ORDER.map(function (m) {
+      (RK.comp === 'normal' && RK.cat === 'ind' ? '<div class="rk-modes" role="tablist">' + MODE_ORDER.map(function (m) {
         return '<button role="tab" class="' + (mode === m ? 'on' : '') + '" data-rkmode="' + m + '">' + E.MODES[m].label + '</button>'; }).join('') + '</div>' : '') + '</div>';
     box.appendChild(el(sel));
     var area = el('<div class="rec-card rk-board" id="rk-board"></div>'); box.appendChild(area);
@@ -1281,13 +1340,15 @@
     if (hit) drawBoard(mode, hit.rows, hit.at, true); else area.innerHTML = '<div class="rk-state"><div class="spinner"></div><p>Loading the ' + boardName(mode) + ' ranking…</p></div>';
     if (!C || location.protocol === 'file:') { area.innerHTML = rkError('Online rankings only work on the online version of the game.'); return; }
     if (!navigator.onLine) { if (!hit) area.innerHTML = rkError('You\'re offline. Connect to the internet to see the rankings.'); return; }
-    C.fetchRanks(mode).then(function (rows) {
+    (mode === 'overall' ? Promise.all(MODE_ORDER.map(function (m) {   // all five difficulties together
+      var h = RK.cache[m]; return h && !force && Date.now() - h.at < RK_TTL ? h.rows : C.fetchRanks(m).then(function (r) { RK.cache[m] = { rows: r, at: Date.now() }; return r; });
+    })).then(function (lists) { return [].concat.apply([], lists); }) : C.fetchRanks(mode)).then(function (rows) {
       RK.cache[mode] = { rows: rows, at: Date.now() };
       if (rkMode() === mode && current === 'records') drawBoard(mode, rows, Date.now());
     }).catch(function (e) { if (rkMode() === mode && $('#rk-board')) $('#rk-board').innerHTML = rkError(C.explain(e)); });
   }
   function rkError(msg) { return '<div class="rk-state">' + bigIcon('trophy', true) + '<p>' + msg + '</p><button class="btn alt" data-rkretry="1">Try again</button></div>'; }
-  function boardName(mode) { return mode === 'battle' ? 'Real-Time Battle' : E.MODES[mode].label; }
+  function boardName(mode) { return mode === 'battle' ? 'Real-Time Battle' : mode === 'overall' ? 'All modes' : E.MODES[mode].label; }
   function avatar(name) {
     var h = 0; for (var i = 0; i < name.length; i++) h = (h * 31 + name.charCodeAt(i)) % 360;
     return '<span class="rk-av" style="background:hsl(' + h + ',55%,86%);color:hsl(' + h + ',45%,30%)">' + esc((name || '?').charAt(0).toUpperCase()) + '</span>';
@@ -1342,6 +1403,28 @@
         if (signedIn && mine < 0) html += '<p class="rk-note">You\'re not on this ranking yet – finish ' + (mode === 'battle' ? 'a Real-Time Battle by clearing the board first' : 'a ' + boardName(mode) + ' round') + ' while signed in.</p>';
         html += '<p class="rk-note">' + (mode === 'battle' ? 'Ranked by the fastest time to clear a battle board (best score breaks ties).' : 'Ranked 50/50 on best time and best score: each player\'s best time and best score are compared with the top ones here. They can come from different rounds.') + '</p>';
       }
+    } else if (mode === 'overall') {
+      /* Class ranking (normal games): total score of every finished round by the class, all five difficulties added together */
+      var tc = {}, mc = who.cls;
+      rows.forEach(function (r) {
+        var k = (r.cls || '').toUpperCase(); if (!k || !(r.rounds > 0)) return;
+        var c = tc[k] || (tc[k] = { cls: k, score: 0, rounds: 0, uids: {} });
+        c.score += r.totalScore || 0; c.rounds += r.rounds; c.uids[r.uid] = 1;
+      });
+      var tl = Object.keys(tc).map(function (k) { var c = tc[k]; c.n = Object.keys(c.uids).length; return c; })
+        .sort(function (a, b) { return b.score - a.score || a.cls.localeCompare(b.cls); });
+      if (!tl.length) html = '<div class="rk-state">' + bigIcon('learn') + '<p>No class is on the ranking yet.</p></div>';
+      else html = '<table class="rk-table cls"><thead><tr><th>#</th><th>Class</th><th>Total score</th><th>Rounds</th></tr></thead><tbody>' +
+        tl.slice(0, 20).map(function (c, i) {
+          return '<tr class="' + (c.cls === mc ? 'me' : '') + '"><td>' + medal(i) + '</td><td><b>' + esc(c.cls) + (c.cls === mc ? ' <em>yours</em>' : '') + '</b><small>' + c.n + ' student' + (c.n > 1 ? 's' : '') + '</small></td>' +
+            '<td>' + c.score.toLocaleString() + '</td><td>' + c.rounds + '</td></tr>';
+        }).join('') + '</tbody></table>';
+      var myPos = -1; tl.forEach(function (c, i) { if (c.cls === mc) myPos = i; });
+      if (mc && myPos >= 20) html += '<p class="rk-note">Your class <b>' + esc(mc) + '</b> is #' + (myPos + 1) + ' with ' + tl[myPos].score.toLocaleString() + ' points.</p>';
+      else if (mc && myPos < 0) html += '<p class="rk-note">Your class <b>' + esc(mc) + '</b> has no finished rounds on the ranking yet.</p>';
+      html += '<details class="rk-how"><summary>How are classes ranked?</summary><ul>' +
+        '<li>Every finished round by every student in the class counts, in all five modes (Beginner to Extreme), all-time.</li>' +
+        '<li><b>Total score</b> = all those round scores added together. The class with the highest total is #1.</li></ul></details>';
     } else {
       var rc = rankClasses(rows), top = rc.ranked.slice(0, 20), mineCls = who.cls;
       if (!top.length) html = '<div class="rk-state">' + bigIcon('learn') + '<p>No class is on the ' + boardName(mode) + ' ranking yet.</p></div>';
