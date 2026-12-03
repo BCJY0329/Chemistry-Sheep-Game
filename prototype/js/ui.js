@@ -285,8 +285,10 @@
     } catch (e) { /* audio unavailable */ }
   }
   /* a short 'bloop': a sine that slides quickly upwards, plus a tiny higher pop – sounds like a bubble */
+  var lastBubble = 0;
   function bubble() {
-    if (load().muted) return;
+    if (load().muted || Date.now() - lastBubble < 80) return;
+    lastBubble = Date.now();
     try {
       actx = actx || new (window.AudioContext || window.webkitAudioContext)();
       if (actx.state === 'suspended') actx.resume();
@@ -300,6 +302,12 @@
       });
     } catch (e) { /* audio unavailable */ }
   }
+  /* every button makes the bubble sound when pressed (buttons whose own code also plays it still only make one) */
+  var TAPPABLE = 'button:not(:disabled), label.btn, [role="button"], [role="tab"], .lab-spot, .pjar, .tube';
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest && e.target.closest(TAPPABLE);
+    if (b && !b.closest('#splash')) bubble();
+  }, true);
   var sfx = {
     pick: function () { bubble(); },
     bad: function () { tone(170, 0.14, 'square', 0.035); },
@@ -677,7 +685,7 @@
   function loadDrawBank() {   // the question bank (with its pictures) is only downloaded when Draw It! is opened
     if (DQ.length) return Promise.resolve();
     if (!dqLoading) dqLoading = new Promise(function (res, rej) {
-      var sc = document.createElement('script'); sc.src = 'js/drawq.js?v=p10';
+      var sc = document.createElement('script'); sc.src = 'js/drawq.js?v=p11';
       sc.onload = function () { DQ = window.DRAWQ.qs; DW.setBank(window.DRAWQ); res(); };
       sc.onerror = function () { dqLoading = null; sc.remove(); rej(new Error('bank')); };
       document.head.appendChild(sc);
@@ -1601,6 +1609,7 @@
   function startGame(mode, opts) {
     opts = opts || {};
     mus.boss = false;   // a new round starts with its own music
+    ui.trayShown = [];
     var resume = opts.resume || null;
     if (!resume && (opts.daily || opts.seed == null) && !opts.skipSaved && mode !== 'battle' && mode !== 'practice') {
       var skey = opts.daily ? 'daily' : mode;
@@ -1782,18 +1791,20 @@
 
   function renderTray() {
     var list = ui.pendingTray || G.tray, tray = $('#tray'), html = '';
+    var before = ui.trayShown || [];   // only a card that has just arrived plays the drop-in animation; the others stay still
     for (var i = 0; i < G.traySize; i++) {
       var id = list[i];
       html += '<div class="slot"><span class="num">' + (i + 1) + '</span>';
       if (id != null) {
         var c = G.tiles[id].card;
-        var cls = 'tcard t-' + c.type + (ui.pendingIds && ui.pendingIds.indexOf(id) >= 0 ? ' matching' : '') + (ui.armed === id ? ' armed' : '');
+        var cls = 'tcard t-' + c.type + (ui.pendingIds && ui.pendingIds.indexOf(id) >= 0 ? ' matching' : '') + (ui.armed === id ? ' armed' : '') + (before.indexOf(id) < 0 ? ' new' : '');
         html += '<div class="' + cls + '" data-id="' + id + '"><div class="tc-lbl">' + SHORT_LABEL[c.type] + '</div><div class="tc-txt"><span class="tw">' + breakable(D.fmt(c.text)) + '</span></div></div>';
       }
       html += '</div>';
     }
     html += '<div class="tray-count"><b id="hud-tray">' + G.tray.length + '/' + G.traySize + '</b><small>IN TRAY</small></div>';
     tray.innerHTML = html;
+    ui.trayShown = list.filter(function (x) { return x != null; });
     fitStep(tray.querySelectorAll('.tc-txt'), 11);
     tray.classList.toggle('danger', G.tray.length >= G.traySize - 2 && G.status === 'playing');
   }

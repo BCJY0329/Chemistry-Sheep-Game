@@ -209,7 +209,8 @@ body.in-game .tabbar { display: none; }
 /* ---------- Tray cards (big and readable) ---------- */
 .tcard { position: absolute; inset: 2px; padding-top: 4px !important; border-radius: 5px; background: #fff; border: 1.5px solid color-mix(in srgb, var(--tc) 45%, #fff);
   box-shadow: 0 1px 3px rgba(31,64,53,.18); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; padding: 2px 2px; overflow: hidden; cursor: pointer;
-  font-family: var(--card-font); color: var(--ink); animation: drop .3s ease-out; }
+  font-family: var(--card-font); color: var(--ink); }
+.tcard.new:not(.matching) { animation: drop .3s ease-out; }   /* only the card that just arrived */
 .tcard .tc-lbl { background: var(--tc); color: #fff; border-radius: 6px; padding: 1px 8px; font-size: 9.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
 .tcard .tc-txt { flex: 1 1 auto; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden; font-weight: 800; font-size: 15px; line-height: 1.12; }
 .tcard .tc-txt .tw { display: block; text-align: center; white-space: normal; overflow-wrap: normal; word-break: keep-all; }
