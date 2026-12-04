@@ -330,13 +330,15 @@
   };
 
   /* ---------------- Background music ----------------
-     calm: home and every other page, Beginner, Easy (and practice) · medium: Medium · hard: Hard · intense: Extreme and Battle.
-     The tracks were levelled to the same loudness (-18 LUFS) when they were added, and play at MUSIC_VOL through a gain
-     node (iPhones ignore an audio element's own volume). Tracks crossfade; music waits for the first tap (browsers block
-     sound before that), pauses when the app is in the background, and has its own on/off switch in Settings. */
+     calm: home and every other page, Beginner, Easy (and practice) · medium: Medium · hard: Hard · intense: Extreme, Battle and boss.
+     Played with the Web Audio API (decoded into a buffer and looped), not an <audio> element: phones show a media-player
+     notification / lock-screen controls for <audio>, but not for Web Audio. The tracks were levelled to the same loudness
+     (-18 LUFS) when they were added and play at MUSIC_VOL. Tracks crossfade; music waits for the first tap (browsers block
+     sound before that), pauses when the app goes into the background and carries on when it comes back, and has its own
+     on/off switch in Settings. To save memory a track is kept as one channel at 22 kHz, and at most 2 tracks stay decoded. */
   var MUSIC = { calm: 'music/calm.mp3', medium: 'music/medium.mp3', hard: 'music/hard.mp3', intense: 'music/intense.mp3' };
   var MUSIC_VOL = 0.42, MUSIC_FADE = 0.8;
-  var mus = { key: null, cur: null, tapped: false, boss: false };   // boss: a boss question is on (from the intro to the end of that round)
+  var mus = { key: null, cur: null, tapped: false, boss: false, ctx: null, bufs: {}, order: [], loading: {} };
   function musicTrack() {
     if (current === 'battle') return 'intense';
     if (current === 'game' && G) {
@@ -349,49 +351,73 @@
     return 'calm';
   }
   function musicCtx() {
-    try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { actx = null; }
-    if (actx && actx.state === 'suspended') actx.resume().catch(function () {});
-    return actx;
+    if (!mus.ctx) {
+      var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+      try { mus.ctx = new AC({ sampleRate: 22050 }); } catch (e) { try { mus.ctx = new AC(); } catch (e2) { return null; } }
+      mus.out = mus.ctx.createGain(); mus.out.gain.value = MUSIC_VOL; mus.out.connect(mus.ctx.destination);
+    }
+    if (mus.ctx.state === 'suspended' && !document.hidden) mus.ctx.resume().catch(function () {});
+    return mus.ctx;
   }
-  function musicFade(p, to, done) {   // p = { el, gain }
-    var ctx = actx, t0 = Date.now(), from = p.gain ? p.gain.gain.value : p.el.volume;
-    if (p.timer) clearInterval(p.timer);
-    p.timer = setInterval(function () {
-      var k = Math.min(1, (Date.now() - t0) / (MUSIC_FADE * 1000)), v = from + (to - from) * k;
-      if (p.gain && ctx) p.gain.gain.value = v; else p.el.volume = Math.max(0, Math.min(1, v));
-      if (k >= 1) { clearInterval(p.timer); p.timer = null; if (done) done(); }
-    }, 50);
+  function musicBuffer(key) {   // fetch + decode once, keep as mono to save memory
+    if (mus.bufs[key]) return Promise.resolve(mus.bufs[key]);
+    if (mus.loading[key]) return mus.loading[key];
+    var ctx = musicCtx();
+    mus.loading[key] = fetch(MUSIC[key]).then(function (r) { if (!r.ok) throw new Error('music'); return r.arrayBuffer(); })
+      .then(function (ab) { return new Promise(function (res, rej) { ctx.decodeAudioData(ab, res, rej); }); })
+      .then(function (buf) {
+        var mono = buf;
+        if (buf.numberOfChannels > 1) {
+          mono = ctx.createBuffer(1, buf.length, buf.sampleRate);
+          var o = mono.getChannelData(0), l = buf.getChannelData(0), r = buf.getChannelData(1);
+          for (var i = 0; i < o.length; i++) o[i] = (l[i] + r[i]) * 0.5;
+        }
+        mus.bufs[key] = mono; delete mus.loading[key];
+        mus.order = mus.order.filter(function (k) { return k !== key; }); mus.order.push(key);
+        // keep at most 2 decoded tracks: drop the oldest one that is neither playing nor just loaded
+        while (mus.order.length > 2) {
+          var drop = mus.order.filter(function (k) { return k !== key && !(mus.cur && mus.cur.key === k); })[0];
+          if (!drop) break;
+          mus.order = mus.order.filter(function (k) { return k !== drop; }); delete mus.bufs[drop];
+        }
+        return mono;
+      })
+      .catch(function (e) { delete mus.loading[key]; throw e; });
+    return mus.loading[key];
   }
-  function musicStop(p, now) {
+  function musicStop(p) {
     if (!p || p.stopped) return;
-    p.stopped = true;   // once stopped, a track can never fade back in (even if it finishes loading later)
-    function kill() { if (p.timer) { clearInterval(p.timer); p.timer = null; } p.el.pause(); if (p.src) { try { p.src.disconnect(); } catch (e) {} } p.el.removeAttribute('src'); p.el.load(); }
-    // still loading, or the app is going into the background (phones freeze timers there, so a fade would never finish): stop at once
-    if (now || !p.started || document.hidden) { kill(); return; }
-    musicFade(p, 0, kill);
+    p.stopped = true;   // once stopped, a track can never come back (even if it finishes loading later)
+    if (!p.src) return;
+    var ctx = mus.ctx, t = ctx.currentTime;
+    p.gain.gain.cancelScheduledValues(t); p.gain.gain.setValueAtTime(p.gain.gain.value, t); p.gain.gain.linearRampToValueAtTime(0, t + MUSIC_FADE);
+    try { p.src.stop(t + MUSIC_FADE + 0.05); } catch (e) {}
+    setTimeout(function () { try { p.src.disconnect(); p.gain.disconnect(); } catch (e) {} }, (MUSIC_FADE + 0.3) * 1000);
   }
   function musicUpdate() {
-    var s = load(), want = s.musicOff || document.hidden || !mus.tapped ? null : musicTrack();
-    if (want === mus.key) { if (mus.cur && mus.cur.el.paused) mus.cur.el.play().catch(function () {}); return; }
-    musicStop(mus.cur, document.hidden); mus.cur = null; mus.key = want;
-    if (!want) return;
-    var el = new Audio(MUSIC[want]); el.loop = true; el.preload = 'auto';
-    var p = { el: el }, ctx = musicCtx();
-    if (ctx && ctx.createMediaElementSource) {
-      try { p.src = ctx.createMediaElementSource(el); p.gain = ctx.createGain(); p.gain.gain.value = 0; p.src.connect(p.gain); p.gain.connect(ctx.destination); }
-      catch (e) { p.src = p.gain = null; }
-    }
-    if (!p.gain) el.volume = 0;
+    var s = load(), ctx = mus.ctx;
+    if (document.hidden) { if (ctx && ctx.state === 'running') ctx.suspend().catch(function () {}); return; }   // background: pause, carry on later
+    var want = s.musicOff || !mus.tapped ? null : musicTrack();
+    if (want && musicCtx() && mus.ctx.state === 'suspended') mus.ctx.resume().catch(function () {});
+    if (want === mus.key) return;
+    musicStop(mus.cur); mus.cur = null; mus.key = want;
+    if (!want || !musicCtx()) return;
+    var p = { key: want, gain: mus.ctx.createGain() }; p.gain.gain.value = 0; p.gain.connect(mus.out);
     mus.cur = p;
-    el.play().then(function () {
-      if (p.stopped || mus.cur !== p) { musicStop(p); p.el.pause(); return; }   // the player moved on while it was loading
-      p.started = true; musicFade(p, MUSIC_VOL);
-    }, function () { /* not allowed yet: tried again on the next tap */ if (mus.cur === p) { mus.cur = null; mus.key = null; } });
+    musicBuffer(want).then(function (buf) {
+      if (p.stopped || mus.cur !== p) return;   // the player moved on while it was loading
+      var ctx = mus.ctx, t = ctx.currentTime;
+      p.src = ctx.createBufferSource(); p.src.buffer = buf; p.src.loop = true; p.src.connect(p.gain);
+      p.src.start(t); p.gain.gain.setValueAtTime(0, t); p.gain.gain.linearRampToValueAtTime(1, t + MUSIC_FADE);
+    }, function () { if (mus.cur === p) { mus.cur = null; mus.key = null; } });   // offline: no music, tried again on the next page change
   }
-  function musicFirstTap() { if (mus.tapped) return; mus.tapped = true; musicUpdate(); }
-  ['pointerdown', 'keydown', 'touchend'].forEach(function (ev) { document.addEventListener(ev, function () { if (!mus.tapped) musicFirstTap(); else if (!mus.key && !load().musicOff) musicUpdate(); }, true); });
+  function musicFirstTap() { if (mus.tapped) return; mus.tapped = true; musicCtx(); musicUpdate(); }
+  ['pointerdown', 'keydown', 'touchend'].forEach(function (ev) { document.addEventListener(ev, function () {
+    if (!mus.tapped) musicFirstTap();
+    else { if (mus.ctx && mus.ctx.state === 'suspended' && !document.hidden) mus.ctx.resume().catch(function () {}); if (!mus.key && !load().musicOff) musicUpdate(); }
+  }, true); });
   document.addEventListener('visibilitychange', musicUpdate);
-  window.addEventListener('pagehide', function () { musicStop(mus.cur, true); mus.cur = null; mus.key = null; });
+  window.addEventListener('pagehide', function () { if (mus.ctx && mus.ctx.state === 'running') mus.ctx.suspend().catch(function () {}); });
 
   /* ---------------- Scenes: wall, window (live sky) and bench ---------------- */
   function weatherCache() {
@@ -707,7 +733,7 @@
   function loadDrawBank() {   // the question bank (with its pictures) is only downloaded when Draw It! is opened
     if (DQ.length) return Promise.resolve();
     if (!dqLoading) dqLoading = new Promise(function (res, rej) {
-      var sc = document.createElement('script'); sc.src = 'js/drawq.js?v=p16';
+      var sc = document.createElement('script'); sc.src = 'js/drawq.js?v=p17';
       sc.onload = function () { DQ = window.DRAWQ.qs; DW.setBank(window.DRAWQ); res(); };
       sc.onerror = function () { dqLoading = null; sc.remove(); rej(new Error('bank')); };
       document.head.appendChild(sc);
@@ -2567,6 +2593,6 @@
     document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', function () { if (current === 'game' && G) { renderBoard(); renderTray(); } });
   }
   // expose for debugging / automated tests
-  window.ChemSheep = { battle: function () { return BT; }, snapState: function () { return snap; }, render: function () { render(); }, merge: mergeProgress, syncNow: syncNow, start: startGame, state: function () { return G; }, show: show, elapsed: elapsed, store: load, daily: dailyInfo, ui: ui,
+  window.ChemSheep = { music: function () { return { key: mus.key, playing: !!(mus.cur && mus.cur.src && !mus.cur.stopped), ctx: mus.ctx ? mus.ctx.state : 'none' }; }, battle: function () { return BT; }, snapState: function () { return snap; }, render: function () { render(); }, merge: mergeProgress, syncNow: syncNow, start: startGame, state: function () { return G; }, show: show, elapsed: elapsed, store: load, daily: dailyInfo, ui: ui,
                        reload: function () { store = null; return load(); } };
 })();
