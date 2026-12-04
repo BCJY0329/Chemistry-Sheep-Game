@@ -46,6 +46,7 @@
     check: svgI('<path d="M5 12l5 5 9-10"/>', 3), play: svgI('<path d="M7 4l13 8-13 8z" fill="currentColor"/>'),
     flask: svgI('<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/>'),
     notes: svgI('<path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"/>'),
+    close: svgI('<path d="M6 6l12 12M18 6L6 18"/>', 2.6),
     cards: svgI('<rect x="7" y="3" width="13" height="16" rx="2"/><path d="M4 7v12a2 2 0 0 0 2 2h10"/><path d="M11 9h5M11 13h3"/>'),
     trophy: svgI('<path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H4c0 3 1 5 4 5M16 6h4c0 3-1 5-4 5M12 14v4M8 21h8"/>'),
     learn: svgI('<path d="M2 9l10-5 10 5-10 5zM6 11v5c3 2 9 2 12 0v-5"/>'),
@@ -733,7 +734,7 @@
   function loadDrawBank() {   // the question bank (with its pictures) is only downloaded when Draw It! is opened
     if (DQ.length) return Promise.resolve();
     if (!dqLoading) dqLoading = new Promise(function (res, rej) {
-      var sc = document.createElement('script'); sc.src = 'js/drawq.js?v=p17';
+      var sc = document.createElement('script'); sc.src = 'js/drawq.js?v=p18';
       sc.onload = function () { DQ = window.DRAWQ.qs; DW.setBank(window.DRAWQ); res(); };
       sc.onerror = function () { dqLoading = null; sc.remove(); rej(new Error('bank')); };
       document.head.appendChild(sc);
@@ -1447,7 +1448,7 @@
       if (p.trick) html += bubbleHtml(p.trick, p.key, 'shared');
       html += '<div class="pool-grid n' + Math.min(p.ids.length, 3) + '">' + p.ids.map(function (id) {
         var s = SERIES_BY_ID[id];
-        return '<div class="pool-item"><div class="tk-series"><b>' + s.name + '</b><span class="tk-chip t-fg">' + D.fmt(s.fg) + '</span><span class="tk-chip t-gf">' + D.fmt(s.gf) + '</span></div>' +
+        return '<div class="pool-item" id="trick-' + id + '"><div class="tk-series"><b>' + s.name + '</b><span class="tk-chip t-fg">' + D.fmt(s.fg) + '</span><span class="tk-chip t-gf">' + D.fmt(s.gf) + '</span></div>' +
           (TRICK[id] ? bubbleHtml(TRICK[id], id, 'own') : '') + '</div>';
       }).join('') + '</div></section>';
       list.appendChild(el(html));
@@ -1496,12 +1497,39 @@
     }
     return shuffled(deck);
   }
+  /* --- answers for Quiz me: the right one plus 3 wrong ones, taken first from look-alike series --- */
+  var LOOKALIKE = {
+    alkane: ['alkene', 'alkyne', 'haloalkane', 'arene'], alkene: ['alkane', 'alkyne', 'arene'], alkyne: ['alkane', 'alkene', 'nitrile'],
+    alcohol: ['ether', 'carboxylic', 'aldehyde'], ether: ['alcohol', 'ester', 'ketone'],
+    ketone: ['aldehyde', 'ester', 'carboxylic'], aldehyde: ['ketone', 'carboxylic', 'alcohol'],
+    carboxylic: ['ester', 'acylchloride', 'anhydride', 'aldehyde'], ester: ['carboxylic', 'anhydride', 'ether', 'ketone'],
+    acylchloride: ['carboxylic', 'haloalkane', 'anhydride', 'amide'], anhydride: ['ester', 'carboxylic', 'acylchloride'],
+    amide: ['amine', 'nitrile', 'acylchloride', 'carboxylic'], amine: ['amide', 'nitrile', 'alcohol'],
+    haloalkane: ['acylchloride', 'alkane', 'amine'], arene: ['alkene', 'alkane', 'alkyne'], nitrile: ['amine', 'amide', 'alkyne']
+  };
+  function answerText(s, kind) {
+    if (kind === 'name') return s.name;
+    if (kind === 'fg') return D.fmt(s.fg);
+    if (kind === 'gf') return D.fmt(s.gf);
+    return D.fmt(s.ex[0][0]) + ' <small>(' + s.ex[0][1] + ')</small>';
+  }
+  function quizOptions(card) {
+    var s = card.s, kind = card.t.ans, ids = [s.id];
+    shuffled(LOOKALIKE[s.id] || []).forEach(function (id) { if (ids.length < 4) ids.push(id); });
+    shuffled(D.SERIES.map(function (x) { return x.id; })).forEach(function (id) { if (ids.length < 4 && ids.indexOf(id) < 0) ids.push(id); });
+    return shuffled(ids.map(function (id) { return { id: id, html: answerText(SERIES_BY_ID[id], kind) }; }));
+  }
+
   function renderCardsSetup() {
     var box = $('#cards-body');
     box.innerHTML = '<div class="card fc-setup"><div class="eyebrow">Flashcards</div><h3>How many cards?</h3>' +
       '<p class="small-note">Questions on all 4 parts of the 16 series: name, functional group, general formula and examples.</p>' +
       '<div class="fc-count"><button class="fc-step" id="fc-minus" aria-label="Fewer cards">−</button><output id="fc-n">' + FC.n + '</output>' +
       '<button class="fc-step" id="fc-plus" aria-label="More cards">+</button></div><small class="fc-range">' + FC_MIN + ' – ' + FC_MAX + ' cards</small>' +
+      '<h3 class="fc-how">How do you want to answer?</h3>' +
+      '<div class="fc-modes" role="radiogroup">' +
+        '<button role="radio" data-fcmode="flip"><b>' + ico('cards') + ' Flip cards</b><small>Think of the answer, flip, then say if you knew it</small></button>' +
+        '<button role="radio" data-fcmode="quiz"><b>' + ico('check') + ' Quiz me</b><small>Pick the right answer from 4 choices</small></button></div>' +
       '<button class="btn-main" id="fc-start">Start</button></div>';
     function set(v) { FC.n = Math.max(FC_MIN, Math.min(FC_MAX, v)); $('#fc-n').textContent = FC.n; $('#fc-minus').disabled = FC.n <= FC_MIN; $('#fc-plus').disabled = FC.n >= FC_MAX; }
     function holdable(btn, d) {   // tap = ±1, hold = keeps going
@@ -1512,38 +1540,104 @@
       btn.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); set(FC.n + d); } });
     }
     holdable($('#fc-minus'), -1); holdable($('#fc-plus'), 1); set(FC.n);
+    function mode(m) { FC.mode = m; box.querySelectorAll('[data-fcmode]').forEach(function (b) { var on = b.getAttribute('data-fcmode') === m; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); }
+    box.querySelectorAll('[data-fcmode]').forEach(function (b) { b.addEventListener('click', function () { mode(b.getAttribute('data-fcmode')); }); });
+    mode(FC.mode || 'flip');
     $('#fc-start').addEventListener('click', function () {
       var b = this; b.disabled = true;
       loadFlashPics().then(go, go);
-      function go() { FC.deck = buildDeck(FC.n); FC.i = 0; FC.flipped = false; renderCard(); }
+      function go() { startDeck(); }
     });
   }
+  /* a deck is a queue: a card you did not know goes to the back and comes round again until you know it */
+  function startDeck() {
+    FC.deck = buildDeck(FC.n); FC.queue = FC.deck.slice(); FC.i = 0; FC.flipped = false;
+    FC.deck.forEach(function (c) { c.rated = false; c.firstKnown = false; c.missed = false; c.opts = null; c.picked = null; });
+    renderCard();
+  }
+  function rate(card, knew) {
+    if (!card.rated) { card.rated = true; card.firstKnown = knew; }
+    if (!knew) { card.missed = true; FC.queue.push(card); }
+    FC.i++; FC.flipped = false;
+    if (FC.i >= FC.queue.length) renderCardsDone(); else renderCard();
+  }
   function renderCard() {
-    var box = $('#cards-body'), c = FC.deck[FC.i], s = c.s, last = FC.i === FC.deck.length - 1;
-    box.innerHTML = '<div class="fc-top"><button class="btn small alt" id="fc-back">' + ico('back') + ' Cards: ' + FC.deck.length + '</button>' +
-      '<div class="fc-prog"><b>' + (FC.i + 1) + '</b> / ' + FC.deck.length + '</div></div>' +
-      '<div class="fc-bar"><i style="width:' + ((FC.i + 1) / FC.deck.length * 100) + '%"></i></div>' +
-      '<div class="fc-wrap"><div class="fc' + (FC.flipped ? ' flipped' : '') + '" id="fc" role="button" tabindex="0" aria-label="Flashcard: tap to flip">' +
-      '<div class="fc-face fc-front"><span class="fc-tag t-' + c.t.ans + '">Answer: ' + FC_LABEL[c.t.ans] + '</span>' +
-        '<p class="fc-q">' + c.t.q(s) + '</p>' + (c.pic ? '<div class="fc-pic">' + c.pic.svg + '</div>' : '') + '<small class="fc-hint">Tap to flip</small></div>' +
-      '<div class="fc-face fc-back"><span class="fc-tag t-' + c.t.ans + '">' + FC_LABEL[c.t.ans] + '</span><div class="fc-a' + (c.t.big ? ' big' : '') + '">' + c.t.a(s) + '</div>' +
-        (c.pic ? '<small class="fc-sub">The structure is ' + c.pic.name + '.</small>' : '') + '<small class="fc-hint">Tap to flip back</small></div>' +
-      '</div></div>' +
-      '<div class="fc-nav"><button class="btn alt" id="fc-prev"' + (FC.i ? '' : ' disabled') + '>' + ico('back') + ' Back</button>' +
-      '<button class="btn" id="fc-next">' + (last ? 'Finish' : 'Next ' + ico('play')) + '</button></div>';
-    var card = $('#fc');
-    function flip() { FC.flipped = !FC.flipped; card.classList.toggle('flipped', FC.flipped); }
-    card.addEventListener('click', function () { bubble(); flip(); });
-    card.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } });
-    $('#fc-prev').addEventListener('click', function () { if (FC.i) { FC.i--; FC.flipped = false; renderCard(); } });
-    $('#fc-next').addEventListener('click', function () { if (last) renderCardsDone(); else { FC.i++; FC.flipped = false; renderCard(); } });
+    var box = $('#cards-body'), c = FC.queue[FC.i], s = c.s, quiz = FC.mode === 'quiz';
+    var total = FC.deck.length, repeat = FC.i >= total, extra = FC.queue.length - total;
+    if (quiz && !c.opts) c.opts = quizOptions(c);
+    if (quiz) c.picked = null;
+    var front = '<span class="fc-tag t-' + c.t.ans + '">Answer: ' + FC_LABEL[c.t.ans] + '</span>' + (repeat ? '<span class="fc-again">Again</span>' : '') +
+      '<p class="fc-q">' + c.t.q(s) + '</p>' + (c.pic ? '<div class="fc-pic">' + c.pic.svg + '</div>' : '');
+    var html = '<div class="fc-top"><button class="btn small alt" id="fc-back">' + ico('back') + ' Cards: ' + total + '</button>' +
+      '<div class="fc-prog"><b>' + (FC.i + 1) + '</b> / ' + FC.queue.length + (extra > 0 ? '<small class="fc-rev">+' + extra + ' to review</small>' : '') + '</div></div>' +
+      '<div class="fc-bar"><i style="width:' + (FC.i / FC.queue.length * 100) + '%"></i></div>';
+    if (quiz) {
+      html += '<div class="fc-quiz" data-s="' + s.id + '"><div class="fc-face-q">' + front + '</div><div class="fc-opts">' +
+        c.opts.map(function (o, k) { return '<button class="fc-opt" data-k="' + k + '" data-id="' + o.id + '"><span class="fc-letter">' + 'ABCD'.charAt(k) + '</span><span>' + o.html + '</span></button>'; }).join('') +
+        '</div><div class="fc-feedback" id="fc-fb" aria-live="polite"></div></div>' +
+        '<div class="fc-nav one"><button class="btn" id="fc-next" disabled>Next ' + ico('play') + '</button></div>';
+    } else {
+      html += '<div class="fc-wrap"><div class="fc' + (FC.flipped ? ' flipped' : '') + '" id="fc" role="button" tabindex="0" aria-label="Flashcard: tap to flip">' +
+        '<div class="fc-face fc-front">' + front + '<small class="fc-hint">Think of your answer, then tap to flip</small></div>' +
+        '<div class="fc-face fc-back"><span class="fc-tag t-' + c.t.ans + '">' + FC_LABEL[c.t.ans] + '</span><div class="fc-a' + (c.t.big ? ' big' : '') + '">' + c.t.a(s) + '</div>' +
+          (c.pic ? '<small class="fc-sub">The structure is ' + c.pic.name + '.</small>' : '') + '<small class="fc-hint">Did you know it?</small></div>' +
+        '</div></div>' +
+        '<div class="fc-nav rate' + (FC.flipped ? ' show' : '') + '" id="fc-rate"><button class="btn fc-no" id="fc-no">' + ico('close') + ' Not yet</button>' +
+        '<button class="btn fc-yes" id="fc-yes">' + ico('check') + ' I knew it</button></div>' +
+        '<p class="fc-flip-note' + (FC.flipped ? ' hide' : '') + '" id="fc-note">Flip the card to check your answer</p>';
+    }
+    box.innerHTML = html;
     $('#fc-back').addEventListener('click', renderCardsSetup);
+    if (quiz) {
+      box.querySelectorAll('.fc-opt').forEach(function (b) {
+        b.addEventListener('click', function () {
+          if (c.picked != null) return;
+          var k = +b.getAttribute('data-k'), right = c.opts[k].id === s.id; c.picked = k;
+          box.querySelectorAll('.fc-opt').forEach(function (x, j) { x.disabled = true; if (c.opts[j].id === s.id) x.classList.add('right'); });
+          if (!right) b.classList.add('wrong');
+          (right ? sfx.match : sfx.bad)();
+          $('#fc-fb').innerHTML = right ? '<b class="ok">Correct!</b>' + (c.pic ? ' It is ' + c.pic.name + '.' : '')
+            : '<b class="no">Not quite.</b> The answer is <b>' + answerText(s, c.t.ans) + '</b>' + (c.t.ans === 'name' ? '' : ' (' + s.name.toLowerCase() + ')') + '. This card will come back.';
+          var nx = $('#fc-next'); nx.disabled = false; nx.focus();
+          nx.onclick = function () { rate(c, right); };
+        });
+      });
+    } else {
+      var card = $('#fc');
+      function flip() {
+        FC.flipped = !FC.flipped; card.classList.toggle('flipped', FC.flipped);
+        if (FC.flipped) { $('#fc-rate').classList.add('show'); $('#fc-note').classList.add('hide'); }
+      }
+      card.addEventListener('click', flip);
+      card.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } });
+      $('#fc-yes').addEventListener('click', function () { rate(c, true); });
+      $('#fc-no').addEventListener('click', function () { rate(c, false); });
+    }
   }
   function renderCardsDone() {
-    $('#cards-body').innerHTML = '<div class="card fc-setup">' + bigIcon('check') + '<h3>Set finished!</h3><p>You went through <b>' + FC.deck.length + '</b> flashcard' + (FC.deck.length > 1 ? 's' : '') + '.</p>' +
-      '<div class="btns"><button class="btn" id="fc-again">New set of ' + FC.deck.length + '</button><button class="btn alt" id="fc-change">Change number</button></div></div>';
-    $('#fc-again').addEventListener('click', function () { FC.deck = buildDeck(FC.n); FC.i = 0; FC.flipped = false; renderCard(); });
+    var total = FC.deck.length, known = FC.deck.filter(function (c) { return c.firstKnown; }).length;
+    var miss = [], seen = {};
+    FC.deck.forEach(function (c) { if (!c.firstKnown && !seen[c.s.id]) { seen[c.s.id] = 1; miss.push(c.s); } });
+    var pct = Math.round(known / total * 100);
+    $('#cards-body').innerHTML = '<div class="card fc-setup fc-done">' + bigIcon(pct >= 80 ? 'check' : 'learn') +
+      '<h3>' + (pct === 100 ? 'Perfect set!' : pct >= 80 ? 'Great job!' : pct >= 50 ? 'Good effort!' : 'Keep practising!') + '</h3>' +
+      '<div class="fc-score"><span><b>' + known + '</b> / ' + total + '</span><small>known first time</small></div>' +
+      '<div class="fc-bar big"><i style="width:' + pct + '%"></i></div>' +
+      (miss.length ? '<div class="fc-review"><h4>Review these series</h4>' + miss.map(function (s) {
+        return '<div class="fc-rev-row"><b>' + s.name + '</b><span><button class="chip small" data-goto="note" data-id="' + s.id + '">' + ico('notes') + ' Notes</button>' +
+          (TRICK[s.id] || s.id === 'alkane' || s.id === 'alkene' || s.id === 'alkyne' ? '<button class="chip small" data-goto="trick" data-id="' + s.id + '">' + ico('hint') + ' Trick</button>' : '') + '</span></div>';
+      }).join('') + '</div>' : '<p>You knew every card on the first try.</p>') +
+      '<div class="btns"><button class="btn" id="fc-again">New set of ' + total + '</button><button class="btn alt" id="fc-change">Change settings</button></div></div>';
+    $('#fc-again').addEventListener('click', startDeck);
     $('#fc-change').addEventListener('click', renderCardsSetup);
+    document.querySelectorAll('#cards-body [data-goto]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.getAttribute('data-id'), toTrick = b.getAttribute('data-goto') === 'trick';
+        setNotesTab(toTrick ? 'tricks' : 'notes');
+        var target = toTrick ? $('#trick-' + id) : $('#note-' + id);
+        if (target) setTimeout(function () { target.scrollIntoView({ behavior: 'smooth', block: 'start' }); target.classList.remove('flash-hl'); void target.offsetWidth; target.classList.add('flash-hl'); }, 60);
+      });
+    });
   }
   function openCards() { renderCardsSetup(); loadFlashPics().catch(function () {}); }
 
