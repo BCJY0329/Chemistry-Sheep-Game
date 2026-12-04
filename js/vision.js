@@ -19,7 +19,7 @@
     appId: '1:728174918418:web:e7a1e985465ec0b74a11cb'
   };
   var RECAPTCHA_SITE_KEY = '6LeP0TouAAAAANZHZ2hCEpTQdhJAccHN2LaRqvHY';
-  var MODELS = ['gemini-3.5-flash-lite', 'gemini-3.8-flash'];   // fast, low-cost models that read images; the 2nd is a fallback
+  var MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash'];   // fast, low-cost models that read images; the 2nd is a fallback
   var TIMEOUT_MS = 20000, MAX_SIDE = 640;
   var ready = null;
 
@@ -60,11 +60,15 @@
     });
   }
 
-  function ask(models, i, prompt, data, busyToo) {   // busyToo: also fall back when the first model is over its quota
-    return models[i].generateContent([prompt, { inlineData: { data: data, mimeType: 'image/jpeg' } }])
+  function ask(models, i, prompt, data, busyToo, slowMs) {   // busyToo: also fall back when the first model is over its quota
+    var call = models[i].generateContent([prompt, { inlineData: { data: data, mimeType: 'image/jpeg' } }]), t;
+    if (slowMs && i + 1 < models.length)   // a model that hangs (often when it is over its quota) gets slowMs, then the next model is tried
+      call = Promise.race([call, new Promise(function (_, rej) { t = setTimeout(function () { rej(new Error('slow: 503')); }, slowMs); })])
+        .then(function (r) { clearTimeout(t); return r; }, function (e) { clearTimeout(t); throw e; });
+    return call
       .catch(function (e) {
         var msg = String(e && e.message);
-        if (i + 1 < models.length && (/not.?found|404|unsupported|model/i.test(msg) || (busyToo && /429|quota|exhausted|overloaded|503/i.test(msg)))) return ask(models, i + 1, prompt, data, busyToo);
+        if (i + 1 < models.length && (/not.?found|404|unsupported|model/i.test(msg) || (busyToo && /429|quota|exhausted|overloaded|503/i.test(msg)))) return ask(models, i + 1, prompt, data, busyToo, slowMs);
         throw e; });
   }
 
@@ -87,7 +91,7 @@
 
   /* ---------- Draw It!: read the player's drawn structure into SMILES ----------
      Gemini only transcribes what is drawn (mistakes included); js/draw.js does the marking. */
-  var DRAW_MODELS = ['gemini-3.8-flash', 'gemini-3.5-flash-lite'];   // the stronger model reads handwriting better; the 2nd is a fallback
+  var DRAW_MODELS = ['gemini-3.5-flash', 'gemini-3.5-flash-lite'];   // the stronger model reads handwriting better; the 2nd is a fallback
   var drawReady = null;
   function loadDraw() {
     if (drawReady) return drawReady;
@@ -136,14 +140,14 @@
   var CAREFUL = ' This is a second look because the first reading may have been wrong: read very slowly and carefully, count every C and every H again, and do not invent atoms that are not drawn.';
   function readDrawing(file, opts) {
     var timer, careful = opts && opts.careful;
-    var work = Promise.all([loadDraw(), shrink(file, careful ? 1600 : 1024)]).then(function (r) { return ask(r[0], 0, DRAW_PROMPT + (careful ? CAREFUL : ''), r[1], true); })
+    var work = Promise.all([loadDraw(), shrink(file, careful ? 1600 : 1024)]).then(function (r) { return ask(r[0], 0, DRAW_PROMPT + (careful ? CAREFUL : ''), r[1], true, careful ? 34000 : 25000); })
       .then(function (resp) {
         var j = JSON.parse(resp.response.text());
         var s = (j.structures || []).map(function (x) { return { smiles: root.OrgoDraw ? OrgoDraw.graphSmiles(x.atoms, x.bonds) : '', style: String(x.style || '').toLowerCase() }; })
           .filter(function (x) { return x.smiles; });
         return { status: 'ok', readable: !!j.readable && s.length > 0, structures: s, seen: String(j.seen || '').slice(0, 80) };
       });
-    var limit = new Promise(function (_, rej) { timer = setTimeout(function () { rej(new Error('timeout')); }, careful ? 40000 : 30000); });
+    var limit = new Promise(function (_, rej) { timer = setTimeout(function () { rej(new Error('timeout')); }, careful ? 60000 : 45000); });
     return Promise.race([work, limit])
       .then(function (r) { clearTimeout(timer); return r; })
       .catch(function (e) { clearTimeout(timer); return { status: 'unavailable', reason: String(e && (e.code || e.message) || e) }; });

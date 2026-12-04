@@ -1,6 +1,6 @@
 /* Service worker: lets the installed app open and play with no internet.
    When you change any game file, bump VERSION so phones download the update. */
-var VERSION = 'chemsheep-v29';
+var VERSION = 'chemsheep-v30';
 var FILES = [
   './', './index.html', './manifest.webmanifest', './css/styles.css', './fonts/lilita-one-400.woff2', './fonts/ibm-plex-mono-600.woff2',
   './js/data.js', './js/engine.js', './js/deco.js', './js/scene.js', './js/chem.js', './js/molview.js', './js/quiz.js', './js/cloud.js', './js/vision.js', './js/draw.js', './js/flashpics.js', './js/plush.js', './js/lab.js', './js/notespics.js', './js/ui.js',
