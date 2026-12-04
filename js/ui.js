@@ -1110,6 +1110,7 @@
     return '<span class="sr-pu sr-item">' + (d.indexOf('<svg') === 0 ? d : svgI(d)) + '</span>';
   }
 
+  var POWER_MAX = 5;   // most of each power-up a player can hold at once
   /* --- the Lab screen --- */
   var labTab = null;
   function renderLab(flash) {
@@ -1147,8 +1148,12 @@
         else row(r.id, itemIco('up-' + r.id) + r.levels[lv].name, r.name + ' · level ' + (lv + 1) + ' of ' + r.levels.length, r.levels[lv].cost, null, 'up', !done);
       });
     } else {
-      rows.push('<p class="shop-note">Power-ups are bought with coins only and never add time or take away points. Use them from the bar above Undo, Hint and Shuffle (not in Battle).</p>');
-      LB.POWER.forEach(function (p) { row(p.id, '<span class="sr-pu">' + ICON[p.icon] + '</span>' + p.name, p.desc, p.cost, 'Have ' + LB.owned(b, p.id), 'power'); });
+      rows.push('<p class="shop-note">Power-ups are bought with coins only and never add time or take away points. You can hold up to ' + POWER_MAX + ' of each. Use them from the bar above Undo, Hint and Shuffle (not in Battle).</p>');
+      LB.POWER.forEach(function (p) {
+        var have = LB.owned(b, p.id), title = '<span class="sr-pu">' + ICON[p.icon] + '</span>' + p.name;
+        if (have >= POWER_MAX) rows.push('<div class="shop-row"><div class="sr-txt"><b>' + title + '</b><small>' + p.desc + '</small></div><span class="sr-owned">Max</span><span class="sr-have">Have ' + have + ' / ' + POWER_MAX + '</span></div>');
+        else row(p.id, title, p.desc, p.cost, 'Have ' + have + ' / ' + POWER_MAX, 'power');
+      });
     }
     $('#lab-body').innerHTML = '<div class="card shop-card"><div class="card-head"><h3>' + ICON.shop + ' Lab shop</h3><span>' + coinHtml(coinsNow()) + '</span></div>' + html + '<div class="shop-list">' + rows.join('') + '</div>' +
       '<p class="small-note">You earn coins after every round from Easy upwards (and Battle): 4% of your score. Beginner rounds don\'t earn coins.</p></div>';
@@ -1175,7 +1180,7 @@
     if (kind === 'fix') { buyFix(id); return; }
     if (kind === 'deco') { var d = LB.DECO.filter(function (x) { return x.id === id; })[0]; if (spend(d.cost, function () { b.deco[id] = 1; })) { toast(d.name + ' added to your lab!'); renderLab(true); renderLabChip(); } return; }
     if (kind === 'up') { var u = LB.UP.filter(function (x) { return x.id === id; })[0], lv = b.up[id] || 0; if (spend(u.levels[lv].cost, function () { b.up[id] = lv + 1; })) { toast(u.levels[lv].name + ' installed!'); renderLab(true); renderLabChip(); } return; }
-    if (kind === 'power') { var p = LB.POWER.filter(function (x) { return x.id === id; })[0]; if (spend(p.cost, function () { if (b.powerSpent == null) b.powerSpent = LB.legacyPowerSpent(b); b.buys[id] = (b.buys[id] || 0) + 1; b.powerSpent += p.cost; })) { toast('Bought 1 ' + p.name + ' · you have ' + LB.owned(b, id)); renderLab(); renderLabChip(); } }
+    if (kind === 'power') { var p = LB.POWER.filter(function (x) { return x.id === id; })[0]; if (LB.owned(b, id) >= POWER_MAX) { toast('You can hold at most ' + POWER_MAX + ' ' + p.name + ' – use one first'); renderLab(); return; } if (spend(p.cost, function () { if (b.powerSpent == null) b.powerSpent = LB.legacyPowerSpent(b); b.buys[id] = (b.buys[id] || 0) + 1; b.powerSpent += p.cost; })) { toast('Bought 1 ' + p.name + ' · you have ' + LB.owned(b, id)); renderLab(); renderLabChip(); } }
   });
 
   /* --- the power-up bar in a round --- */
