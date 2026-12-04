@@ -815,8 +815,6 @@ body[data-screen="snap"] .home-fab, body[data-screen="draw"] .home-fab { display
 .sr-item { width: 30px; height: 30px; border-radius: 7px; } .sr-item svg { width: 19px; height: 19px; }
 
 /* ---------- Notes: pools of related series + memory tricks ---------- */
-.notes-list { display: grid; gap: 18px; }
-.flash-open { width: 100%; justify-content: center; gap: 8px; }
 .pool { background: var(--mint-lt); border: 2px solid var(--line); border-radius: 12px; padding: 12px; box-shadow: 3px 3px 0 var(--line); }
 .pool-head { display: flex; align-items: center; gap: 8px; margin: 0 2px 10px; font-family: var(--pixel-font); font-size: 19px; color: var(--forest); }
 .pool-head span { font-family: var(--mono-font); font-size: 10.5px; letter-spacing: .1em; text-transform: uppercase; background: var(--forest); color: var(--on-dark); padding: 3px 7px; border-radius: 4px; }
@@ -835,7 +833,6 @@ body[data-screen="snap"] .home-fab, body[data-screen="draw"] .home-fab { display
 .doodle { width: 86px; height: 54px; flex: none; transform: rotate(-3deg); }
 
 /* ---------- Flashcards ---------- */
-body[data-screen="cards"] .home-fab { display: grid; }
 .fc-setup { text-align: center; display: grid; gap: 8px; justify-items: center; }
 .fc-setup h3 { margin: 0; font-size: 20px; }
 .fc-count { display: flex; align-items: center; gap: 14px; margin: 6px 0 0; }
@@ -874,7 +871,23 @@ body[data-screen="cards"] .home-fab { display: grid; }
 .fc-nav .btn { justify-content: center; gap: 6px; }
 .fc-nav svg, .fc-top svg { width: 16px; height: 16px; }
 @media (prefers-reduced-motion: reduce) { .fc { transition: none; } }
-/* pools are full-width sections, one under another (the series inside a pool sit side by side on wide screens) */
-.notes-list { grid-template-columns: 1fr !important; }
-.flash-open { display: flex; align-items: center; }
+
+/* ---------- Notes page tabs: Notes | Memory tricks | Flashcards ---------- */
+.notes-tabs { position: sticky; top: 0; z-index: 5; box-shadow: 0 3px 0 var(--line), 0 6px 12px var(--shadow-soft); border: 2px solid var(--line); }
+.notes-tabs button { display: flex; align-items: center; justify-content: center; gap: 6px; height: 46px; font-family: var(--mono-font); font-size: 12.5px; font-weight: 600; }
+.notes-tabs button svg { width: 18px; height: 18px; flex: none; }
+.notes-tabs button.on { background: var(--forest); color: var(--on-dark); box-shadow: 0 2px 0 var(--forest-dk); }
+@media (max-width: 380px) { .notes-tabs button { flex-direction: column; gap: 1px; font-size: 10.5px; height: 52px; } }
+.ntab { display: grid; gap: 12px; }
+.ntab.hidden { display: none; }
+.ntab.tab-in { animation: card-in .3s cubic-bezier(.2,.8,.3,1); }
+.tricks-list { display: grid; gap: 16px; }
+.tk-series { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; background: var(--cream); border: 1.5px solid var(--line); border-radius: 10px; padding: 8px 10px; }
+.tk-series b { font-size: 16px; font-weight: 900; margin-right: 4px; }
+.tk-chip { font-size: 13px; font-weight: 800; padding: 2px 8px; border-radius: 6px; background: var(--tbg); color: var(--tdk); }
+.tk-chip.t-fg { --tbg: var(--fg-bg); --tdk: var(--fg-dk); } .tk-chip.t-gf { --tbg: var(--gf-bg); --tdk: var(--gf-dk); }
+.tk-chip svg { height: 18px; width: auto; vertical-align: middle; }
+#ntab-cards .stack { padding: 0; }
+#ntab-cards .stack { margin: 0; max-width: none; }
+.notes-tabs { top: calc(64px + env(safe-area-inset-top)); }   /* pinned just under the Home button */
 .proto-tag { position: fixed; z-index: 200; bottom: calc(70px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); background: rgba(168,88,26,.9); color: #fff; font-size: 10.5px; font-weight: 800; padding: 2px 10px; border-radius: 999px; pointer-events: none; white-space: nowrap; }

@@ -46,6 +46,7 @@
     check: svgI('<path d="M5 12l5 5 9-10"/>', 3), play: svgI('<path d="M7 4l13 8-13 8z" fill="currentColor"/>'),
     flask: svgI('<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/>'),
     notes: svgI('<path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"/>'),
+    cards: svgI('<rect x="7" y="3" width="13" height="16" rx="2"/><path d="M4 7v12a2 2 0 0 0 2 2h10"/><path d="M11 9h5M11 13h3"/>'),
     trophy: svgI('<path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H4c0 3 1 5 4 5M16 6h4c0 3-1 5-4 5M12 14v4M8 21h8"/>'),
     learn: svgI('<path d="M2 9l10-5 10 5-10 5zM6 11v5c3 2 9 2 12 0v-5"/>'),
     gear: svgI('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>', 1.8),
@@ -424,12 +425,11 @@
     setTimeout(musicUpdate, 0);   // the right track for this page / round
     current = name;
     document.body.classList.toggle('in-game', name === 'game');
-    document.querySelectorAll('#tabbar [data-go]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-go') === (name === 'snap' || name === 'draw' || name === 'lab' ? 'home' : name === 'cards' ? 'notes' : name)); });
+    document.querySelectorAll('#tabbar [data-go]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-go') === (name === 'snap' || name === 'draw' || name === 'lab' ? 'home' : name)); });
     var sc = $('#screen-' + name + ' .scroll'); if (sc) sc.scrollTop = 0;
     window.scrollTo(0, 0);
     if (name === 'home') renderHome();
     if (name === 'notes') renderNotes();
-    if (name === 'cards') openCards();
     if (name === 'tutorial') renderTutorial();
     if (name === 'records') renderRecords();
     if (name === 'battle' && !BT) renderBattleLobby();
@@ -686,7 +686,7 @@
   function loadDrawBank() {   // the question bank (with its pictures) is only downloaded when Draw It! is opened
     if (DQ.length) return Promise.resolve();
     if (!dqLoading) dqLoading = new Promise(function (res, rej) {
-      var sc = document.createElement('script'); sc.src = 'js/drawq.js?v=p13';
+      var sc = document.createElement('script'); sc.src = 'js/drawq.js?v=p14';
       sc.onload = function () { DQ = window.DRAWQ.qs; DW.setBank(window.DRAWQ); res(); };
       sc.onerror = function () { dqLoading = null; sc.remove(); rej(new Error('bank')); };
       document.head.appendChild(sc);
@@ -1359,23 +1359,49 @@
     var txt = html.replace(/_\{([^}]*)\}/g, '<sub>$1</sub>');   // the trick text is our own HTML: only turn _{…} into subscripts
     return '<div class="trick ' + (cls || '') + '"><div class="trick-txt"><span class="trick-tag">💬 Memory trick</span><p>' + txt + '</p></div>' + (DOODLE[key] || '') + '</div>';
   }
-  function noteHtml(s, n) {
-    var ex = s.ex.map(function (e) { return '<b>' + D.fmt(e[0]) + '</b> <span class="exname">(' + e[1] + ')</span>'; }).join('<br>');
-    return '<div class="note" id="note-' + s.id + '"><h3>' + n + '. ' + s.name + (s.aka ? ' <small>/ ' + s.aka.charAt(0).toUpperCase() + s.aka.slice(1) + '</small>' : '') + '</h3>' +
-      '<div class="note-row t-fg"><span>Functional group</span><b>' + D.fmt(s.fg) + '</b></div>' +
-      '<div class="note-row t-gf"><span>General formula</span><b>' + D.fmt(s.gf) + '</b></div>' +
-      '<div class="note-row t-ex"><span>Examples</span><div>' + ex + '</div></div>' + notePics(s) + '</div>';
-  }
+  /* Notes page = 3 tabs: the summary notes (as before), memory tricks (pools), flashcards */
+  var notesTab = 'notes', tricksDone = false;
   function renderNotes() {
-    $('#btn-flash').innerHTML = ico('learn') + ' Study with flashcards';
+    var tabs = $('#notes-tabs');
+    if (!tabs.dataset.ready) {
+      tabs.dataset.ready = 1;
+      var LBL = { notes: [ico('notes'), 'Notes'], tricks: [ico('hint'), 'Memory tricks'], cards: [ico('cards'), 'Flashcards'] };
+      tabs.querySelectorAll('[data-ntab]').forEach(function (b) {
+        var k = b.getAttribute('data-ntab'); b.innerHTML = LBL[k][0] + '<span>' + LBL[k][1] + '</span>';
+        b.addEventListener('click', function () { setNotesTab(k); });
+      });
+    }
+    setNotesTab(notesTab, true);
     if (notesDone) return; notesDone = true;
-    var list = $('#notes-list'), n = 0;
+    var list = $('#notes-list');
+    D.SERIES.forEach(function (s, i) {
+      var ex = s.ex.map(function (e) { return '<b>' + D.fmt(e[0]) + '</b> <span class="exname">(' + e[1] + ')</span>'; }).join('<br>');
+      list.appendChild(el('<div class="note" id="note-' + s.id + '"><h3>' + (i + 1) + '. ' + s.name + (s.aka ? ' <small>/ ' + s.aka.charAt(0).toUpperCase() + s.aka.slice(1) + '</small>' : '') + '</h3>' +
+        '<div class="note-row t-fg"><span>Functional group</span><b>' + D.fmt(s.fg) + '</b></div>' +
+        '<div class="note-row t-gf"><span>General formula</span><b>' + D.fmt(s.gf) + '</b></div>' +
+        '<div class="note-row t-ex"><span>Examples</span><div>' + ex + '</div></div>' + notePics(s) + '</div>'));
+    });
+  }
+  function setNotesTab(k, quiet) {
+    notesTab = k;
+    document.querySelectorAll('#notes-tabs [data-ntab]').forEach(function (b) { var on = b.getAttribute('data-ntab') === k; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+    ['notes', 'tricks', 'cards'].forEach(function (t) { $('#ntab-' + t).classList.toggle('hidden', t !== k); });
+    if (k === 'tricks') renderTricks();
+    if (k === 'cards' && !quiet) openCards();
+    if (k === 'cards' && quiet && !$('#cards-body').innerHTML) openCards();
+    var panel = $('#ntab-' + k); if (!quiet && panel) { panel.classList.remove('tab-in'); void panel.offsetWidth; panel.classList.add('tab-in'); }
+    if (!quiet) { var sc = $('#screen-notes .scroll'), t = $('#notes-tabs'); if (sc && t && sc.scrollTop > t.offsetTop) sc.scrollTop = t.offsetTop - 8; }
+  }
+  function renderTricks() {
+    if (tricksDone) return; tricksDone = true;
+    var list = $('#tricks-list');
     POOLS.forEach(function (p, pi) {
       var html = '<section class="pool"><div class="pool-head"><span>Pool ' + (pi + 1) + '</span>' + p.t + '</div>';
-      if (p.trick) html += bubbleHtml(p.trick, p.key, 'shared');   // one trick for the whole group, pointing down at it
+      if (p.trick) html += bubbleHtml(p.trick, p.key, 'shared');
       html += '<div class="pool-grid n' + Math.min(p.ids.length, 3) + '">' + p.ids.map(function (id) {
-        var s = SERIES_BY_ID[id]; n++;
-        return '<div class="pool-item">' + noteHtml(s, n) + (TRICK[id] ? bubbleHtml(TRICK[id], id, 'own') : '') + '</div>';
+        var s = SERIES_BY_ID[id];
+        return '<div class="pool-item"><div class="tk-series"><b>' + s.name + '</b><span class="tk-chip t-fg">' + D.fmt(s.fg) + '</span><span class="tk-chip t-gf">' + D.fmt(s.gf) + '</span></div>' +
+          (TRICK[id] ? bubbleHtml(TRICK[id], id, 'own') : '') + '</div>';
       }).join('') + '</div></section>';
       list.appendChild(el(html));
     });
@@ -1473,7 +1499,6 @@
     $('#fc-change').addEventListener('click', renderCardsSetup);
   }
   function openCards() { renderCardsSetup(); loadFlashPics().catch(function () {}); }
-  document.addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#btn-flash')) show('cards'); });
 
   /* ---------------- Tutorial ---------------- */
   function miniCard(type, text) {
