@@ -1305,9 +1305,9 @@
       '<path d="M24 37l14-8M58 29l14 8" stroke="#1F4035" stroke-width="2.2" stroke-linecap="round"/>'),
     ketone: dd('<text x="2" y="40" ' + DT + ' font-size="19">ket</text><rect x="34" y="20" width="44" height="26" rx="6" fill="#F5EDCF" stroke="#D8B65D" stroke-width="2.4"/>' +
       '<text x="38" y="40" ' + DT + ' font-size="19">ONE</text><text x="82" y="22" font-family="Lilita One, sans-serif" font-size="14" fill="#A68836">1</text>'),
-    aldehyde: dd('<text x="12" y="44" ' + DT + ' font-size="20">C</text><path d="M20 26V10M25 26V10" stroke="#1F4035" stroke-width="2.4" stroke-linecap="round"/>' +
-      '<text x="14" y="10" font-family="Lilita One, sans-serif" font-size="13" fill="#d6271c">O</text><path d="M30 38h22" stroke="#1F4035" stroke-width="2.4" stroke-linecap="round"/>' +
-      '<circle cx="66" cy="37" r="14" fill="#F5EDCF" stroke="#D8B65D" stroke-width="2.4"/><text x="59" y="45" ' + DT + ' font-size="20">H</text>'),
+    aldehyde: dd('<text x="12" y="48" ' + DT + ' font-size="20">C</text><path d="M18 30V18M24 30V18" stroke="#1F4035" stroke-width="2.4" stroke-linecap="round"/>' +
+      '<text x="14" y="15" font-family="Lilita One, sans-serif" font-size="14" fill="#d6271c">O</text><path d="M30 41h22" stroke="#1F4035" stroke-width="2.4" stroke-linecap="round"/>' +
+      '<circle cx="66" cy="40" r="14" fill="#F5EDCF" stroke="#D8B65D" stroke-width="2.4"/><text x="59" y="48" ' + DT + ' font-size="20">H</text>'),
     carboxylic: dd('<g ' + DT + ' font-size="17"><text x="2" y="26">C b o</text></g><path d="M18 34l8 10 8-10" fill="none" stroke="#A68836" stroke-width="2.4" stroke-linecap="round"/>' +
       '<text x="6" y="58" font-family="Lilita One, sans-serif" font-size="17" fill="#d6271c">COOH</text><text x="60" y="26" font-family="Lilita One, sans-serif" font-size="14" fill="#A68836">acid</text>' +
       '<text x="60" y="44" font-family="Lilita One, sans-serif" font-size="14" fill="#A68836">= H⁺</text>'),
@@ -1325,7 +1325,7 @@
     haloalkane: dd('<ellipse cx="48" cy="14" rx="20" ry="6" fill="none" stroke="#D8B65D" stroke-width="3"/><text x="38" y="50" font-family="Lilita One, sans-serif" font-size="28" fill="#1d8a2c">X</text>' +
       '<g font-family="Nunito, sans-serif" font-weight="800" font-size="10" fill="#294C3C"><text x="2" y="40">F Cl</text><text x="70" y="40">Br I</text></g>'),
     arene: dd('<path d="M48 8l20 11v22L48 52 28 41V19z" fill="#F5EDCF" stroke="#1F4035" stroke-width="2.6" stroke-linejoin="round"/><circle cx="48" cy="30" r="10" fill="none" stroke="#A68836" stroke-width="2.4"/>' +
-      '<text x="72" y="58" font-family="Lilita One, sans-serif" font-size="12" fill="#294C3C">a ring!</text>'),
+      '<text x="64" y="58" font-family="Lilita One, sans-serif" font-size="11" fill="#294C3C">a ring!</text>'),
     amine: dd('<text x="4" y="40" ' + DT + ' font-size="20">ami</text><rect x="38" y="20" width="20" height="26" rx="5" fill="#F5EDCF" stroke="#2453c9" stroke-width="2.4"/>' +
       '<text x="41" y="40" font-family="Lilita One, sans-serif" font-size="20" fill="#2453c9">n</text><text x="62" y="40" ' + DT + ' font-size="20">e</text><text x="74" y="56" font-family="Lilita One, sans-serif" font-size="12" fill="#2453c9">= N</text>'),
     nitrile: dd('<text x="2" y="20" font-family="Lilita One, sans-serif" font-size="15" fill="#294C3C">Ni-<tspan fill="#A68836">tri</tspan>-le</text>' +
