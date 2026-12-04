@@ -174,8 +174,20 @@
     <div class="scroll">
       <div class="scene-band page-band"><div class="scene"></div><div class="page-title"><h2>Summary notes</h2><p>All 16 homologous series</p></div></div>
       <div class="stack wide">
-        <p class="notes-intro">Each card set is <b>Name</b>, <b>Functional group</b>, <b>General formula</b> and <b>Example</b>.</p>
-        <div id="notes-list" class="notes-list"></div>
+        <div class="seg notes-tabs" id="notes-tabs" role="tablist" aria-label="Notes sections">
+          <button role="tab" data-ntab="notes" class="on" aria-selected="true"></button>
+          <button role="tab" data-ntab="tricks" aria-selected="false"></button>
+          <button role="tab" data-ntab="cards" aria-selected="false"></button>
+        </div>
+        <div class="ntab" id="ntab-notes">
+          <p class="notes-intro">Each card set is <b>Name</b>, <b>Functional group</b>, <b>General formula</b> and <b>Example</b>.</p>
+          <div id="notes-list" class="notes-list"></div>
+        </div>
+        <div class="ntab hidden" id="ntab-tricks">
+          <p class="notes-intro">Short tricks to remember each series, grouped with the series they are easy to mix up.</p>
+          <div id="tricks-list" class="tricks-list"></div>
+        </div>
+        <div class="ntab hidden" id="ntab-cards"><div class="stack" id="cards-body"></div></div>
       </div>
     </div>
   </section>

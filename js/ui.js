@@ -46,6 +46,8 @@
     check: svgI('<path d="M5 12l5 5 9-10"/>', 3), play: svgI('<path d="M7 4l13 8-13 8z" fill="currentColor"/>'),
     flask: svgI('<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/>'),
     notes: svgI('<path d="M6 3h9l4 4v14H6zM9 12h7M9 16h7"/>'),
+    close: svgI('<path d="M6 6l12 12M18 6L6 18"/>', 2.6),
+    cards: svgI('<rect x="7" y="3" width="13" height="16" rx="2"/><path d="M4 7v12a2 2 0 0 0 2 2h10"/><path d="M11 9h5M11 13h3"/>'),
     trophy: svgI('<path d="M8 4h8v6a4 4 0 0 1-8 0zM8 6H4c0 3 1 5 4 5M16 6h4c0 3-1 5-4 5M12 14v4M8 21h8"/>'),
     learn: svgI('<path d="M2 9l10-5 10 5-10 5zM6 11v5c3 2 9 2 12 0v-5"/>'),
     gear: svgI('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>', 1.8),
@@ -260,11 +262,21 @@
     if (st.last === today) return;
     st.days = st.last === yesterdayKey() ? st.days + 1 : 1; st.last = today;
   }
+  /* Which twist runs on a given day. The ? block day (Quiz Gauntlet) comes on 2 days of every 9 – every 4 or 5 days in turn;
+     the other twists take the remaining days one after another, so each still comes round. */
+  var QB_TYPE = DAILY_TYPES.filter(function (t) { return t.name === 'Quiz Gauntlet'; })[0];
+  var OTHER_TYPES = DAILY_TYPES.filter(function (t) { return t !== QB_TYPE; });
+  function dailyTypeFor(dayNo) {
+    var cyc = Math.floor(dayNo / 9), pos = dayNo - cyc * 9;   // pos 0..8
+    if (pos === 0 || pos === 4) return QB_TYPE;
+    var nth = cyc * 7 + (pos < 4 ? pos - 1 : pos - 2);       // how many 'other' days came before this one
+    return OTHER_TYPES[nth % OTHER_TYPES.length];
+  }
   function dailyInfo() {
     var k = dayKey(), seed = +k.replace(/-/g, ''), d = new Date();
     var dayNo = Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5);
     var L = isUnlocked('hard') ? 'hard' : isUnlocked('medium') ? 'medium' : 'easy';
-    var type = DAILY_TYPES[dayNo % DAILY_TYPES.length], opts = type.opts(L);
+    var type = dailyTypeFor(dayNo), opts = type.opts(L);
     opts.seed = seed; opts.daily = true; opts.dailyType = type;
     return { seed: seed, type: type, opts: opts, done: load().daily.done === k };
   }
@@ -317,13 +329,15 @@
   };
 
   /* ---------------- Background music ----------------
-     calm: home and every other page, Beginner, Easy (and practice) · medium: Medium · hard: Hard · intense: Extreme and Battle.
-     The tracks were levelled to the same loudness (-18 LUFS) when they were added, and play at MUSIC_VOL through a gain
-     node (iPhones ignore an audio element's own volume). Tracks crossfade; music waits for the first tap (browsers block
-     sound before that), pauses when the app is in the background, and has its own on/off switch in Settings. */
+     calm: home and every other page, Beginner, Easy (and practice) · medium: Medium · hard: Hard · intense: Extreme, Battle and boss.
+     Played with the Web Audio API (decoded into a buffer and looped), not an <audio> element: phones show a media-player
+     notification / lock-screen controls for <audio>, but not for Web Audio. The tracks were levelled to the same loudness
+     (-18 LUFS) when they were added and play at MUSIC_VOL. Tracks crossfade; music waits for the first tap (browsers block
+     sound before that), pauses when the app goes into the background and carries on when it comes back, and has its own
+     on/off switch in Settings. To save memory a track is kept as one channel at 22 kHz, and at most 2 tracks stay decoded. */
   var MUSIC = { calm: 'music/calm.mp3', medium: 'music/medium.mp3', hard: 'music/hard.mp3', intense: 'music/intense.mp3' };
   var MUSIC_VOL = 0.42, MUSIC_FADE = 0.8;
-  var mus = { key: null, cur: null, tapped: false, boss: false };   // boss: a boss question is on (from the intro to the end of that round)
+  var mus = { key: null, cur: null, tapped: false, boss: false, ctx: null, bufs: {}, order: [], loading: {} };
   function musicTrack() {
     if (current === 'battle') return 'intense';
     if (current === 'game' && G) {
@@ -336,38 +350,73 @@
     return 'calm';
   }
   function musicCtx() {
-    try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { actx = null; }
-    if (actx && actx.state === 'suspended') actx.resume().catch(function () {});
-    return actx;
-  }
-  function musicFade(p, to, done) {   // p = { el, gain }
-    var ctx = actx, t0 = Date.now(), from = p.gain ? p.gain.gain.value : p.el.volume;
-    if (p.timer) clearInterval(p.timer);
-    p.timer = setInterval(function () {
-      var k = Math.min(1, (Date.now() - t0) / (MUSIC_FADE * 1000)), v = from + (to - from) * k;
-      if (p.gain && ctx) p.gain.gain.value = v; else p.el.volume = Math.max(0, Math.min(1, v));
-      if (k >= 1) { clearInterval(p.timer); p.timer = null; if (done) done(); }
-    }, 50);
-  }
-  function musicStop(p) { if (!p) return; musicFade(p, 0, function () { p.el.pause(); if (p.src) { try { p.src.disconnect(); } catch (e) {} } p.el.removeAttribute('src'); p.el.load(); }); }
-  function musicUpdate() {
-    var s = load(), want = s.musicOff || document.hidden || !mus.tapped ? null : musicTrack();
-    if (want === mus.key) { if (mus.cur && mus.cur.el.paused) mus.cur.el.play().catch(function () {}); return; }
-    musicStop(mus.cur); mus.cur = null; mus.key = want;
-    if (!want) return;
-    var el = new Audio(MUSIC[want]); el.loop = true; el.preload = 'auto';
-    var p = { el: el }, ctx = musicCtx();
-    if (ctx && ctx.createMediaElementSource) {
-      try { p.src = ctx.createMediaElementSource(el); p.gain = ctx.createGain(); p.gain.gain.value = 0; p.src.connect(p.gain); p.gain.connect(ctx.destination); }
-      catch (e) { p.src = p.gain = null; }
+    if (!mus.ctx) {
+      var AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
+      try { mus.ctx = new AC({ sampleRate: 22050 }); } catch (e) { try { mus.ctx = new AC(); } catch (e2) { return null; } }
+      mus.out = mus.ctx.createGain(); mus.out.gain.value = MUSIC_VOL; mus.out.connect(mus.ctx.destination);
     }
-    if (!p.gain) el.volume = 0;
-    mus.cur = p;
-    el.play().then(function () { musicFade(p, MUSIC_VOL); }, function () { /* not allowed yet: tried again on the next tap */ if (mus.cur === p) { mus.cur = null; mus.key = null; } });
+    if (mus.ctx.state === 'suspended' && !document.hidden) mus.ctx.resume().catch(function () {});
+    return mus.ctx;
   }
-  function musicFirstTap() { if (mus.tapped) return; mus.tapped = true; musicUpdate(); }
-  ['pointerdown', 'keydown', 'touchend'].forEach(function (ev) { document.addEventListener(ev, function () { if (!mus.tapped) musicFirstTap(); else if (!mus.key && !load().musicOff) musicUpdate(); }, true); });
+  function musicBuffer(key) {   // fetch + decode once, keep as mono to save memory
+    if (mus.bufs[key]) return Promise.resolve(mus.bufs[key]);
+    if (mus.loading[key]) return mus.loading[key];
+    var ctx = musicCtx();
+    mus.loading[key] = fetch(MUSIC[key]).then(function (r) { if (!r.ok) throw new Error('music'); return r.arrayBuffer(); })
+      .then(function (ab) { return new Promise(function (res, rej) { ctx.decodeAudioData(ab, res, rej); }); })
+      .then(function (buf) {
+        var mono = buf;
+        if (buf.numberOfChannels > 1) {
+          mono = ctx.createBuffer(1, buf.length, buf.sampleRate);
+          var o = mono.getChannelData(0), l = buf.getChannelData(0), r = buf.getChannelData(1);
+          for (var i = 0; i < o.length; i++) o[i] = (l[i] + r[i]) * 0.5;
+        }
+        mus.bufs[key] = mono; delete mus.loading[key];
+        mus.order = mus.order.filter(function (k) { return k !== key; }); mus.order.push(key);
+        // keep at most 2 decoded tracks: drop the oldest one that is neither playing nor just loaded
+        while (mus.order.length > 2) {
+          var drop = mus.order.filter(function (k) { return k !== key && !(mus.cur && mus.cur.key === k); })[0];
+          if (!drop) break;
+          mus.order = mus.order.filter(function (k) { return k !== drop; }); delete mus.bufs[drop];
+        }
+        return mono;
+      })
+      .catch(function (e) { delete mus.loading[key]; throw e; });
+    return mus.loading[key];
+  }
+  function musicStop(p) {
+    if (!p || p.stopped) return;
+    p.stopped = true;   // once stopped, a track can never come back (even if it finishes loading later)
+    if (!p.src) return;
+    var ctx = mus.ctx, t = ctx.currentTime;
+    p.gain.gain.cancelScheduledValues(t); p.gain.gain.setValueAtTime(p.gain.gain.value, t); p.gain.gain.linearRampToValueAtTime(0, t + MUSIC_FADE);
+    try { p.src.stop(t + MUSIC_FADE + 0.05); } catch (e) {}
+    setTimeout(function () { try { p.src.disconnect(); p.gain.disconnect(); } catch (e) {} }, (MUSIC_FADE + 0.3) * 1000);
+  }
+  function musicUpdate() {
+    var s = load(), ctx = mus.ctx;
+    if (document.hidden) { if (ctx && ctx.state === 'running') ctx.suspend().catch(function () {}); return; }   // background: pause, carry on later
+    var want = s.musicOff || !mus.tapped ? null : musicTrack();
+    if (want && musicCtx() && mus.ctx.state === 'suspended') mus.ctx.resume().catch(function () {});
+    if (want === mus.key) return;
+    musicStop(mus.cur); mus.cur = null; mus.key = want;
+    if (!want || !musicCtx()) return;
+    var p = { key: want, gain: mus.ctx.createGain() }; p.gain.gain.value = 0; p.gain.connect(mus.out);
+    mus.cur = p;
+    musicBuffer(want).then(function (buf) {
+      if (p.stopped || mus.cur !== p) return;   // the player moved on while it was loading
+      var ctx = mus.ctx, t = ctx.currentTime;
+      p.src = ctx.createBufferSource(); p.src.buffer = buf; p.src.loop = true; p.src.connect(p.gain);
+      p.src.start(t); p.gain.gain.setValueAtTime(0, t); p.gain.gain.linearRampToValueAtTime(1, t + MUSIC_FADE);
+    }, function () { if (mus.cur === p) { mus.cur = null; mus.key = null; } });   // offline: no music, tried again on the next page change
+  }
+  function musicFirstTap() { if (mus.tapped) return; mus.tapped = true; musicCtx(); musicUpdate(); }
+  ['pointerdown', 'keydown', 'touchend'].forEach(function (ev) { document.addEventListener(ev, function () {
+    if (!mus.tapped) musicFirstTap();
+    else { if (mus.ctx && mus.ctx.state === 'suspended' && !document.hidden) mus.ctx.resume().catch(function () {}); if (!mus.key && !load().musicOff) musicUpdate(); }
+  }, true); });
   document.addEventListener('visibilitychange', musicUpdate);
+  window.addEventListener('pagehide', function () { if (mus.ctx && mus.ctx.state === 'running') mus.ctx.suspend().catch(function () {}); });
 
   /* ---------------- Scenes: wall, window (live sky) and bench ---------------- */
   function weatherCache() {
@@ -1288,7 +1337,87 @@
         '<span class="npic-name">Example: <b>' + p.n + '</b></span></figcaption></figure>';
     }).join('') + '</div>';
   }
+  /* ---------- Summary notes, grouped into pools of related series, each with a memory trick (💬) and a small doodle ---------- */
+  function dd(inner) { return '<svg class="doodle" viewBox="0 0 96 60" aria-hidden="true">' + inner + '</svg>'; }
+  var DT = 'font-family="Lilita One, Nunito, sans-serif" fill="#294C3C"';
+  var DOODLE = {
+    hydro: dd('<g ' + DT + ' font-size="13"><text x="4" y="15">a</text><text x="4" y="34">e</text><text x="4" y="53">y</text></g>' +
+      '<g stroke="#1F4035" stroke-width="2.4" stroke-linecap="round"><path d="M20 11h38"/><path d="M20 28h38M20 33h38"/><path d="M20 44h38M20 49h38M20 54h38"/></g>' +
+      '<g ' + DT + ' font-size="13" fill="#A68836"><text x="68" y="15">1</text><text x="68" y="34">2</text><text x="68" y="53">3</text></g>'),
+    alcohol: dd('<text x="4" y="38" ' + DT + ' font-size="20">alc</text><ellipse cx="54" cy="31" rx="15" ry="13" fill="#F5EDCF" stroke="#D8B65D" stroke-width="2.4"/>' +
+      '<text x="42" y="38" font-family="Lilita One, sans-serif" font-size="20" fill="#d6271c">OH</text><text x="72" y="38" ' + DT + ' font-size="20">ol</text>'),
+    ether: dd('<path d="M14 48h68" stroke="#1F4035" stroke-width="2.6" stroke-linecap="round"/><path d="M48 48l-8 10h16z" fill="#D8B65D"/>' +
+      '<g ' + DT + ' font-size="17"><text x="10" y="42">C</text><text x="74" y="42">C</text></g><text x="41" y="30" font-family="Lilita One, sans-serif" font-size="19" fill="#d6271c">O</text>' +
+      '<path d="M24 37l14-8M58 29l14 8" stroke="#1F4035" stroke-width="2.2" stroke-linecap="round"/>'),
+    ketone: dd('<text x="2" y="40" ' + DT + ' font-size="19">ket</text><rect x="34" y="20" width="44" height="26" rx="6" fill="#F5EDCF" stroke="#D8B65D" stroke-width="2.4"/>' +
+      '<text x="38" y="40" ' + DT + ' font-size="19">ONE</text><text x="82" y="22" font-family="Lilita One, sans-serif" font-size="14" fill="#A68836">1</text>'),
+    aldehyde: dd('<text x="12" y="48" ' + DT + ' font-size="20">C</text><path d="M18 30V18M24 30V18" stroke="#1F4035" stroke-width="2.4" stroke-linecap="round"/>' +
+      '<text x="14" y="15" font-family="Lilita One, sans-serif" font-size="14" fill="#d6271c">O</text><path d="M30 41h22" stroke="#1F4035" stroke-width="2.4" stroke-linecap="round"/>' +
+      '<circle cx="66" cy="40" r="14" fill="#F5EDCF" stroke="#D8B65D" stroke-width="2.4"/><text x="59" y="48" ' + DT + ' font-size="20">H</text>'),
+    carboxylic: dd('<g ' + DT + ' font-size="17"><text x="2" y="26">C b o</text></g><path d="M18 34l8 10 8-10" fill="none" stroke="#A68836" stroke-width="2.4" stroke-linecap="round"/>' +
+      '<text x="6" y="58" font-family="Lilita One, sans-serif" font-size="17" fill="#d6271c">COOH</text><text x="60" y="26" font-family="Lilita One, sans-serif" font-size="14" fill="#A68836">acid</text>' +
+      '<text x="60" y="44" font-family="Lilita One, sans-serif" font-size="14" fill="#A68836">= H⁺</text>'),
+    ester: dd('<g ' + DT + ' font-size="17"><text x="2" y="40">C</text><text x="82" y="40">C</text></g>' +
+      '<ellipse cx="35" cy="33" rx="10" ry="13" fill="#EAC8B8" stroke="#8A4A2E" stroke-width="2"/><ellipse cx="61" cy="33" rx="10" ry="13" fill="#DCD1E8" stroke="#4F4170" stroke-width="2"/>' +
+      '<path d="M26 31q4-4 9 0t9 0M52 35q4-4 9 0t9 0" fill="none" stroke="#fff" stroke-width="2"/><g font-family="Lilita One, sans-serif" font-size="11" fill="#d6271c"><text x="31" y="56">O</text><text x="57" y="56">O</text></g>'),
+    acylchloride: dd('<text x="4" y="38" font-family="Lilita One, sans-serif" font-size="19" fill="#d6271c">–OH</text><path d="M14 30l18 10M32 30l-18 10" stroke="#A68836" stroke-width="2.6" stroke-linecap="round"/>' +
+      '<path d="M44 33h18m-6-6l6 6-6 6" fill="none" stroke="#1F4035" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><text x="68" y="40" font-family="Lilita One, sans-serif" font-size="20" fill="#1d8a2c">Cl</text>'),
+    anhydride: dd('<g font-family="Lilita One, sans-serif" font-size="12" fill="#294C3C"><text x="0" y="22">acid</text><text x="62" y="22">acid</text></g>' +
+      '<path d="M30 18q18 14 32 0" fill="none" stroke="#1F4035" stroke-width="2.4" stroke-linecap="round"/><path d="M46 30c-5 7-7 10-7 13a7 7 0 0 0 14 0c0-3-2-6-7-13z" fill="#9BC7E8" stroke="#2453c9" stroke-width="2"/>' +
+      '<path d="M60 44l12 8" stroke="#2453c9" stroke-width="2" stroke-linecap="round" stroke-dasharray="3 4"/><text x="68" y="58" font-family="Lilita One, sans-serif" font-size="11" fill="#2453c9">bye!</text>'),
+    amide: dd('<text x="4" y="40" ' + DT + ' font-size="20">ami</text><text x="40" y="40" font-family="Lilita One, sans-serif" font-size="22" fill="#A68836">d</text>' +
+      '<path d="M54 30q8-8 14 0" fill="none" stroke="#1F4035" stroke-width="2.2" stroke-linecap="round"/><path d="M66 25l3 6-6 1" fill="none" stroke="#1F4035" stroke-width="2.2" stroke-linecap="round"/>' +
+      '<circle cx="78" cy="34" r="9" fill="#F5EDCF" stroke="#d6271c" stroke-width="2.6"/>'),
+    haloalkane: dd('<ellipse cx="48" cy="14" rx="20" ry="6" fill="none" stroke="#D8B65D" stroke-width="3"/><text x="38" y="50" font-family="Lilita One, sans-serif" font-size="28" fill="#1d8a2c">X</text>' +
+      '<g font-family="Nunito, sans-serif" font-weight="800" font-size="10" fill="#294C3C"><text x="2" y="40">F Cl</text><text x="70" y="40">Br I</text></g>'),
+    arene: dd('<path d="M48 8l20 11v22L48 52 28 41V19z" fill="#F5EDCF" stroke="#1F4035" stroke-width="2.6" stroke-linejoin="round"/><circle cx="48" cy="30" r="10" fill="none" stroke="#A68836" stroke-width="2.4"/>' +
+      '<text x="64" y="58" font-family="Lilita One, sans-serif" font-size="11" fill="#294C3C">a ring!</text>'),
+    amine: dd('<text x="4" y="40" ' + DT + ' font-size="20">ami</text><rect x="38" y="20" width="20" height="26" rx="5" fill="#F5EDCF" stroke="#2453c9" stroke-width="2.4"/>' +
+      '<text x="41" y="40" font-family="Lilita One, sans-serif" font-size="20" fill="#2453c9">n</text><text x="62" y="40" ' + DT + ' font-size="20">e</text><text x="74" y="56" font-family="Lilita One, sans-serif" font-size="12" fill="#2453c9">= N</text>'),
+    nitrile: dd('<text x="2" y="20" font-family="Lilita One, sans-serif" font-size="15" fill="#294C3C">Ni-<tspan fill="#A68836">tri</tspan>-le</text>' +
+      '<text x="10" y="50" ' + DT + ' font-size="18">C</text><g stroke="#1F4035" stroke-width="2.4" stroke-linecap="round"><path d="M26 38h34M26 44h34M26 50h34"/></g>' +
+      '<text x="66" y="50" font-family="Lilita One, sans-serif" font-size="18" fill="#2453c9">N</text>')
+  };
+  var POOLS = [
+    { t: 'Pure hydrocarbons', ids: ['alkane', 'alkene', 'alkyne'], key: 'hydro',
+      trick: 'Follow the alphabet: <b>a → e → y</b> means <b>1 → 2 → 3</b> bonds between the carbons. Each extra bond drops 2 H: <b>C_{n}H_{2n+2} → C_{n}H_{2n} → C_{n}H_{2n−2}</b>.' },
+    { t: 'Single-bonded C–O', ids: ['alcohol', 'ether'] },
+    { t: 'Carbonyls: C=O', ids: ['ketone', 'aldehyde'] },
+    { t: 'C=O + an extra atom', ids: ['carboxylic', 'ester', 'acylchloride', 'anhydride'] },
+    { t: 'Carbon + a different atom', ids: ['amide', 'haloalkane', 'arene', 'amine', 'nitrile'] }
+  ];
+  var TRICK = {
+    alcohol: 'alc<b>OH</b>ol – the “oh” in the middle of the word is its group: <b>–OH</b>.',
+    ether: 'Ether sounds like <b>“either”</b>: the O sits in the middle with a carbon on either side, <b>C–O–C</b>.',
+    ketone: 'ket<b>ONE</b>: just ONE oxygen, double-bonded to carbon: <b>C=O</b>.',
+    aldehyde: 'alde<b>H</b>yde has an <b>H</b>: take C=O and add an H to the carbon → <b>–C(=O)–H</b>.',
+    carboxylic: '<b>C</b>ar<b>bo</b>xylic: C, b, o look like C-O-O, and “acid” means H⁺ → <b>–COOH</b>.',
+    ester: 'Ester sounds like <b>Easter</b>: picture the two O as Easter eggs cooked between two carbon groups → <b>–C(=O)–O–C</b>.',
+    acylchloride: '<b>Acyl</b> sounds like <b>acid</b> (–COOH), and <b>chloride</b> swaps its –OH for Cl → <b>–COCl</b>.',
+    anhydride: '<b>An-hydr-ide</b> = “no water”: two acids hold hands, water lets go → <b>–C(=O)–O–C(=O)–</b>.',
+    amide: 'Ami<b>d</b>e vs amine: the <b>d</b> looks like an <b>o</b>, so amide has an extra O → <b>–C(=O)–N</b>.',
+    haloalkane: '<b>Halo</b> = a halogen (F, Cl, Br, I); <b>alkane</b> = an alkane with one H swapped for that halogen.',
+    arene: 'Arene sounds like <b>“a ring”</b>: its group is the special one that forms a ring – the benzene ring.',
+    amine: 'The <b>n</b> in ami<b>n</b>e is for <b>n</b>itrogen, its only other element → <b>–C–N–</b>.',
+    nitrile: '<b>Ni-tri</b>-le: <b>N</b> for nitrogen, <b>tri</b> for a triple bond → <b>–C≡N</b>.'
+  };
+  function bubbleHtml(html, key, cls) {
+    var txt = html.replace(/_\{([^}]*)\}/g, '<sub>$1</sub>');   // the trick text is our own HTML: only turn _{…} into subscripts
+    return '<div class="trick ' + (cls || '') + '"><div class="trick-txt"><span class="trick-tag">💬 Memory trick</span><p>' + txt + '</p></div>' + (DOODLE[key] || '') + '</div>';
+  }
+  /* Notes page = 3 tabs: the summary notes (as before), memory tricks (pools), flashcards */
+  var notesTab = 'notes', tricksDone = false;
   function renderNotes() {
+    var tabs = $('#notes-tabs');
+    if (!tabs.dataset.ready) {
+      tabs.dataset.ready = 1;
+      var LBL = { notes: [ico('notes'), 'Notes'], tricks: [ico('hint'), 'Memory tricks'], cards: [ico('cards'), 'Flashcards'] };
+      tabs.querySelectorAll('[data-ntab]').forEach(function (b) {
+        var k = b.getAttribute('data-ntab'); b.innerHTML = LBL[k][0] + '<span>' + LBL[k][1] + '</span>';
+        b.addEventListener('click', function () { setNotesTab(k); });
+      });
+    }
+    setNotesTab(notesTab, true);
     if (notesDone) return; notesDone = true;
     var list = $('#notes-list');
     D.SERIES.forEach(function (s, i) {
@@ -1299,6 +1428,216 @@
         '<div class="note-row t-ex"><span>Examples</span><div>' + ex + '</div></div>' + notePics(s) + '</div>'));
     });
   }
+  function setNotesTab(k, quiet) {
+    notesTab = k;
+    document.querySelectorAll('#notes-tabs [data-ntab]').forEach(function (b) { var on = b.getAttribute('data-ntab') === k; b.classList.toggle('on', on); b.setAttribute('aria-selected', on); });
+    ['notes', 'tricks', 'cards'].forEach(function (t) { $('#ntab-' + t).classList.toggle('hidden', t !== k); });
+    if (k === 'tricks') renderTricks();
+    if (k === 'cards' && !quiet) openCards();
+    if (k === 'cards' && quiet && !$('#cards-body').innerHTML) openCards();
+    var panel = $('#ntab-' + k); if (!quiet && panel) { panel.classList.remove('tab-in'); void panel.offsetWidth; panel.classList.add('tab-in'); }
+    if (!quiet) { var sc = $('#screen-notes .scroll'), t = $('#notes-tabs'); if (sc && t && sc.scrollTop > t.offsetTop) sc.scrollTop = t.offsetTop - 8; }
+  }
+  function renderTricks() {
+    if (tricksDone) return; tricksDone = true;
+    var list = $('#tricks-list');
+    POOLS.forEach(function (p, pi) {
+      var html = '<section class="pool"><div class="pool-head"><span>Pool ' + (pi + 1) + '</span>' + p.t + '</div>';
+      if (p.trick) html += bubbleHtml(p.trick, p.key, 'shared');
+      html += '<div class="pool-grid n' + Math.min(p.ids.length, 3) + '">' + p.ids.map(function (id) {
+        var s = SERIES_BY_ID[id];
+        return '<div class="pool-item" id="trick-' + id + '"><div class="tk-series"><b>' + s.name + '</b><span class="tk-chip t-fg">' + D.fmt(s.fg) + '</span><span class="tk-chip t-gf">' + D.fmt(s.gf) + '</span></div>' +
+          (TRICK[id] ? bubbleHtml(TRICK[id], id, 'own') : '') + '</div>';
+      }).join('') + '</div></section>';
+      list.appendChild(el(html));
+    });
+  }
+
+  /* ---------------- Flashcards ----------------
+     Direct questions about the 16 series covering all 4 components (name, functional group, general formula, examples).
+     The player sets how many cards (1–50) with − / +, then flips through them. */
+  var FC = { n: 10, deck: null, i: 0, flipped: false, picsLoading: null };
+  var FC_MIN = 1, FC_MAX = 50;
+  function loadFlashPics() {
+    if (window.FLASHPICS) return Promise.resolve();
+    if (!FC.picsLoading) FC.picsLoading = new Promise(function (res, rej) {
+      var sc = document.createElement('script'); sc.src = 'js/flashpics.js';
+      sc.onload = function () { res(); }; sc.onerror = function () { FC.picsLoading = null; sc.remove(); rej(); };
+      document.head.appendChild(sc);
+    });
+    return FC.picsLoading;
+  }
+  function fcName(s) { return s.name + (s.aka ? ' <small>(' + s.aka + ')</small>' : ''); }
+  var FC_TYPES = [   // comp = the component the question starts from; ans = what the player has to give
+    { comp: 'ex', ans: 'name', pic: true, q: function () { return 'What is the homologous series of this structure?'; }, a: function (s) { return fcName(s); } },
+    { comp: 'fg', ans: 'fg', q: function (s) { return 'What is the functional group of <b>' + s.name.toLowerCase() + '</b>?'; }, a: function (s) { return D.fmt(s.fg); }, big: true },
+    { comp: 'gf', ans: 'name', q: function (s) { return '<b>' + D.fmt(s.gf) + '</b> is the general formula of which homologous series?'; }, a: function (s) { return fcName(s); } },
+    { comp: 'ex', ans: 'name', q: function (s) { return '<b>' + D.fmt(s.ex[0][0]) + '</b> (' + s.ex[0][1] + ') belongs to which homologous series?'; }, a: function (s) { return fcName(s); } },
+    { comp: 'gf', ans: 'gf', q: function (s) { return 'What is the general formula of <b>' + s.name.toLowerCase() + '</b>?'; }, a: function (s) { return D.fmt(s.gf); }, big: true },
+    { comp: 'fg', ans: 'name', q: function (s) { return '<b class="fc-fg">' + D.fmt(s.fg) + '</b> is the functional group of which homologous series?'; }, a: function (s) { return fcName(s); } },
+    { comp: 'name', ans: 'ex', q: function (s) { return 'Give an example of <b>' + s.name.toLowerCase() + '</b>.'; },
+      a: function (s) { return s.ex.map(function (e) { return D.fmt(e[0]) + ' <small>(' + e[1] + ')</small>'; }).join('<br>'); } }
+  ];
+  var FC_LABEL = { name: 'Name', fg: 'Functional group', gf: 'General formula', ex: 'Example' };
+  function shuffled(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
+  function buildDeck(n) {
+    // every (series, question type) pair once, shuffled, then taken so the four components come round in turn
+    var byComp = { ex: [], fg: [], gf: [], name: [] };
+    D.SERIES.forEach(function (s) { FC_TYPES.forEach(function (t, ti) { byComp[t.comp].push({ s: s, t: t, ti: ti }); }); });
+    Object.keys(byComp).forEach(function (k) { byComp[k] = shuffled(byComp[k]); });
+    var order = shuffled(['ex', 'fg', 'gf', 'name']), deck = [], k = 0, used = {};
+    while (deck.length < n) {
+      var c = byComp[order[k++ % 4]], card = c.shift();
+      if (!card) continue;
+      var key = card.s.id + card.ti; if (used[key]) continue; used[key] = 1;
+      if (card.t.pic) { var pics = (window.FLASHPICS || {})[card.s.id] || []; card.pic = pics[Math.floor(Math.random() * pics.length)]; }
+      deck.push(card);
+    }
+    return shuffled(deck);
+  }
+  /* --- answers for Quiz me: the right one plus 3 wrong ones, taken first from look-alike series --- */
+  var LOOKALIKE = {
+    alkane: ['alkene', 'alkyne', 'haloalkane', 'arene'], alkene: ['alkane', 'alkyne', 'arene'], alkyne: ['alkane', 'alkene', 'nitrile'],
+    alcohol: ['ether', 'carboxylic', 'aldehyde'], ether: ['alcohol', 'ester', 'ketone'],
+    ketone: ['aldehyde', 'ester', 'carboxylic'], aldehyde: ['ketone', 'carboxylic', 'alcohol'],
+    carboxylic: ['ester', 'acylchloride', 'anhydride', 'aldehyde'], ester: ['carboxylic', 'anhydride', 'ether', 'ketone'],
+    acylchloride: ['carboxylic', 'haloalkane', 'anhydride', 'amide'], anhydride: ['ester', 'carboxylic', 'acylchloride'],
+    amide: ['amine', 'nitrile', 'acylchloride', 'carboxylic'], amine: ['amide', 'nitrile', 'alcohol'],
+    haloalkane: ['acylchloride', 'alkane', 'amine'], arene: ['alkene', 'alkane', 'alkyne'], nitrile: ['amine', 'amide', 'alkyne']
+  };
+  function answerText(s, kind) {
+    if (kind === 'name') return s.name;
+    if (kind === 'fg') return D.fmt(s.fg);
+    if (kind === 'gf') return D.fmt(s.gf);
+    return D.fmt(s.ex[0][0]) + ' <small>(' + s.ex[0][1] + ')</small>';
+  }
+  function quizOptions(card) {
+    var s = card.s, kind = card.t.ans, ids = [s.id];
+    shuffled(LOOKALIKE[s.id] || []).forEach(function (id) { if (ids.length < 4) ids.push(id); });
+    shuffled(D.SERIES.map(function (x) { return x.id; })).forEach(function (id) { if (ids.length < 4 && ids.indexOf(id) < 0) ids.push(id); });
+    return shuffled(ids.map(function (id) { return { id: id, html: answerText(SERIES_BY_ID[id], kind) }; }));
+  }
+
+  function renderCardsSetup() {
+    var box = $('#cards-body');
+    box.innerHTML = '<div class="card fc-setup"><div class="eyebrow">Flashcards</div><h3>How many cards?</h3>' +
+      '<p class="small-note">Questions on all 4 parts of the 16 series: name, functional group, general formula and examples.</p>' +
+      '<div class="fc-count"><button class="fc-step" id="fc-minus" aria-label="Fewer cards">−</button><output id="fc-n">' + FC.n + '</output>' +
+      '<button class="fc-step" id="fc-plus" aria-label="More cards">+</button></div><small class="fc-range">' + FC_MIN + ' – ' + FC_MAX + ' cards</small>' +
+      '<h3 class="fc-how">How do you want to answer?</h3>' +
+      '<div class="fc-modes" role="radiogroup">' +
+        '<button role="radio" data-fcmode="flip"><b>' + ico('cards') + ' Flip cards</b><small>Think of the answer, flip, then say if you knew it</small></button>' +
+        '<button role="radio" data-fcmode="quiz"><b>' + ico('check') + ' Quiz me</b><small>Pick the right answer from 4 choices</small></button></div>' +
+      '<button class="btn-main" id="fc-start">Start</button></div>';
+    function set(v) { FC.n = Math.max(FC_MIN, Math.min(FC_MAX, v)); $('#fc-n').textContent = FC.n; $('#fc-minus').disabled = FC.n <= FC_MIN; $('#fc-plus').disabled = FC.n >= FC_MAX; }
+    function holdable(btn, d) {   // tap = ±1, hold = keeps going
+      var t1, t2;
+      function stop() { clearTimeout(t1); clearInterval(t2); }
+      btn.addEventListener('pointerdown', function () { set(FC.n + d); t1 = setTimeout(function () { t2 = setInterval(function () { set(FC.n + d); }, 90); }, 420); });
+      ['pointerup', 'pointerleave', 'pointercancel'].forEach(function (ev) { btn.addEventListener(ev, stop); });
+      btn.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); set(FC.n + d); } });
+    }
+    holdable($('#fc-minus'), -1); holdable($('#fc-plus'), 1); set(FC.n);
+    function mode(m) { FC.mode = m; box.querySelectorAll('[data-fcmode]').forEach(function (b) { var on = b.getAttribute('data-fcmode') === m; b.classList.toggle('on', on); b.setAttribute('aria-checked', on); }); }
+    box.querySelectorAll('[data-fcmode]').forEach(function (b) { b.addEventListener('click', function () { mode(b.getAttribute('data-fcmode')); }); });
+    mode(FC.mode || 'flip');
+    $('#fc-start').addEventListener('click', function () {
+      var b = this; b.disabled = true;
+      loadFlashPics().then(go, go);
+      function go() { startDeck(); }
+    });
+  }
+  /* a deck is a queue: a card you did not know goes to the back and comes round again until you know it */
+  function startDeck() {
+    FC.deck = buildDeck(FC.n); FC.queue = FC.deck.slice(); FC.i = 0; FC.flipped = false;
+    FC.deck.forEach(function (c) { c.rated = false; c.firstKnown = false; c.missed = false; c.opts = null; c.picked = null; });
+    renderCard();
+  }
+  function rate(card, knew) {
+    if (!card.rated) { card.rated = true; card.firstKnown = knew; }
+    if (!knew) { card.missed = true; FC.queue.push(card); }
+    FC.i++; FC.flipped = false;
+    if (FC.i >= FC.queue.length) renderCardsDone(); else renderCard();
+  }
+  function renderCard() {
+    var box = $('#cards-body'), c = FC.queue[FC.i], s = c.s, quiz = FC.mode === 'quiz';
+    var total = FC.deck.length, repeat = FC.i >= total, extra = FC.queue.length - total;
+    if (quiz && !c.opts) c.opts = quizOptions(c);
+    if (quiz) c.picked = null;
+    var front = '<span class="fc-tag t-' + c.t.ans + '">Answer: ' + FC_LABEL[c.t.ans] + '</span>' + (repeat ? '<span class="fc-again">Again</span>' : '') +
+      '<p class="fc-q">' + c.t.q(s) + '</p>' + (c.pic ? '<div class="fc-pic">' + c.pic.svg + '</div>' : '');
+    var html = '<div class="fc-top"><button class="btn small alt" id="fc-back">' + ico('back') + ' Cards: ' + total + '</button>' +
+      '<div class="fc-prog"><b>' + (FC.i + 1) + '</b> / ' + FC.queue.length + (extra > 0 ? '<small class="fc-rev">+' + extra + ' to review</small>' : '') + '</div></div>' +
+      '<div class="fc-bar"><i style="width:' + (FC.i / FC.queue.length * 100) + '%"></i></div>';
+    if (quiz) {
+      html += '<div class="fc-quiz" data-s="' + s.id + '"><div class="fc-face-q">' + front + '</div><div class="fc-opts">' +
+        c.opts.map(function (o, k) { return '<button class="fc-opt" data-k="' + k + '" data-id="' + o.id + '"><span class="fc-letter">' + 'ABCD'.charAt(k) + '</span><span>' + o.html + '</span></button>'; }).join('') +
+        '</div><div class="fc-feedback" id="fc-fb" aria-live="polite"></div></div>' +
+        '<div class="fc-nav one"><button class="btn" id="fc-next" disabled>Next ' + ico('play') + '</button></div>';
+    } else {
+      html += '<div class="fc-wrap"><div class="fc' + (FC.flipped ? ' flipped' : '') + '" id="fc" role="button" tabindex="0" aria-label="Flashcard: tap to flip">' +
+        '<div class="fc-face fc-front">' + front + '<small class="fc-hint">Think of your answer, then tap to flip</small></div>' +
+        '<div class="fc-face fc-back"><span class="fc-tag t-' + c.t.ans + '">' + FC_LABEL[c.t.ans] + '</span><div class="fc-a' + (c.t.big ? ' big' : '') + '">' + c.t.a(s) + '</div>' +
+          (c.pic ? '<small class="fc-sub">The structure is ' + c.pic.name + '.</small>' : '') + '<small class="fc-hint">Did you know it?</small></div>' +
+        '</div></div>' +
+        '<div class="fc-nav rate' + (FC.flipped ? ' show' : '') + '" id="fc-rate"><button class="btn fc-no" id="fc-no">' + ico('close') + ' Not yet</button>' +
+        '<button class="btn fc-yes" id="fc-yes">' + ico('check') + ' I knew it</button></div>' +
+        '<p class="fc-flip-note' + (FC.flipped ? ' hide' : '') + '" id="fc-note">Flip the card to check your answer</p>';
+    }
+    box.innerHTML = html;
+    $('#fc-back').addEventListener('click', renderCardsSetup);
+    if (quiz) {
+      box.querySelectorAll('.fc-opt').forEach(function (b) {
+        b.addEventListener('click', function () {
+          if (c.picked != null) return;
+          var k = +b.getAttribute('data-k'), right = c.opts[k].id === s.id; c.picked = k;
+          box.querySelectorAll('.fc-opt').forEach(function (x, j) { x.disabled = true; if (c.opts[j].id === s.id) x.classList.add('right'); });
+          if (!right) b.classList.add('wrong');
+          (right ? sfx.match : sfx.bad)();
+          $('#fc-fb').innerHTML = right ? '<b class="ok">Correct!</b>' + (c.pic ? ' It is ' + c.pic.name + '.' : '')
+            : '<b class="no">Not quite.</b> The answer is <b>' + answerText(s, c.t.ans) + '</b>' + (c.t.ans === 'name' ? '' : ' (' + s.name.toLowerCase() + ')') + '. This card will come back.';
+          var nx = $('#fc-next'); nx.disabled = false; nx.focus();
+          nx.onclick = function () { rate(c, right); };
+        });
+      });
+    } else {
+      var card = $('#fc');
+      function flip() {
+        FC.flipped = !FC.flipped; card.classList.toggle('flipped', FC.flipped);
+        if (FC.flipped) { $('#fc-rate').classList.add('show'); $('#fc-note').classList.add('hide'); }
+      }
+      card.addEventListener('click', flip);
+      card.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } });
+      $('#fc-yes').addEventListener('click', function () { rate(c, true); });
+      $('#fc-no').addEventListener('click', function () { rate(c, false); });
+    }
+  }
+  function renderCardsDone() {
+    var total = FC.deck.length, known = FC.deck.filter(function (c) { return c.firstKnown; }).length;
+    var miss = [], seen = {};
+    FC.deck.forEach(function (c) { if (!c.firstKnown && !seen[c.s.id]) { seen[c.s.id] = 1; miss.push(c.s); } });
+    var pct = Math.round(known / total * 100);
+    $('#cards-body').innerHTML = '<div class="card fc-setup fc-done">' + bigIcon(pct >= 80 ? 'check' : 'learn') +
+      '<h3>' + (pct === 100 ? 'Perfect set!' : pct >= 80 ? 'Great job!' : pct >= 50 ? 'Good effort!' : 'Keep practising!') + '</h3>' +
+      '<div class="fc-score"><span><b>' + known + '</b> / ' + total + '</span><small>known first time</small></div>' +
+      '<div class="fc-bar big"><i style="width:' + pct + '%"></i></div>' +
+      (miss.length ? '<div class="fc-review"><h4>Review these series</h4>' + miss.map(function (s) {
+        return '<div class="fc-rev-row"><b>' + s.name + '</b><span><button class="chip small" data-goto="note" data-id="' + s.id + '">' + ico('notes') + ' Notes</button>' +
+          (TRICK[s.id] || s.id === 'alkane' || s.id === 'alkene' || s.id === 'alkyne' ? '<button class="chip small" data-goto="trick" data-id="' + s.id + '">' + ico('hint') + ' Trick</button>' : '') + '</span></div>';
+      }).join('') + '</div>' : '<p>You knew every card on the first try.</p>') +
+      '<div class="btns"><button class="btn" id="fc-again">New set of ' + total + '</button><button class="btn alt" id="fc-change">Change settings</button></div></div>';
+    $('#fc-again').addEventListener('click', startDeck);
+    $('#fc-change').addEventListener('click', renderCardsSetup);
+    document.querySelectorAll('#cards-body [data-goto]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.getAttribute('data-id'), toTrick = b.getAttribute('data-goto') === 'trick';
+        setNotesTab(toTrick ? 'tricks' : 'notes');
+        var target = toTrick ? $('#trick-' + id) : $('#note-' + id);
+        if (target) setTimeout(function () { target.scrollIntoView({ behavior: 'smooth', block: 'start' }); target.classList.remove('flash-hl'); void target.offsetWidth; target.classList.add('flash-hl'); }, 60);
+      });
+    });
+  }
+  function openCards() { renderCardsSetup(); loadFlashPics().catch(function () {}); }
 
   /* ---------------- Tutorial ---------------- */
   function miniCard(type, text) {
@@ -2346,6 +2685,6 @@
     document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', function () { if (current === 'game' && G) { renderBoard(); renderTray(); } });
   }
   // expose for debugging / automated tests
-  window.ChemSheep = { battle: function () { return BT; }, snapState: function () { return snap; }, render: function () { render(); }, merge: mergeProgress, syncNow: syncNow, start: startGame, state: function () { return G; }, show: show, elapsed: elapsed, store: load, daily: dailyInfo, ui: ui,
+  window.ChemSheep = { music: function () { return { key: mus.key, playing: !!(mus.cur && mus.cur.src && !mus.cur.stopped), ctx: mus.ctx ? mus.ctx.state : 'none' }; }, battle: function () { return BT; }, snapState: function () { return snap; }, render: function () { render(); }, merge: mergeProgress, syncNow: syncNow, start: startGame, state: function () { return G; }, show: show, elapsed: elapsed, store: load, daily: dailyInfo, ui: ui,
                        reload: function () { store = null; return load(); } };
 })();
