@@ -873,7 +873,7 @@ body[data-screen="snap"] .home-fab, body[data-screen="draw"] .home-fab { display
 @media (prefers-reduced-motion: reduce) { .fc { transition: none; } }
 
 /* ---------- Notes page tabs: Notes | Memory tricks | Flashcards ---------- */
-.notes-tabs { position: sticky; top: 0; z-index: 5; box-shadow: 0 3px 0 var(--line), 0 6px 12px var(--shadow-soft); border: 2px solid var(--line); }
+.notes-tabs { position: static; box-shadow: 0 3px 0 var(--line), 0 6px 12px var(--shadow-soft); border: 2px solid var(--line); }
 .notes-tabs button { display: flex; align-items: center; justify-content: center; gap: 6px; height: 46px; font-family: var(--mono-font); font-size: 12.5px; font-weight: 600; }
 .notes-tabs button svg { width: 18px; height: 18px; flex: none; }
 .notes-tabs button.on { background: var(--forest); color: var(--on-dark); box-shadow: 0 2px 0 var(--forest-dk); }
@@ -889,5 +889,4 @@ body[data-screen="snap"] .home-fab, body[data-screen="draw"] .home-fab { display
 .tk-chip svg { height: 18px; width: auto; vertical-align: middle; }
 #ntab-cards .stack { padding: 0; }
 #ntab-cards .stack { margin: 0; max-width: none; }
-.notes-tabs { top: calc(64px + env(safe-area-inset-top)); }   /* pinned just under the Home button */
 .proto-tag { position: fixed; z-index: 200; bottom: calc(70px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); background: rgba(168,88,26,.9); color: #fff; font-size: 10.5px; font-weight: 800; padding: 2px 10px; border-radius: 999px; pointer-events: none; white-space: nowrap; }
