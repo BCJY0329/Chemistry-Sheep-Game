@@ -930,3 +930,5 @@ body[data-screen="snap"] .home-fab, body[data-screen="draw"] .home-fab { display
 .fc-done .fc-score b { font-size: 56px; font-weight: 400; }
 .fc-face-q .fc-pic { max-width: 210px; padding: 2px; } .fc-face-q { padding-top: 36px; }
 @media (max-height: 760px) { .fc-face-q .fc-pic { max-width: 170px; } .fc-opt { min-height: 46px; } }
+
+.fc-feedback .fc-why { display: block; margin: 8px 0; padding: 8px 10px; border-radius: 10px; background: var(--mint, #D9EBDD); color: var(--forest, #1F4035); font-size: .92em; line-height: 1.45; text-align: left; }

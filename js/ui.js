@@ -180,13 +180,21 @@
       { label: 'Play as guest', cls: 'alt', onClick: function () { askProfile(true); } }
     ]);
   }
+  /* Only the classes that take chemistry. "h1", "H1" and "H01" all become "H01"; anything else gives null. */
+  var CLASS_MAX = { H: 39, F: 19, T: 15, X: 8, Z: 5, Y: 8 };
+  function validClass(v) {
+    var m = /^([A-Z])\s*0*(\d{1,2})$/.exec(String(v || '').trim().toUpperCase());
+    if (!m || !CLASS_MAX[m[1]]) return null;
+    var n = +m[2]; if (n < 1 || n > CLASS_MAX[m[1]]) return null;
+    return m[1] + (n < 10 ? '0' : '') + n;
+  }
   /* Username + class: required for everyone (for record purposes). Guests keep them on this device only. */
   function askProfile(guest) {
     var m = openModal(bigIcon('learn') + '<h2>' + (guest ? 'Play as guest' : 'Finish signing up') + '</h2><p>Enter your username and class. Both are required.</p>' +
       (guest ? '<div class="disclaimer"><b>Guest disclaimer:</b> your progress is saved on this device only. If you change to another device, your progress will be lost. Sign in with Google to keep it on every device.</div>' : '') +
       '<form id="profile-form" class="profile-form" novalidate>' +
       '<label for="pf-user">Username</label><input id="pf-user" type="text" maxlength="20" autocomplete="nickname" placeholder="e.g. bryan_c" required>' +
-      '<label for="pf-class">Class</label><input id="pf-class" type="text" maxlength="10" autocomplete="off" placeholder="e.g. H16" required>' +
+      '<label for="pf-class">Class</label><input id="pf-class" type="text" maxlength="4" autocomplete="off" placeholder="e.g. H16" required>' +
       '<p class="pf-err" id="pf-err" role="alert"></p></form>', [
       { label: guest ? 'Start playing' : 'Continue', keepOpen: true, onClick: submit },
       guest ? (location.protocol === 'file:' ? null : { label: 'Back', cls: 'alt', onClick: openWelcome }) : { label: 'Cancel and sign out', cls: 'alt', onClick: doSignOut }
@@ -198,7 +206,8 @@
     function submit() {
       var un = u.value.trim(), cl = c.value.trim().toUpperCase();
       if (!/^[A-Za-z0-9 _.\-]{2,20}$/.test(un)) { err.textContent = 'Username: 2–20 letters, numbers, spaces, _ . or -'; u.focus(); return; }
-      if (!/^[A-Z0-9\-]{1,10}$/.test(cl)) { err.textContent = 'Class: letters and numbers only, e.g. H16'; c.focus(); return; }
+      cl = validClass(cl);
+      if (!cl) { err.textContent = 'Class: enter a chemistry class – H01–H39, F01–F19, T01–T15, X01–X08, Z01–Z05 or Y01–Y08'; c.focus(); return; }
       store.profile = { username: un, className: cl }; store.welcomed = true; save();
       if (guest) { closeModal(); toast('Welcome, ' + un + ' (' + cl + ')! Playing as a guest on this device', 2600); renderHome(); return; }
       C.push(progressOf(store), store.profile).then(function () {
@@ -1505,6 +1514,26 @@
     amide: ['amine', 'nitrile', 'acylchloride', 'carboxylic'], amine: ['amide', 'nitrile', 'alcohol'],
     haloalkane: ['acylchloride', 'alkane', 'amine'], arene: ['alkene', 'alkane', 'alkyne'], nitrile: ['amine', 'amide', 'alkyne']
   };
+  /* --- Quiz me: one-line key feature of each series, used to explain a wrong answer --- */
+  var FC_WHY = {
+    alkane: 'only C–C single bonds (saturated), general formula C_{n}H_{2n+2}',
+    alkene: 'at least one C=C double bond (unsaturated), general formula C_{n}H_{2n}',
+    alkyne: 'a C≡C triple bond, general formula C_{n}H_{2n−2}',
+    alcohol: '–OH joined to a carbon that has no C=O',
+    carboxylic: '–COOH: the C=O and the –OH are on the same carbon, at the end of the chain',
+    ester: '–COO– with a carbon on both sides (made from a carboxylic acid and an alcohol)',
+    haloalkane: 'a halogen (F, Cl, Br or I) joined to a carbon of an alkyl chain',
+    aldehyde: 'C=O at the end of the chain, so that carbon also holds an H (–CHO)',
+    ketone: 'C=O inside the chain, with a carbon on both sides',
+    ether: 'an O between two carbons (C–O–C), with no C=O',
+    acylchloride: '–COCl: the Cl is joined straight to the C=O carbon',
+    amide: '–CONH_2: the N is joined straight to the C=O carbon',
+    amine: '–NH_2 joined to a carbon that has no C=O',
+    nitrile: '–C≡N: a carbon triple-bonded to nitrogen',
+    anhydride: 'two R–C=O groups joined through one O: (RCO)_2O',
+    arene: 'a benzene ring, general formula C_{n}H_{2n−6}'
+  };
+  function fcWhy(id) { var x = SERIES_BY_ID[id]; return '<b>' + x.name + '</b>: ' + D.fmt(FC_WHY[id]) + '.'; }
   function answerText(s, kind) {
     if (kind === 'name') return s.name;
     if (kind === 'fg') return D.fmt(s.fg);
@@ -1595,7 +1624,8 @@
           if (!right) b.classList.add('wrong');
           (right ? sfx.match : sfx.bad)();
           $('#fc-fb').innerHTML = right ? '<b class="ok">Correct!</b>' + (c.pic ? ' It is ' + c.pic.name + '.' : '')
-            : '<b class="no">Not quite.</b> The answer is <b>' + answerText(s, c.t.ans) + '</b>' + (c.t.ans === 'name' ? '' : ' (' + s.name.toLowerCase() + ')') + '. This card will come back.';
+            : '<b class="no">Not quite.</b> The answer is <b>' + answerText(s, c.t.ans) + '</b>' + (c.t.ans === 'name' ? '' : ' (' + s.name.toLowerCase() + ')') + '.' +
+              '<span class="fc-why">' + fcWhy(s.id) + '<br>Your pick ' + (c.t.ans === 'name' ? 'is ' : 'belongs to ') + fcWhy(c.opts[k].id) + '</span>This card will come back.';
           var nx = $('#fc-next'); nx.disabled = false; nx.focus();
           nx.onclick = function () { rate(c, right); };
         });
