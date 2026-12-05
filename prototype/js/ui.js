@@ -742,7 +742,7 @@
   function loadDrawBank() {   // the question bank (with its pictures) is only downloaded when Draw It! is opened
     if (DQ.length) return Promise.resolve();
     if (!dqLoading) dqLoading = new Promise(function (res, rej) {
-      var sc = document.createElement('script'); sc.src = 'js/drawq.js?v=p22d';
+      var sc = document.createElement('script'); sc.src = 'js/drawq.js?v=p22e';
       sc.onload = function () { DQ = window.DRAWQ.qs; DW.setBank(window.DRAWQ); res(); };
       sc.onerror = function () { dqLoading = null; sc.remove(); rej(new Error('bank')); };
       document.head.appendChild(sc);
@@ -1496,9 +1496,15 @@
       '<circle cx="78" cy="34" r="9" fill="#F5EDCF" stroke="#d6271c" stroke-width="2.6"/>'),
     haloalkane: dd('<ellipse cx="48" cy="14" rx="20" ry="6" fill="none" stroke="#D8B65D" stroke-width="3"/><text x="38" y="50" font-family="Lilita One, sans-serif" font-size="28" fill="#1d8a2c">X</text>' +
       '<g font-family="Nunito, sans-serif" font-weight="800" font-size="10" fill="#294C3C"><text x="2" y="40">F Cl</text><text x="70" y="40">Br I</text></g>'),
-    phenol: dd('<g transform="translate(8 0)"><path d="M48 22l15 8.5v17L48 56 33 47.5v-17z" fill="#F5EDCF" stroke="#1F4035" stroke-width="2.6" stroke-linejoin="round"/><circle cx="48" cy="39" r="7.5" fill="none" stroke="#A68836" stroke-width="2.2"/>' +
-      '<path d="M48 22V15" stroke="#1F4035" stroke-width="2.4" stroke-linecap="round"/><text x="40" y="13" font-family="Lilita One, sans-serif" font-size="12" fill="#d6271c">OH</text></g>' +
-      '<g font-family="Lilita One, sans-serif" font-size="12" fill="#294C3C"><text x="0" y="34">phenyl</text><text x="78" y="34">+ ol</text></g>'),
+    /* phenyl (ring) + -ol (OH) = phenol, drawn as a little equation */
+    phenol: '<svg class="doodle wide" viewBox="0 0 160 64" aria-hidden="true">' +
+      '<path d="M20.0 23.0L31.3 29.5L31.3 42.5L20.0 49.0L8.7 42.5L8.7 29.5Z" fill="#F5EDCF" stroke="#1F4035" stroke-width="2.6" stroke-linejoin="round"/><circle cx="20" cy="36" r="6.5" fill="none" stroke="#A68836" stroke-width="2.2"/>' +
+      '<text x="46" y="42" font-family="Lilita One, sans-serif" font-size="18" fill="#294C3C" text-anchor="middle">+</text>' +
+      '<text x="68" y="42" font-family="Lilita One, sans-serif" font-size="16" fill="#d6271c" text-anchor="middle">OH</text>' +
+      '<text x="90" y="42" font-family="Lilita One, sans-serif" font-size="18" fill="#294C3C" text-anchor="middle">=</text>' +
+      '<path d="M126.0 23.0L137.3 29.5L137.3 42.5L126.0 49.0L114.7 42.5L114.7 29.5Z" fill="#F5EDCF" stroke="#1F4035" stroke-width="2.6" stroke-linejoin="round"/><circle cx="126" cy="36" r="6.5" fill="none" stroke="#A68836" stroke-width="2.2"/>' +
+      '<path d="M126 23V16" stroke="#1F4035" stroke-width="2.4" stroke-linecap="round"/><text x="126" y="13" font-family="Lilita One, sans-serif" font-size="12" fill="#d6271c" text-anchor="middle">OH</text>' +
+      '<g font-family="Lilita One, sans-serif" font-size="12.5" fill="#A68836" text-anchor="middle"><text x="20" y="62">phenyl</text><text x="68" y="62">-ol</text><text x="126" y="62">phenol</text></g></svg>',
     arene: dd('<path d="M48 8l20 11v22L48 52 28 41V19z" fill="#F5EDCF" stroke="#1F4035" stroke-width="2.6" stroke-linejoin="round"/><circle cx="48" cy="30" r="10" fill="none" stroke="#A68836" stroke-width="2.4"/>' +
       '<text x="64" y="58" font-family="Lilita One, sans-serif" font-size="11" fill="#294C3C">a ring!</text>'),
     amine: dd('<text x="4" y="40" ' + DT + ' font-size="20">ami</text><rect x="38" y="20" width="20" height="26" rx="5" fill="#F5EDCF" stroke="#2453c9" stroke-width="2.4"/>' +
@@ -1597,7 +1603,7 @@
   function loadFlashPics() {
     if (window.FLASHPICS) return Promise.resolve();
     if (!FC.picsLoading) FC.picsLoading = new Promise(function (res, rej) {
-      var sc = document.createElement('script'); sc.src = 'js/flashpics.js?v=p22d';
+      var sc = document.createElement('script'); sc.src = 'js/flashpics.js?v=p22e';
       sc.onload = function () { res(); }; sc.onerror = function () { FC.picsLoading = null; sc.remove(); rej(); };
       document.head.appendChild(sc);
     });

@@ -831,6 +831,7 @@ body[data-screen="snap"] .home-fab, body[data-screen="draw"] .home-fab { display
 .trick-tag { font-family: var(--mono-font); font-size: 10.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--gold-dk); }
 .trick p { margin: 3px 0 0; font-size: 14px; line-height: 1.45; color: var(--ink); }
 .doodle { width: 86px; height: 54px; flex: none; transform: rotate(-3deg); }
+.doodle.wide { width: 148px; height: 60px; transform: none; }
 
 /* ---------- Flashcards ---------- */
 .fc-setup { text-align: center; display: grid; gap: 8px; justify-items: center; }
