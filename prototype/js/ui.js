@@ -742,7 +742,7 @@
   function loadDrawBank() {   // the question bank (with its pictures) is only downloaded when Draw It! is opened
     if (DQ.length) return Promise.resolve();
     if (!dqLoading) dqLoading = new Promise(function (res, rej) {
-      var sc = document.createElement('script'); sc.src = 'js/drawq.js?v=p22c';
+      var sc = document.createElement('script'); sc.src = 'js/drawq.js?v=p22d';
       sc.onload = function () { DQ = window.DRAWQ.qs; DW.setBank(window.DRAWQ); res(); };
       sc.onerror = function () { dqLoading = null; sc.remove(); rej(new Error('bank')); };
       document.head.appendChild(sc);
@@ -1513,7 +1513,7 @@
     { t: 'Single-bonded C–O', ids: ['alcohol', 'ether'] },
     { t: 'Carbonyls: C=O', ids: ['ketone', 'aldehyde'] },
     { t: 'C=O + an extra atom', ids: ['carboxylic', 'ester', 'acylchloride', 'anhydride'] },
-    { t: 'Carbon + a different atom', ids: ['amide', 'haloalkane', 'amine', 'nitrile'] },
+    { t: 'Carbon + a different atom', ids: ['amide', 'amine', 'nitrile', 'haloalkane'] },
     { t: 'Benzene rings', ids: ['arene', 'phenol'] }
   ];
   var TRICK = {
@@ -1597,7 +1597,7 @@
   function loadFlashPics() {
     if (window.FLASHPICS) return Promise.resolve();
     if (!FC.picsLoading) FC.picsLoading = new Promise(function (res, rej) {
-      var sc = document.createElement('script'); sc.src = 'js/flashpics.js?v=p22c';
+      var sc = document.createElement('script'); sc.src = 'js/flashpics.js?v=p22d';
       sc.onload = function () { res(); }; sc.onerror = function () { FC.picsLoading = null; sc.remove(); rej(); };
       document.head.appendChild(sc);
     });
