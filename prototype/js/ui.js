@@ -742,7 +742,7 @@
   function loadDrawBank() {   // the question bank (with its pictures) is only downloaded when Draw It! is opened
     if (DQ.length) return Promise.resolve();
     if (!dqLoading) dqLoading = new Promise(function (res, rej) {
-      var sc = document.createElement('script'); sc.src = 'js/drawq.js?v=p22';
+      var sc = document.createElement('script'); sc.src = 'js/drawq.js?v=p22b';
       sc.onload = function () { DQ = window.DRAWQ.qs; DW.setBank(window.DRAWQ); res(); };
       sc.onerror = function () { dqLoading = null; sc.remove(); rej(new Error('bank')); };
       document.head.appendChild(sc);
@@ -1526,7 +1526,7 @@
     anhydride: '<b>An-hydr-ide</b> = “no water”: two acids hold hands, water lets go → <b>–C(=O)–O–C(=O)–</b>.',
     amide: 'Ami<b>d</b>e vs amine: the <b>d</b> looks like an <b>o</b>, so amide has an extra O → <b>–C(=O)–N</b>.',
     haloalkane: '<b>Halo</b> = a halogen (F, Cl, Br, I); <b>alkane</b> = an alkane with one H swapped for that halogen.',
-    phenol: '<b>Phen-ol</b> = <b>phen</b>yl + <b>-ol</b>: the –OH sits straight on a benzene ring (a phenyl group), not on a chain like an alcohol.',
+    phenol: '<b>Phen-ol</b> = <b>phen</b>yl + <b>-ol</b>: a phenyl group (C_{6}H_{5}–, the benzene ring) + an <b>–OH</b> group (the “-ol”) → <b>C_{6}H_{5}OH</b>.',
     arene: 'Arene sounds like <b>“a ring”</b>: its group is the special one that forms a ring – the benzene ring.',
     amine: 'The <b>n</b> in ami<b>n</b>e is for <b>n</b>itrogen, its only other element → <b>–C–N–</b>.',
     nitrile: '<b>Ni-tri</b>-le: <b>N</b> for nitrogen, <b>tri</b> for a triple bond → <b>–C≡N</b>.'
@@ -1596,7 +1596,7 @@
   function loadFlashPics() {
     if (window.FLASHPICS) return Promise.resolve();
     if (!FC.picsLoading) FC.picsLoading = new Promise(function (res, rej) {
-      var sc = document.createElement('script'); sc.src = 'js/flashpics.js?v=p22';
+      var sc = document.createElement('script'); sc.src = 'js/flashpics.js?v=p22b';
       sc.onload = function () { res(); }; sc.onerror = function () { FC.picsLoading = null; sc.remove(); rej(); };
       document.head.appendChild(sc);
     });
