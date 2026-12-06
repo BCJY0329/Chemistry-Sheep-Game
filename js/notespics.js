@@ -5,13 +5,13 @@ window.NOTES_PICS = {
    "f": "notes/alkane-1.svg",
    "k": "skeletal",
    "n": "3-ethyl-2-methylpentane",
-   "g": "carbon–carbon single bonds only"
+   "g": "no functional group (only C–C single bonds)"
   },
   {
    "f": "notes/alkane-2.svg",
    "k": "condensed",
    "n": "2,2-dimethylbutane",
-   "g": "carbon–carbon single bonds only"
+   "g": "no functional group (only C–C single bonds)"
   }
  ],
  "alkene": [
@@ -47,13 +47,13 @@ window.NOTES_PICS = {
    "f": "notes/arene-1.svg",
    "k": "skeletal",
    "n": "1,4-dimethylbenzene",
-   "g": "benzene ring"
+   "g": "benzene ring / phenyl group"
   },
   {
    "f": "notes/arene-2.svg",
    "k": "skeletal",
    "n": "ethylbenzene",
-   "g": "benzene ring"
+   "g": "benzene ring / phenyl group"
   }
  ],
  "haloalkane": [
@@ -61,13 +61,13 @@ window.NOTES_PICS = {
    "f": "notes/haloalkane-1.svg",
    "k": "structural",
    "n": "1,2-dichloropropane",
-   "g": "halogen atom (halo group)"
+   "g": "halogen"
   },
   {
    "f": "notes/haloalkane-2.svg",
    "k": "skeletal",
    "n": "2-bromo-2-methylpropane",
-   "g": "halogen atom (halo group)"
+   "g": "halogen"
   }
  ],
  "alcohol": [
@@ -75,13 +75,13 @@ window.NOTES_PICS = {
    "f": "notes/alcohol-1.svg",
    "k": "structural",
    "n": "propane-1,2-diol",
-   "g": "hydroxyl group"
+   "g": "hydroxyl group (–OH)"
   },
   {
    "f": "notes/alcohol-2.svg",
    "k": "skeletal",
    "n": "2-methylbutan-2-ol",
-   "g": "hydroxyl group"
+   "g": "hydroxyl group (–OH)"
   }
  ],
  "ether": [
@@ -103,13 +103,13 @@ window.NOTES_PICS = {
    "f": "notes/aldehyde-1.svg",
    "k": "condensed",
    "n": "2-methylpropanal",
-   "g": "aldehyde group (–CHO)"
+   "g": "carbonyl group (–CHO)"
   },
   {
    "f": "notes/aldehyde-2.svg",
    "k": "skeletal",
    "n": "pentanedial",
-   "g": "aldehyde group (–CHO)"
+   "g": "carbonyl group (–CHO)"
   }
  ],
  "ketone": [
@@ -145,13 +145,13 @@ window.NOTES_PICS = {
    "f": "notes/ester-1.svg",
    "k": "skeletal",
    "n": "ethyl 2-methylpropanoate",
-   "g": "ester group (–COO–)"
+   "g": "carboalkoxy group (–COO–)"
   },
   {
    "f": "notes/ester-2.svg",
    "k": "condensed",
    "n": "methyl ethanoate",
-   "g": "ester group (–COO–)"
+   "g": "carboalkoxy group (–COO–)"
   }
  ],
  "amine": [
@@ -173,13 +173,13 @@ window.NOTES_PICS = {
    "f": "notes/amide-1.svg",
    "k": "condensed",
    "n": "2-methylpropanamide",
-   "g": "amide group (–CONH₂)"
+   "g": "carboxamide group (–CONH₂)"
   },
   {
    "f": "notes/amide-2.svg",
    "k": "skeletal",
    "n": "hexanediamide",
-   "g": "amide group (–CONH₂)"
+   "g": "carboxamide group (–CONH₂)"
   }
  ],
  "acylchloride": [
@@ -201,13 +201,13 @@ window.NOTES_PICS = {
    "f": "notes/nitrile-1.svg",
    "k": "structural",
    "n": "propanenitrile",
-   "g": "nitrile group (–C≡N)"
+   "g": "cyano group (–C≡N)"
   },
   {
    "f": "notes/nitrile-2.svg",
    "k": "condensed",
    "n": "butanedinitrile",
-   "g": "nitrile group (–C≡N)"
+   "g": "cyano group (–C≡N)"
   }
  ],
  "anhydride": [
@@ -222,6 +222,20 @@ window.NOTES_PICS = {
    "k": "condensed",
    "n": "propanoic anhydride",
    "g": "anhydride group (–CO–O–CO–)"
+  }
+ ],
+ "phenol": [
+  {
+   "f": "notes/phenol-1.svg",
+   "k": "skeletal",
+   "n": "phenol",
+   "g": "phenol group (–OH on a benzene ring)"
+  },
+  {
+   "f": "notes/phenol-2.svg",
+   "k": "skeletal",
+   "n": "4-methylphenol",
+   "g": "phenol group (–OH on a benzene ring)"
   }
  ]
 };

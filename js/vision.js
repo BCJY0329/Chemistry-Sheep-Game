@@ -21,7 +21,12 @@
   var RECAPTCHA_SITE_KEY = '6LeP0TouAAAAANZHZ2hCEpTQdhJAccHN2LaRqvHY';
   var MODELS = ['gemini-3.5-flash-lite', 'gemini-3.5-flash'];   // fast, low-cost models that read images; the 2nd is a fallback
   var TIMEOUT_MS = 20000, MAX_SIDE = 640;
-  var ready = null;
+  var ready = null, acInst = null, acGet = null;
+  /* Get everything ready before the first marking (SDK download + App Check token), so the player's first answer isn't slowed down */
+  function warm() {
+    if (location.protocol === 'file:' || navigator.onLine === false) return;
+    loadDraw().then(function () { if (acInst && acGet) return acGet(acInst); }).catch(function () {});
+  }
 
   function load() {
     if (ready) return ready;
@@ -30,7 +35,8 @@
       .then(function (m) {
         var appMod = m[0], ac = m[1], ai = m[2];
         var app = appMod.getApps().filter(function (a) { return a.name === 'orgo-vision'; })[0] || appMod.initializeApp(CONFIG, 'orgo-vision');
-        ac.initializeAppCheck(app, { provider: new ac.ReCaptchaEnterpriseProvider(RECAPTCHA_SITE_KEY), isTokenAutoRefreshEnabled: true });
+        acInst = ac.initializeAppCheck(app, { provider: new ac.ReCaptchaEnterpriseProvider(RECAPTCHA_SITE_KEY), isTokenAutoRefreshEnabled: true });
+        acGet = ac.getToken;
         var aiInst = ai.getAI(app, { backend: new ai.GoogleAIBackend() });
         var schema = ai.Schema.object({ properties: {
           match: ai.Schema.boolean(),
@@ -137,10 +143,12 @@
     'List every separate structure in "structures". style: skeletal (lines only), condensed (written like CH3CH2OH), structural (every bond drawn), or mixed. ' +
     'Set readable = false and structures = [] if no chemical structure can be read.';
   /* opts.careful: a second, slower look (bigger picture) used when the first reading marks the answer wrong */
+  var BOARD = ' This drawing was made with a finger or stylus on a white screen, in black ink.';
   var CAREFUL = ' This is a second look because the first reading may have been wrong: read very slowly and carefully, count every C and every H again, and do not invent atoms that are not drawn.';
   function readDrawing(file, opts) {
     var timer, careful = opts && opts.careful;
-    var work = Promise.all([loadDraw(), shrink(file, careful ? 1600 : 1024)]).then(function (r) { return ask(r[0], 0, DRAW_PROMPT + (careful ? CAREFUL : ''), r[1], true, careful ? 34000 : 25000); })
+    var board = opts && opts.board, side = board ? (careful ? 1024 : 768) : (careful ? 1600 : 1024);
+    var work = Promise.all([loadDraw(), shrink(file, side)]).then(function (r) { return ask(r[0], 0, DRAW_PROMPT + (board ? BOARD : '') + (careful ? CAREFUL : ''), r[1], true, careful ? 30000 : 20000); })
       .then(function (resp) {
         var j = JSON.parse(resp.response.text());
         var s = (j.structures || []).map(function (x) { return { smiles: root.OrgoDraw ? OrgoDraw.graphSmiles(x.atoms, x.bonds) : '', style: String(x.style || '').toLowerCase() }; })
@@ -153,5 +161,5 @@
       .catch(function (e) { clearTimeout(timer); return { status: 'unavailable', reason: String(e && (e.code || e.message) || e) }; });
   }
 
-  root.OrgoVision = { check: check, readDrawing: readDrawing, available: function () { return location.protocol !== 'file:' && navigator.onLine !== false; } };
+  root.OrgoVision = { check: check, readDrawing: readDrawing, warm: warm, available: function () { return location.protocol !== 'file:' && navigator.onLine !== false; } };
 })(window);

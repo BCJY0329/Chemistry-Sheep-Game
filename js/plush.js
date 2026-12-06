@@ -1,6 +1,6 @@
 /* =====================================================================
    ORGO-GO! – PLUSHIE SHELF
-   16 animal plushies, one per homologous series, each trapped in a
+   17 animal plushies, one per class of compound, each trapped in a
    frosted glass jar. The jar cracks a little more as the player clears
    sets of that series, until the glass shatters and the plushie is free.
    Exposes window.Plush = { ANIMALS, STAGES, stage(count), jar(id, stage, size), plush(id) }.
@@ -45,8 +45,20 @@
     return s;
   }
 
-  /* ---------- the 16 plushies ---------- */
+  /* ---------- the 17 plushies ---------- */
   var DRAW = {
+    /* phenol ("f-enol") – a frog holding a little benzene-ring cushion with an OH on top */
+    frog: function () {
+      var c = { main: '#7cc4a0', line: '#3e7a5c', belly: '#e6f4c8', feet: '#69b38f', head: '#7cc4a0' };
+      var s = base(c, { headR: 22 });
+      s += C(37, 28, 8.5, c.main, ol(c.line)) + C(63, 28, 8.5, c.main, ol(c.line));
+      s += C(37, 28, 5, '#fff') + C(63, 28, 5, '#fff') + C(37.6, 28.6, 3, '#2b2622') + C(63.6, 28.6, 3, '#2b2622') + C(38.6, 27.4, 1, '#fff') + C(64.6, 27.4, 1, '#fff');
+      s += line('M40 52q10 7 20 0', '#2f5e47', 1.6);
+      s += E(34, 51, 4, 2.3, '#ff8fa0', ' opacity=".55"') + E(66, 51, 4, 2.3, '#ff8fa0', ' opacity=".55"');
+      s += P('M50 70l9 5v10l-9 5l-9-5V75z', '#f5edcf', ol('#a68836')) + line('M45 74.5l4.5-2.6M55.5 77.5v5M49.5 87.5l-4.5-2.6', '#a68836', 1.3);
+      s += line('M50 70v-4', '#a68836', 1.3) + '<text x="50" y="65" font-family="Nunito, sans-serif" font-weight="800" font-size="6" fill="#d6271c" text-anchor="middle">OH</text>';
+      return s;
+    },
     turtle: function () {
       var c = { main: '#9ccf6a', line: '#4f7a33', belly: '#f3e6b3', feet: '#86bd55' };
       var s = E(50, 74, 32, 23, '#6f9a3e', ol('#4a6b28'));
@@ -212,7 +224,8 @@
     amide:        { key: 'panda',     name: 'Panda' },
     amine:        { key: 'fish',      name: 'Fish' },
     nitrile:      { key: 'fox',       name: 'Fox' },
-    anhydride:    { key: 'elephant',  name: 'Elephant' }
+    anhydride:    { key: 'elephant',  name: 'Elephant' },
+    phenol:       { key: 'frog',      name: 'Frog' }
   };
 
   function plush(id) { var a = ANIMALS[id]; return a ? DRAW[a.key]() : ''; }

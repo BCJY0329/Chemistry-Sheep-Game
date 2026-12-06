@@ -20,7 +20,7 @@
   /* ---------- Mode settings (edit here to rebalance) ---------- */
   /* Every series appears only once per board (no repeats). undos: -1 = unlimited. */
   var MODES = {
-    easy:     { id: 'easy',     label: 'Easy',     series: 5,  repeats: 0, layers: 3, maxHeld: 4, undos: -1, hints: 3, shuffles: 1 },
+    easy:     { id: 'easy',     label: 'Easy',     series: 6,  repeats: 0, layers: 3, maxHeld: 4, undos: -1, hints: 3, shuffles: 1 },
     medium:   { id: 'medium',   label: 'Medium',   series: 9,  repeats: 0, layers: 4, maxHeld: 5, undos: -1, hints: 3, shuffles: 1 },
     /* Battle (1 vs 1): both players get the same 7-series board; no boss, no ? blocks */
     battle:   { id: 'battle',   label: 'Battle',   series: 7,  repeats: 0, layers: 3, maxHeld: 5, undos: -1, hints: 3, shuffles: 1 },
@@ -28,7 +28,7 @@
     beginner: { id: 'beginner', label: 'Beginner', series: 3,  repeats: 0, layers: 2, maxHeld: 4, undos: -1, hints: 3, shuffles: 1, types: ['name', 'fg', 'ex'] },
     hard:     { id: 'hard',     label: 'Hard',     series: 13, repeats: 0, layers: 4, maxHeld: 6, undos: -1, hints: 3, shuffles: 1, pattern: 'mirror' },
     /* Extreme = Hard plus "?" blocks that must be answered before the cards under them can be picked */
-    extreme:  { id: 'extreme',  label: 'Extreme',  series: 16, repeats: 0, layers: 4, maxHeld: 6, undos: -1, hints: 3, shuffles: 1, questions: 8, pattern: ['mirror', 'rings'] },
+    extreme:  { id: 'extreme',  label: 'Extreme',  series: 17, repeats: 0, layers: 4, maxHeld: 6, undos: -1, hints: 3, shuffles: 1, questions: 8, pattern: ['mirror', 'rings'] },
     practice: { id: 'practice', label: 'Practice', series: 2,  repeats: 0, layers: 2, maxHeld: 4, undos: -1, hints: 3, shuffles: 1 }
   };
   var UNDO_TIME_PENALTY_MS = 20000, UNDO_SCORE_PENALTY = 10;

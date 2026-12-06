@@ -189,18 +189,33 @@ print('boss', len(boss_out), 'compounds', len(comp_out))
 for b in boss_out: print(' ', b['tier'], b['name'], b['formula'], b['groups'])
 
 # ---------------- Orgo-Snap!: household items (real compounds) ----------------
-SNAP_ORDER = ['hydroxyl','carboxylic','ester','ether','aldehyde','ketone','alkene','alkyne','arene','amine','amide','haloalkane','nitrile','acylchloride']
-SNAP_PAT = dict(PAT); SNAP_PAT['hydroxyl'] = Chem.MolFromSmarts('[OX2H][#6;!$(C=O)]'); SNAP_PAT['arene'] = Chem.MolFromSmarts('c1ccccc1')
+SNAP_ORDER = ['alkane','hydroxyl','phenol','carboxylic','ester','ether','aldehyde','ketone','alkene','alkyne','arene','amine','amide','haloalkane','nitrile','acylchloride']
+# Dec 2026: phenol is its own class (user's notes). –OH on a benzene ring = phenol (ring + OH circled together);
+# –OH on any other carbon = hydroxyl; a benzene ring counts as arene only if no –OH sits on it.
+SNAP_PAT = dict(PAT); SNAP_PAT['hydroxyl'] = Chem.MolFromSmarts('[OX2H][#6;!a;!$(C=O)]'); SNAP_PAT['arene'] = Chem.MolFromSmarts('c1ccccc1')
+SNAP_PAT['phenol'] = Chem.MolFromSmarts('[OX2H]c1ccccc1')
 SNAP_PAT['alkene'] = Chem.MolFromSmarts('[C;!a]=[C;!a]')
 SNAP_PAT['ether'] = Chem.MolFromSmarts('[OD2;!$(O[#6]=O)]([#6])[#6]')
-SNAP_CIRCLE = dict(CIRCLE); SNAP_CIRCLE['hydroxyl'] = [0]; SNAP_CIRCLE['arene'] = [0,1,2,3,4,5]
+SNAP_CIRCLE = dict(CIRCLE); SNAP_CIRCLE['hydroxyl'] = [0]; SNAP_CIRCLE['arene'] = [0,1,2,3,4,5]; SNAP_CIRCLE['phenol'] = [0,1,2,3,4,5,6]
+OH_ON = Chem.MolFromSmarts('[OX2H]')
+def snap_matches(mh, k):
+    ms = mh.GetSubstructMatches(SNAP_PAT[k]) if k in SNAP_PAT else ()
+    if k == 'arene':   # a ring carrying an –OH belongs to the phenol group, not to arene
+        oh_c = set(x[1] for x in mh.GetSubstructMatches(Chem.MolFromSmarts('[OX2H]c')))
+        ms = [x for x in ms if not oh_c.intersection(x)]
+    return ms
+def is_alkane(m):   # only C and H, only single bonds (open chain or ring): no functional group
+    return all(a.GetAtomicNum() == 6 for a in m.GetAtoms()) and all(b.GetBondType() == Chem.BondType.SINGLE for b in m.GetBonds())
 def snap_groups(m):
-    mh = Chem.AddHs(m); return [k for k in SNAP_ORDER if mh.HasSubstructMatch(SNAP_PAT[k])]
+    if is_alkane(m): return ['alkane']
+    mh = Chem.AddHs(m); return [k for k in SNAP_ORDER if k != 'alkane' and len(snap_matches(mh, k))]
 def snap_marks(m):
     mh = Chem.AddHs(m); n = m.GetNumAtoms(); out = {}
+    if is_alkane(m): return out
     for k in SNAP_ORDER:
+        if k == 'alkane': continue
         seen = []
-        for match in mh.GetSubstructMatches(SNAP_PAT[k]):
+        for match in snap_matches(mh, k):
             atoms = sorted(set(match[i] for i in SNAP_CIRCLE[k] if match[i] < n))
             if atoms and atoms not in seen: seen.append(atoms)
         if seen: out[k] = seen
@@ -228,27 +243,17 @@ SNAP = [
   {'carboxylic': 'Its two –COOH groups give apples, especially green ones, their sour taste.', 'hydroxyl': 'The –OH helps malic acid dissolve completely in apple juice.'}),
  ('Sugar', 'kitchen', 'Sucrose', 'OC[C@H]1O[C@@](CO)(O[C@H]2O[C@H](CO)[C@@H](O)[C@H](O)[C@H]2O)[C@@H](O)[C@@H]1O', 'C12H22O11', ['hydroxyl', 'ether'],
   {'hydroxyl': 'Eight –OH groups hydrogen-bond with water, which is why sugar dissolves so easily in your drink.', 'ether': 'C–O–C bridges close each ring and join the glucose part to the fructose part.'}),
- ('Honey', 'kitchen', 'Glucose', 'OC[C@H]1OC(O)[C@H](O)[C@@H](O)[C@@H]1O', 'C6H12O6', ['hydroxyl', 'ether'],
-  {'hydroxyl': 'Five –OH groups hydrogen-bond with water, which makes honey sticky and very soluble.', 'ether': 'The O inside the ring holds glucose in its ring shape.'}),
  ('MSG (Ajinomoto) or seasoning', 'kitchen', 'Glutamic acid (MSG is its sodium salt)', 'NC(CCC(=O)O)C(=O)O', 'C5H9NO4', ['amine', 'carboxylic'],
   {'amine': 'The –NH₂ group is part of the glutamate shape that the umami (savoury) taste receptors on your tongue detect.',
    'carboxylic': 'In MSG one –COOH has swapped its H for sodium (–COO⁻ Na⁺), which makes it dissolve easily. The structure here shows the acid form.'}),
- ('Yoghurt or cultured milk drink', 'fridge', 'Lactic acid', 'CC(O)C(=O)O', 'C3H6O3', ['hydroxyl', 'carboxylic'],
-  {'carboxylic': 'Bacteria make lactic acid from milk sugar; its –COOH group makes yoghurt sour and thickens the milk protein.', 'hydroxyl': 'The extra –OH helps lactic acid dissolve completely in water.'}),
- ('Vanilla ice cream or biscuits', 'fridge or snack drawer', 'Vanillin', 'COc1cc(C=O)ccc1O', 'C8H8O3', ['hydroxyl', 'ether', 'aldehyde', 'arene'],
-  {'aldehyde': 'The –CHO group is a big part of vanillin\'s sweet vanilla smell.', 'hydroxyl': 'The –OH on the ring helps vanillin dissolve in water-based food.',
-   'ether': 'The –OCH₃ (methoxy) group fine-tunes the smell; move it and the smell changes.', 'arene': 'The benzene ring holds all three groups in place.'}),
- ('Panadol (paracetamol)', 'medicine box', 'Paracetamol', 'CC(=O)Nc1ccc(O)cc1', 'C8H9NO2', ['hydroxyl', 'arene', 'amide'],
-  {'hydroxyl': 'The –OH on the ring helps paracetamol dissolve and be processed by the body.', 'arene': 'The flat benzene ring gives the molecule its rigid shape.',
+ ('Panadol (paracetamol)', 'medicine box', 'Paracetamol', 'CC(=O)Nc1ccc(O)cc1', 'C8H9NO2', ['phenol', 'amide'],
+  {'phenol': 'The –OH sits straight on the benzene ring, so this part is a phenol. It helps paracetamol dissolve and be processed by the body, and the flat ring gives the molecule its rigid shape.',
    'amide': 'The amide group is very stable, so the tablet keeps well on the shelf.'}),
  ('Vitamin C tablet', 'medicine box', 'Ascorbic acid', 'OC[C@H](O)[C@H]1OC(=O)C(O)=C1O', 'C6H8O6', ['hydroxyl', 'ester', 'alkene'],
   {'hydroxyl': 'The –OH groups on the C=C easily give away H, which is how vitamin C works as an antioxidant.', 'alkene': 'The C=C carries two of the –OH groups and makes them acidic.',
    'ester': 'The ring is a cyclic ester that holds the molecule in shape. Even though it is called ascorbic acid, it has no –COOH.'}),
  ('Minyak kayu putih or eucalyptus oil', 'medicine box', 'Eucalyptol (cineole)', 'CC12CCC(CC1)C(C)(C)O2', 'C10H18O', ['ether'],
   {'ether': 'The O bridge (C–O–C) locks eucalyptol into a compact cage shape. It is the main part of eucalyptus and kayu putih oil and gives their strong, cooling smell.'}),
- ('Muscle rub (e.g. Counterpain)', 'medicine box', 'Methyl salicylate', 'COC(=O)c1ccccc1O', 'C8H8O3', ['ester', 'hydroxyl', 'arene'],
-  {'ester': 'The ester makes it oily, so it soaks into skin, and gives the wintergreen smell.', 'hydroxyl': 'The –OH sits next to the ester; the body turns the molecule into a salicylate that eases pain.',
-   'arene': 'The benzene ring is the shared core of salicylates like aspirin.'}),
  ('Insect repellent', 'store room or drawer', 'DEET', 'CCN(CC)C(=O)c1cccc(C)c1', 'C12H17NO', ['amide', 'arene'],
   {'amide': 'The amide group is very stable, so DEET does not break down on your skin and keeps confusing mosquitoes\' sense of smell for hours.', 'arene': 'The benzene ring makes DEET oily, so it stays on skin instead of washing off quickly.'}),
  ('Perfume', 'bedroom', 'Geraniol (rose scent)', 'CC(C)=CCC/C(C)=C/CO', 'C10H18O', ['hydroxyl', 'alkene'],
@@ -270,19 +275,16 @@ SNAP = [
   {'ketone': 'The two C=O groups, together with the two rings, absorb UVA light, so that energy does not reach your skin.',
    'arene': 'The benzene rings spread electrons across the whole molecule, which is what lets it absorb UV light.',
    'ether': 'The –OCH₃ group on one ring fine-tunes which UV wavelengths are absorbed.'}),
- ('Chilli sauce or chilli', 'kitchen, fridge or canteen', 'Capsaicin', 'COc1cc(CNC(=O)CCCC/C=C/C(C)C)ccc1O', 'C18H27NO3', ['hydroxyl', 'ether', 'alkene', 'arene', 'amide'],
-  {'hydroxyl': 'The –OH on the ring helps capsaicin fit the heat receptor (TRPV1) on your tongue, which is why chilli feels hot.',
+ ('Chilli sauce or chilli', 'kitchen, fridge or canteen', 'Capsaicin', 'COc1cc(CNC(=O)CCCC/C=C/C(C)C)ccc1O', 'C18H27NO3', ['phenol', 'ether', 'alkene', 'amide'],
+  {'phenol': 'The –OH sits straight on the benzene ring (a phenol). This ring "head" fits the heat receptor (TRPV1) on your tongue, which is why chilli feels hot.',
    'ether': 'The –OCH₃ next to the –OH is part of the shape that the heat receptor recognises.',
    'amide': 'The amide group links the ring "head" to the long tail.',
-   'alkene': 'The C=C sits in the long oily tail. Because of the oily tail, capsaicin dissolves in fat, not water – so milk cools the burn better than water.',
-   'arene': 'The benzene ring carries the –OH and –OCH₃ groups.'}),
- ('Mouthwash (e.g. Listerine)', 'bathroom', 'Thymol', 'Cc1ccc(C(C)C)c(O)c1', 'C10H14O', ['hydroxyl', 'arene'],
-  {'hydroxyl': 'The –OH on the benzene ring (a phenol) helps thymol damage the outer membrane of germs in your mouth.',
-   'arene': 'The ring with its small carbon groups makes thymol oily, so it can slip into the fatty membranes of bacteria.'}),
- ('Acne face wash or cream (salicylic acid)', 'bathroom', 'Salicylic acid', 'OC(=O)c1ccccc1O', 'C7H6O3', ['hydroxyl', 'carboxylic', 'arene'],
+   'alkene': 'The C=C sits in the long oily tail. Because of the oily tail, capsaicin dissolves in fat, not water – so milk cools the burn better than water.'}),
+ ('Mouthwash (e.g. Listerine)', 'bathroom', 'Thymol', 'Cc1ccc(C(C)C)c(O)c1', 'C10H14O', ['phenol'],
+  {'phenol': 'Thymol is a phenol: an –OH straight on a benzene ring. The –OH and the oily ring with its small carbon groups let thymol slip into and damage the fatty outer membrane of germs in your mouth.'}),
+ ('Acne face wash or cream (salicylic acid)', 'bathroom', 'Salicylic acid', 'OC(=O)c1ccccc1O', 'C7H6O3', ['phenol', 'carboxylic'],
   {'carboxylic': 'The –COOH makes it a mild acid that loosens dead skin cells and helps unclog pores.',
-   'hydroxyl': 'The –OH next to the –COOH makes salicylic acid a "BHA" that can get into oily pores.',
-   'arene': 'The benzene ring is the same core found in aspirin and in muscle rubs (methyl salicylate).'}),
+   'phenol': 'The –OH sits straight on the benzene ring (a phenol), right next to the –COOH. This is what makes salicylic acid a "BHA" that can get into oily pores; the same ring is the core of aspirin.'}),
  ('Ibuprofen (e.g. Nurofen)', 'bag or medicine box', 'Ibuprofen', 'CC(C)Cc1ccc(cc1)C(C)C(=O)O', 'C13H18O2', ['carboxylic', 'arene'],
   {'carboxylic': 'The –COOH group anchors ibuprofen inside the COX enzyme that makes pain and swelling signals, blocking it.',
    'arene': 'The benzene ring and the branched carbon chain give the molecule the right shape to fit into that enzyme.'}),
@@ -300,6 +302,19 @@ SNAP = [
   {'hydroxyl': 'Its two –OH groups hold onto water, so the deodorant stays soft and glides on smoothly.'}),
  ('Alcohol wipes or screen cleaner', 'bag or desk', 'Propan-2-ol (isopropyl alcohol)', 'CC(C)O', 'C3H8O', ['hydroxyl'],
   {'hydroxyl': 'The –OH lets it mix with water; the mixture kills germs and dissolves skin oil and fingerprints, then evaporates quickly.'}),
+ ('Milk or milk tea (teh tarik)', 'fridge or canteen', 'Lactose (milk sugar)', 'C([C@@H]1[C@@H]([C@@H]([C@H]([C@@H](O1)O[C@@H]2[C@H](O[C@H]([C@@H]([C@H]2O)O)O)CO)O)O)O)O', 'C12H22O11', ['hydroxyl', 'ether'],
+  {'hydroxyl': 'Its many –OH groups hydrogen-bond with water, so lactose dissolves in milk. Lactose is less sweet than table sugar.',
+   'ether': 'C–O–C links close each ring and join the two sugar units (galactose and glucose) together. Your body needs the enzyme lactase to break this link.'}),
+ ('Rice or bread', 'canteen or kitchen', 'Glucose – the building block of starch', 'OC[C@H]1OC(O)[C@H](O)[C@@H](O)[C@@H]1O', 'C6H12O6', ['hydroxyl', 'ether'],
+  {'ether': 'Starch in rice and bread is a long chain of glucose units joined by C–O–C links. The O inside each ring is also an ether link that holds glucose in its ring shape.',
+   'hydroxyl': 'The –OH groups are where the next glucose unit joins on. The enzyme in your saliva breaks starch back into sugars – chew plain rice for a while and it starts to taste sweet.'}),
+ ('Polystyrene food box (tapau box)', 'canteen or hostel room', 'Styrene – the building block of polystyrene', 'C=Cc1ccccc1', 'C8H8', ['alkene', 'arene'],
+  {'alkene': 'Polystyrene is a long chain made from styrene: each C=C opens up and joins onto the next unit as the chain grows.',
+   'arene': 'The bulky benzene rings stick out along the chain and make polystyrene stiff. The foam box is this plastic puffed up with gas.'}),
+ ('Nylon backpack or jacket', 'bag or wardrobe', 'Caprolactam – the building block of nylon-6', 'O=C1CCCCCN1', 'C6H11NO', ['amide'],
+  {'amide': 'The ring opens and the units join into long nylon-6 chains through amide links (–CO–NH–). The amide links hydrogen-bond between neighbouring chains, which makes nylon strong and hard to tear.'}),
+ ('Correction fluid (e.g. Tipp-Ex)', 'pencil case', 'Methylcyclohexane (the solvent)', 'CC1CCCCC1', 'C7H14', ['alkane'],
+  {'alkane': 'No functional group – only C–C and C–H single bonds, so it is an alkane (a cycloalkane). Being non-polar, it dissolves the white pigment mix, then evaporates quickly so the fluid dries.'}),
 ]
 snap_out = []
 for item, where, comp, smi, f, want, facts in SNAP:
@@ -310,7 +325,7 @@ for item, where, comp, smi, f, want, facts in SNAP:
     k = Chem.Mol(m); Chem.Kekulize(k, clearAromaticFlags=True)
     snap_out.append({'item': item, 'where': where, 'compound': comp, 'formula': f, 'groups': [x for x in SNAP_ORDER if x in g],
                      'facts': facts, 'mol': coords(k), 'marks': snap_marks(m),
-                     'phenol': m.HasSubstructMatch(Chem.MolFromSmarts('[OX2H]c'))})
+                     })
 src = open(sys.argv[1]).read()
 src = src.replace("'compounds':", "'snap':").replace(json.dumps({'boss': boss_out, 'compounds': comp_out}, ensure_ascii=False, separators=(',',':'))[:0], '')
 open(sys.argv[1], 'w').write('/* Generated by tools/chem_build.py – every structure, formula and functional group checked with RDKit. */\n'

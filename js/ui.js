@@ -15,20 +15,20 @@
   var BOSS_FULL_S = { medium: 20, hard: 30, extreme: 20 }, BOSS_LOW_S = { medium: 90, hard: 120, extreme: 80 };
   var SERIES_BY_ID = {}; D.SERIES.forEach(function (s) { SERIES_BY_ID[s.id] = s; });
   var SYMBOL = { alkane: 'Ak', alkene: 'Ae', alkyne: 'Ay', alcohol: 'Ol', carboxylic: 'Ca', ester: 'Es', haloalkane: 'Hx', aldehyde: 'Al',
-                 ketone: 'Ke', ether: 'Et', acylchloride: 'Ac', amide: 'Am', amine: 'An', nitrile: 'Ni', anhydride: 'Ah', arene: 'Ar' };
+                 ketone: 'Ke', ether: 'Et', acylchloride: 'Ac', amide: 'Am', amine: 'An', nitrile: 'Ni', anhydride: 'Ah', arene: 'Ar', phenol: 'Ph' };
   var RANKS = [[0, 'Lab Visitor'], [100, 'Lab Assistant'], [250, 'Lab Technician'], [450, 'Senior Technician'], [700, 'Research Assistant'],
                [1000, 'Chemist'], [1400, 'Senior Chemist'], [1900, 'Lab Manager'], [2500, 'Professor of Chemistry']];
   var WIN_XP = { beginner: 20, easy: 30, medium: 50, hard: 80, extreme: 120, practice: 10 };
   /* Today's Experiment rotates through these, one per day. L = the player's level (easy/medium/hard). */
   var CLOCK_MS = { easy: 150000, medium: 270000, hard: 420000 };
   var DAILY_TYPES = [
-    { name: 'Carbonyl Day', desc: 'Only the six series with a C=O group', opts: function () { return { mode: 'medium', seriesIds: ['aldehyde', 'ketone', 'carboxylic', 'ester', 'acylchloride', 'amide'] }; } },
+    { name: 'Carbonyl Day', desc: 'Only the six classes with a C=O group', opts: function () { return { mode: 'medium', seriesIds: ['aldehyde', 'ketone', 'carboxylic', 'ester', 'acylchloride', 'amide'] }; } },
     { name: 'Tight Tray', desc: 'Only 6 tray slots instead of 7', opts: function (L) { return { mode: L, traySize: 6 }; } },
     { name: 'Name-it Day', desc: 'Example cards show IUPAC names instead of formulas', opts: function (L) { return { mode: L, nameIt: true }; } },
     { name: 'Quiz Gauntlet', desc: '5 ? question blocks on the board, then a boss', boss: true, opts: function (L) { return { mode: L === 'easy' ? 'easy' : 'medium', questions: 5 }; } },
-    { name: 'Look-alike Day', desc: 'Ten series that are easy to mix up', opts: function () { return { mode: 'medium', seriesIds: ['aldehyde', 'ketone', 'alcohol', 'ether', 'carboxylic', 'ester', 'amine', 'amide', 'alkene', 'alkyne'] }; } },
+    { name: 'Look-alike Day', desc: 'Ten classes that are easy to mix up', opts: function () { return { mode: 'medium', seriesIds: ['aldehyde', 'ketone', 'alcohol', 'ether', 'carboxylic', 'ester', 'amine', 'amide', 'alkene', 'alkyne'] }; } },
     { name: 'No Safety Net', desc: 'No undo, no hints, no shuffle', opts: function (L) { return { mode: L, noHelp: true }; } },
-    { name: 'Double Trouble', desc: 'Every series appears twice, with different examples', opts: function () { return { mode: 'easy', repeats: 5 }; } },
+    { name: 'Double Trouble', desc: 'Every class appears twice, with different examples', opts: function () { return { mode: 'easy', repeats: 5 }; } },
     { name: 'Beat the Clock', desc: 'Clear the board before the countdown runs out', clock: true, opts: function (L) { return { mode: L, timeLimitMs: CLOCK_MS[L] }; } },
     { name: 'Nitrogen Day', desc: 'Amines, amides, nitriles and the acids they come from', opts: function () { return { mode: 'easy', seriesIds: ['amine', 'amide', 'nitrile', 'carboxylic', 'acylchloride'] }; } },
     { name: 'Hydrocarbons & Halogens', desc: 'Alkanes, alkenes, alkynes and haloalkanes – with a 6-slot tray', opts: function () { return { mode: 'easy', seriesIds: ['alkane', 'alkene', 'alkyne', 'haloalkane'], traySize: 6 }; } }
@@ -584,7 +584,7 @@
     openModal('<div class="pj-big st' + st + '">' + PL.jar(sr.id, st, 150) + '</div>' +
       '<h2>' + (st >= 4 ? 'The ' + an.name + ' is free!' : sr.name + ' plushie') + '</h2>' +
       '<div class="pj-stage"><b>' + PL.STAGES[st].name + '</b> · ' + sr.name + ' sets cleared: ' + c + '</div>' +
-      '<p>' + (st >= 4 ? 'You know the ' + sr.name.toLowerCase() + ' series so well that the glass shattered. Your ' + an.name + ' plushie is yours!'
+      '<p>' + (st >= 4 ? 'You know the ' + sr.name.toLowerCase() + ' class so well that the glass shattered. Your ' + an.name + ' plushie is yours!'
         : c === 0 ? 'Something is trapped inside this frosted glass… Clear a full set of ' + sr.name.toLowerCase() + ' cards in any round to crack it.'
         : 'Clear ' + left + ' more ' + sr.name.toLowerCase() + ' set' + (left === 1 ? '' : 's') + ' to ' + (st + 1 >= 4 ? 'shatter the glass and free the plushie.' : 'break the glass further.')) + '</p>' +
       '<div class="result-grid"><div><small>Functional group</small><b>' + D.fmt(sr.fg) + '</b></div><div><small>General formula</small><b>' + D.fmt(sr.gf) + '</b></div></div>' +
@@ -596,7 +596,7 @@
      compound inside it, then tick its functional groups for bonus marks and bonus hints/shuffles.
      Photos stay on this device: they are only shown on the card and never uploaded or saved. */
   var SNAP = (window.CHEM_EXTRA || {}).snap || [];
-  var SNAP_CHIPS = [['hydroxyl', 'Hydroxyl', '–OH'], ['carboxylic', 'Carboxylic acid', '–COOH'], ['ester', 'Ester', '–COO–'], ['ether', 'Ether', 'C–O–C'],
+  var SNAP_CHIPS = [['alkane', 'Alkane (no functional group)', '–'], ['hydroxyl', 'Hydroxyl', '–OH'], ['phenol', 'Phenol', '[phenol]'], ['carboxylic', 'Carboxylic acid', '–COOH'], ['ester', 'Ester', '–COO–'], ['ether', 'Ether', 'C–O–C'],
     ['aldehyde', 'Aldehyde', '–CHO'], ['ketone', 'Ketone', 'C=O'], ['alkene', 'Alkene', 'C=C'], ['alkyne', 'Alkyne', 'C≡C'], ['arene', 'Arene', '[ring]'],
     ['amine', 'Amine', '–NH_2'], ['amide', 'Amide', '–CONH–'], ['haloalkane', 'Haloalkane', 'C–X'], ['nitrile', 'Nitrile', '–C≡N'], ['acylchloride', 'Acyl chloride', '–COCl']];
   var SNAP_NAME = {}; SNAP_CHIPS.forEach(function (c) { SNAP_NAME[c[0]] = c[1]; });
@@ -695,7 +695,6 @@
           return '<div class="chip ' + cls + '"><b>' + c[1] + '</b><small>' + D.fmt(c[2]) + (cls === 'missed' ? ' · missed' : cls === 'bad' ? ' · not here' : '') + '</small></div>'; }).join('') + '</div>' +
         '<h3 class="snap-q">What these groups do in ' + it.item.toLowerCase() + '</h3><ul class="boss-legend">' +
         it.groups.map(function (g, gi) { return '<li><i style="background:' + MARK_COLORS[gi % MARK_COLORS.length] + '"></i><div><b>' + SNAP_NAME[g] + '</b> – ' + D.fmt(it.facts[g]) + '</div></li>'; }).join('') + '</ul>' +
-        (it.phenol ? '<div class="q-why"><p><b>Good to know:</b> an –OH joined straight to a benzene ring is called a <b>phenol</b>. It is still a hydroxyl group.</p></div>' : '') +
         '<div class="btns"><button class="btn" id="snap-next">Next mission</button></div>';
     }
     box.innerHTML = html + '</div>';
@@ -748,7 +747,103 @@
     });
     return dqLoading;
   }
-  var draw = { q: null, photo: null, stage: 'question', res: null, shown: false, paid: false, tries: 0 };
+  var draw = { q: null, photo: null, stage: 'question', res: null, shown: false, paid: false, tries: 0, src: 'photo' };
+  /* --- Draw It! whiteboard: draw on the screen instead of paper. Strokes are kept per question (x, y as fractions of the board width). --- */
+  var WB = { strokes: [], tool: 'pen', ratio: 0.68 };
+  function wbHtml() {
+    return '<div class="card wb-card">' + (draw.shown ? drawAnswerHtml(draw.q) : '') +
+      '<div class="wb-tools" role="toolbar" aria-label="Whiteboard tools">' +
+        '<button class="wb-t' + (WB.tool === 'pen' ? ' on' : '') + '" data-wb="pen" aria-pressed="' + (WB.tool === 'pen') + '">' + WB_ICON.pen + '<span>Pen</span></button>' +
+        '<button class="wb-t' + (WB.tool === 'erase' ? ' on' : '') + '" data-wb="erase" aria-pressed="' + (WB.tool === 'erase') + '">' + WB_ICON.erase + '<span>Eraser</span></button>' +
+        '<button class="wb-t" data-wb="undo">' + WB_ICON.undo + '<span>Undo</span></button>' +
+        '<button class="wb-t" data-wb="clear">' + WB_ICON.clear + '<span>Clear</span></button></div>' +
+      '<div class="wb-wrap"><canvas id="wb-canvas" aria-label="Whiteboard: draw your structure here"></canvas>' +
+        '<p class="wb-hint' + (WB.strokes.length ? ' gone' : '') + '">Draw your structure here</p></div>' +
+      '<div class="btns"><button class="btn" id="wb-mark">' + ico('check') + ' Mark my answer</button></div>' +
+      '<div class="draw-row"><button class="btn small alt" id="wb-paper">Use paper instead</button>' + (draw.shown ? '' : '<button class="btn small alt" id="draw-show">Show answer</button>') +
+        '<button class="btn small alt" id="draw-skip">Next question</button></div>' +
+      '<p class="draw-wait">' + ico('clock') + '<span><b>Marking takes about 10–30 seconds</b> (sometimes up to a minute). The AI reads your drawing slowly and checks it twice when it looks wrong, so the marking is more precise.</span></p>' +
+      '<p class="small-note">Tip: draw big and neat, and write the letters clearly (C, H, O, N, Cl…). Your drawing is sent to Google\'s Gemini AI only to read it.</p></div>';
+  }
+  var WB_ICON = {
+    pen: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1L19 8a2.1 2.1 0 0 0-3-3L5 16z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M14 7l3 3" stroke="currentColor" stroke-width="2"/></svg>',
+    erase: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 20h12M5 15l8-8a2 2 0 0 1 3 0l3 3a2 2 0 0 1 0 3l-7 7H9z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M9 11l5 5" stroke="currentColor" stroke-width="2"/></svg>',
+    undo: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 7L4 12l5 5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M4 12h10a6 6 0 0 1 0 12h-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" transform="translate(0 -4)"/></svg>',
+    clear: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>'
+  };
+  function wbWidth(tool, W) { return tool === 'erase' ? Math.max(18, W * 0.05) : Math.max(2.6, W * 0.0075); }
+  function wbPaint(ctx, W, strokes, k) {   // k: scale from board pixels to the target canvas
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    strokes.forEach(function (st) {
+      ctx.strokeStyle = st.tool === 'erase' ? '#ffffff' : '#1b1b1b'; ctx.fillStyle = ctx.strokeStyle;
+      ctx.lineWidth = wbWidth(st.tool, W) * k;
+      var p = st.pts;
+      if (p.length === 1) { ctx.beginPath(); ctx.arc(p[0][0] * W * k, p[0][1] * W * k, ctx.lineWidth / 2, 0, 7); ctx.fill(); return; }
+      ctx.beginPath(); ctx.moveTo(p[0][0] * W * k, p[0][1] * W * k);
+      for (var i = 1; i < p.length; i++) ctx.lineTo(p[i][0] * W * k, p[i][1] * W * k);
+      ctx.stroke();
+    });
+  }
+  function wbSetup() {
+    var cv = $('#wb-canvas'); if (!cv) return;
+    var dpr = Math.min(window.devicePixelRatio || 1, 2), W, ctx, cur = null;
+    function size() {
+      W = cv.parentNode.clientWidth; var H = Math.round(W * WB.ratio);
+      cv.style.height = H + 'px'; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+      ctx = cv.getContext('2d'); ctx.setTransform(dpr, 0, 0, dpr, 0, 0); redraw();
+    }
+    function redraw() { ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, W * WB.ratio); wbPaint(ctx, W, WB.strokes, 1); }
+    function pt(e) { var r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / W, (e.clientY - r.top) / W]; }
+    cv.addEventListener('pointerdown', function (e) {
+      if (e.button > 0) return; e.preventDefault();
+      try { cv.setPointerCapture(e.pointerId); } catch (x) { /* older browsers */ }
+      cur = { tool: WB.tool, pts: [pt(e)] }; WB.strokes.push(cur);
+      var h = $('.wb-hint'); if (h) h.classList.add('gone');
+      redraw();
+    });
+    cv.addEventListener('pointermove', function (e) {
+      if (!cur) return; e.preventDefault();
+      var list = e.getCoalescedEvents ? e.getCoalescedEvents() : [e]; if (!list.length) list = [e];
+      var last = cur.pts[cur.pts.length - 1];
+      ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = cur.tool === 'erase' ? '#ffffff' : '#1b1b1b'; ctx.lineWidth = wbWidth(cur.tool, W);
+      ctx.beginPath(); ctx.moveTo(last[0] * W, last[1] * W);
+      list.forEach(function (ev) { var p = pt(ev); cur.pts.push(p); ctx.lineTo(p[0] * W, p[1] * W); });
+      ctx.stroke();
+    });
+    function end() { cur = null; }
+    cv.addEventListener('pointerup', end); cv.addEventListener('pointercancel', end); cv.addEventListener('lostpointercapture', end);
+    size();
+    if (WB.onResize) window.removeEventListener('resize', WB.onResize);
+    WB.onResize = function () { if ($('#wb-canvas') === cv) size(); }; window.addEventListener('resize', WB.onResize);
+    WB.redraw = redraw;
+  }
+  /* the drawing as a picture for marking: cropped to what was drawn, white background, longest side at most 1024 px */
+  function wbExport() {
+    return new Promise(function (res) {
+      var pen = WB.strokes.filter(function (s) { return s.tool === 'pen'; });
+      if (!pen.length) return res(null);
+      var cv0 = $('#wb-canvas'), W = cv0 ? cv0.parentNode.clientWidth : 360;
+      var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      pen.forEach(function (s) { s.pts.forEach(function (p) { x0 = Math.min(x0, p[0]); y0 = Math.min(y0, p[1]); x1 = Math.max(x1, p[0]); y1 = Math.max(y1, p[1]); }); });
+      var pad = 0.06, bw = Math.max(x1 - x0, 0.05) + 2 * pad, bh = Math.max(y1 - y0, 0.05) + 2 * pad;
+      var k = 1024 / (Math.max(bw, bh) * W); if (k > 2.5) k = 2.5;
+      var cw = Math.round(bw * W * k), ch = Math.round(bh * W * k), cv = document.createElement('canvas');
+      cv.width = cw; cv.height = ch;
+      var ctx = cv.getContext('2d'); ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, cw, ch);
+      ctx.translate(-(x0 - pad) * W * k, -(y0 - pad) * W * k);
+      wbPaint(ctx, W, WB.strokes, k);
+      cv.toBlob(function (b) { res(b ? new File([b], 'whiteboard.jpg', { type: 'image/jpeg' }) : null); }, 'image/jpeg', 0.9);
+    });
+  }
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest('[data-wb]'); if (!t) return;
+    var k = t.getAttribute('data-wb');
+    if (k === 'pen' || k === 'erase') {
+      WB.tool = k;
+      document.querySelectorAll('.wb-t[data-wb="pen"],.wb-t[data-wb="erase"]').forEach(function (b) { var on = b.getAttribute('data-wb') === k; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    } else if (k === 'undo') { WB.strokes.pop(); if (WB.redraw) WB.redraw(); }
+    else if (k === 'clear') { if (!WB.strokes.length) return; WB.strokes = []; if (WB.redraw) WB.redraw(); var h = $('.wb-hint'); if (h) h.classList.remove('gone'); }
+  });
   var KIND_WORD = { chain: 'chain', positional: 'positional', functional: 'functional group' };
   function drawStore() { var s = load(); s.draw = s.draw || { done: 0, right: 0, coins: 0, recent: [] }; return s.draw; }
   function fmlHtml(f) { return D.fmt(String(f).replace(/(\d+)/g, '_{$1}')); }
@@ -767,6 +862,7 @@
     st.recent.push(draw.q.id); if (st.recent.length > 40) st.recent.shift(); save();
     if (draw.photo) URL.revokeObjectURL(draw.photo);
     draw.photo = null; draw.stage = 'question'; draw.res = null; draw.shown = false; draw.paid = false; draw.tries = 0;
+    WB.strokes = []; WB.tool = 'pen';
     renderDraw();
   }
   function drawQuestionHtml(q) {
@@ -803,12 +899,20 @@
     var head = '<div class="eyebrow">Question ' + (st.done + 1) + ' · ' + DRAW_TYPE[q.t] + '</div>' + drawQuestionHtml(q);
     if (draw.stage === 'checking') {
       box.innerHTML = '<div class="card draw-q">' + head + '</div><div class="card snap-mission snap-checking"><img class="snap-photo" src="' + draw.photo + '" alt="Your answer">' +
-        '<div class="spinner" aria-hidden="true"></div><h2>Marking your answer…</h2><p>Reading your drawing</p><button class="btn small alt" id="draw-cancel">Cancel</button></div>';
-      $('#draw-cancel').addEventListener('click', function () { draw.stage = draw.res ? 'result' : 'question'; draw.cancelled = true; renderDraw(); });
+        '<div class="spinner" aria-hidden="true"></div><h2>Marking your answer…</h2><p>Reading your drawing</p><p class="small-note">This takes about 10–30 seconds – careful reading means more precise marking.</p><button class="btn small alt" id="draw-cancel">Cancel</button></div>';
+      $('#draw-cancel').addEventListener('click', function () { draw.stage = draw.res ? 'result' : drawBack(); draw.cancelled = true; renderDraw(); });
       return;
     }
     var html = '<div class="card draw-q">' + head + '</div>';
     var r = draw.res;
+    if (draw.stage === 'board') {
+      box.innerHTML = html + wbHtml(); wbSetup(); drawButtons(box);
+      $('#wb-paper').addEventListener('click', function () { sfx.pick(); draw.stage = 'question'; renderDraw(); });
+      $('#wb-mark').addEventListener('click', function () {
+        wbExport().then(function (f) { if (!f) { toast('Draw your answer on the whiteboard first'); return; } draw.src = 'board'; drawCheck(f); });
+      });
+      return;
+    }
     if (draw.stage === 'result' && r) {
       if (r.result === 'right') {
         html += '<div class="card draw-result right">' + bigIcon('check') + '<h2>Correct!</h2>' +
@@ -822,25 +926,32 @@
           (mine ? '<div class="draw-read">' + (draw.photo ? '<img class="snap-photo small" src="' + draw.photo + '" alt="Your answer">' : '') +
             '<div><small>We read your drawing as</small><div class="mol-box">' + mine + '</div><small>' + fmlHtml(r.mine.formula) + ' · ' + r.mine.series.map(OrgoDraw.label).join(', ') + '</small></div></div>' : '') +
           '<div class="q-why">' + r.why.map(function (w) { return '<p>' + w + '</p>'; }).join('') + (r.tip ? '<p><b>Tip:</b> ' + r.tip + '</p>' : '') + '</div>' +
-          (mine ? '<p class="small-note">Not what you drew? Try again with a clearer photo.</p>' : '') +
+          (mine ? '<p class="small-note">' + (draw.src === 'board' ? 'Not what you drew? Try again and draw a little bigger and neater.' : 'Not what you drew? Try again with a clearer photo.') + '</p>' : '') +
           (draw.shown ? drawAnswerHtml(q) : '') +
           '<div class="btns"><button class="btn" id="draw-retry">Try again</button>' + (draw.shown ? '' : '<button class="btn alt" id="draw-show">Show answer</button>') +
           '<button class="btn alt" id="draw-skip">Next question</button></div></div>';
       }
     } else {
       html += '<div class="card snap-mission">' + (draw.shown ? drawAnswerHtml(q) : '') +
-        '<p>Draw your answer on paper (or on your device), then send a picture of it.</p>' +
-        '<div class="snap-btns"><label class="btn">' + ico('camera') + ' Take photo<input type="file" accept="image/*" capture="environment" class="snap-file"></label>' +
+        '<p>Draw your answer on the whiteboard, or draw it on paper and send a picture of it.</p>' +
+        '<div class="snap-btns"><button class="btn" id="draw-board">' + WB_ICON.pen + ' Draw on whiteboard</button></div>' +
+        '<div class="snap-btns"><label class="btn alt">' + ico('camera') + ' Take photo<input type="file" accept="image/*" capture="environment" class="snap-file"></label>' +
         '<label class="btn alt">' + ico('upload') + ' Upload screenshot<input type="file" accept="image/*" class="snap-file"></label></div>' +
         '<div class="draw-row">' + (draw.shown ? '' : '<button class="btn small alt" id="draw-show">Show answer</button>') + '<button class="btn small alt" id="draw-skip">Next question</button></div>' +
+        '<p class="draw-wait">' + ico('clock') + '<span><b>Marking takes about 10–30 seconds</b> (sometimes up to a minute). The AI reads your drawing slowly and checks it twice when it looks wrong, so the marking is more precise.</span></p>' +
         '<p class="small-note">Your picture is sent to Google\'s Gemini AI only to read your drawing. Orgo-Go does not save your pictures.</p></div>';
     }
     box.innerHTML = html;
-    box.querySelectorAll('.snap-file').forEach(function (inp) { inp.addEventListener('change', function () { var f = inp.files && inp.files[0]; if (f) drawCheck(f); }); });
+    box.querySelectorAll('.snap-file').forEach(function (inp) { inp.addEventListener('change', function () { var f = inp.files && inp.files[0]; if (f) { draw.src = 'photo'; drawCheck(f); } }); });
+    drawButtons(box);
+  }
+  function drawBack() { return draw.src === 'board' ? 'board' : 'question'; }   // where "Try again" and errors go back to
+  function drawButtons(box) {
     var b;
+    if ((b = $('#draw-board'))) b.addEventListener('click', function () { sfx.pick(); draw.stage = 'board'; renderDraw(); });
     if ((b = $('#draw-next'))) b.addEventListener('click', function () { sfx.pick(); drawNext(); drawTop(); });
     if ((b = $('#draw-skip'))) b.addEventListener('click', function () { sfx.pick(); drawNext(); drawTop(); });
-    if ((b = $('#draw-retry'))) b.addEventListener('click', function () { sfx.pick(); draw.stage = 'question'; renderDraw(); });
+    if ((b = $('#draw-retry'))) b.addEventListener('click', function () { sfx.pick(); draw.stage = drawBack(); renderDraw(); });
     if ((b = $('#draw-show'))) b.addEventListener('click', function () {
       sfx.pick(); draw.shown = true; renderDraw();
     });
@@ -852,14 +963,14 @@
     if (draw.photo) URL.revokeObjectURL(draw.photo);
     draw.photo = URL.createObjectURL(f); draw.stage = 'checking'; draw.cancelled = false; sfx.pick(); renderDraw(); drawTop();
     var want = draw.q;
-    Promise.all([OrgoVision.readDrawing(f), DW.load()]).then(function (r) {
+    Promise.all([OrgoVision.readDrawing(f, { board: draw.src === 'board' }), DW.load()]).then(function (r) {
       if (draw.q !== want || draw.cancelled) return;
       var read = r[0];
-      if (read.status !== 'ok') { draw.stage = 'question'; renderDraw(); toast('Marking is busy or offline. Please try again.', 2600); return; }
+      if (read.status !== 'ok') { draw.stage = drawBack(); renderDraw(); toast('Marking is busy or offline. Please try again.', 2600); return; }
       var res = DW.mark(want, read);
       if (res.result === 'wrong') {   // before saying "wrong", take a second, more careful look in case the drawing was misread
         $('#draw-body .snap-checking p') && ($('#draw-body .snap-checking p').textContent = 'Taking a closer look…');
-        return OrgoVision.readDrawing(f, { careful: true }).then(function (read2) {
+        return OrgoVision.readDrawing(f, { careful: true, board: draw.src === 'board' }).then(function (read2) {
           if (draw.q !== want || draw.cancelled) return;
           var res2 = read2.status === 'ok' ? DW.mark(want, read2) : null;
           finish(res2 && res2.result === 'right' ? res2 : res);
@@ -868,7 +979,7 @@
       finish(res);
     }, function () {
       if (draw.q !== want || draw.cancelled) return;
-      draw.stage = 'question'; renderDraw(); toast('Could not load the marker. Check your internet.', 2600);
+      draw.stage = drawBack(); renderDraw(); toast('Could not load the marker. Check your internet.', 2600);
     });
     function finish(res) {
       draw.res = res; draw.stage = 'result';
@@ -892,6 +1003,7 @@
       if (!draw.q) drawNext(); else renderDraw();
     }, function () { $('#draw-body').innerHTML = '<div class="card snap-mission"><h2>Could not load Draw It!</h2><p>Check your internet, then open it again.</p></div>'; });
     DW.load().catch(function () {});   // start loading the marker while the player draws
+    if (window.OrgoVision && OrgoVision.warm) OrgoVision.warm();   // and get the AI connection ready, so the first marking is quicker
   }
 
   /* ---------------- Battle (1 vs 1, online) ----------------
@@ -903,7 +1015,7 @@
   function renderBattleLobby() {   // the Battle tab
     var b = battleStore();
     $('#battle-body').innerHTML = '<div class="card bt-wait">' + bigIcon('swords') + '<h2>Race another student</h2>' +
-      '<p>You and your opponent get the same board of 7 series. Fastest to clear it wins <b>+' + BATTLE_WIN_PTS + ' points</b>. A full tray or leaving loses.</p>' +
+      '<p>You and your opponent get the same board of 7 classes. Fastest to clear it wins <b>+' + BATTLE_WIN_PTS + ' points</b>. A full tray or leaving loses.</p>' +
       '<div class="result-grid"><div><small>Won</small><b>' + b.wins + '</b></div><div><small>Lost</small><b>' + b.losses + '</b></div><div><small>Battle points</small><b>' + b.points + '</b></div><div><small>Needs</small><b>Online · signed in</b></div></div>' +
       '<div class="btns"><button class="btn" id="btn-battle">Find an opponent</button></div></div>';
     $('#btn-battle').addEventListener('click', openBattle);
@@ -981,7 +1093,7 @@
     $('#battle-body').innerHTML = '<div class="card bt-vs"><div class="eyebrow">Opponent found!</div><div class="vs-row">' +
       '<div class="vs-p"><b>' + esc(m.name) + '</b><small>' + esc(m.cls) + '</small><span>You</span></div><div class="vs-x">VS</div>' +
       '<div class="vs-p"><b>' + esc(o.name) + '</b><small>' + esc(o.cls) + '</small><span>Opponent</span></div></div>' +
-      '<p>Same board, 7 series. Fastest to clear it wins <b>+' + BATTLE_WIN_PTS + ' points</b>. A full tray or leaving loses.</p><div class="vs-count" id="vs-count">3</div></div>';
+      '<p>Same board, 7 classes. Fastest to clear it wins <b>+' + BATTLE_WIN_PTS + ' points</b>. A full tray or leaving loses.</p><div class="vs-count" id="vs-count">3</div></div>';
     sfx.hint();
     var tm = setInterval(function () {
       n--; var c = $('#vs-count');
@@ -1384,6 +1496,15 @@
       '<circle cx="78" cy="34" r="9" fill="#F5EDCF" stroke="#d6271c" stroke-width="2.6"/>'),
     haloalkane: dd('<ellipse cx="48" cy="14" rx="20" ry="6" fill="none" stroke="#D8B65D" stroke-width="3"/><text x="38" y="50" font-family="Lilita One, sans-serif" font-size="28" fill="#1d8a2c">X</text>' +
       '<g font-family="Nunito, sans-serif" font-weight="800" font-size="10" fill="#294C3C"><text x="2" y="40">F Cl</text><text x="70" y="40">Br I</text></g>'),
+    /* phenyl (ring) + -ol (OH) = phenol, drawn as a little equation */
+    phenol: '<svg class="doodle wide" viewBox="0 0 160 64" aria-hidden="true">' +
+      '<path d="M20.0 23.0L31.3 29.5L31.3 42.5L20.0 49.0L8.7 42.5L8.7 29.5Z" fill="#F5EDCF" stroke="#1F4035" stroke-width="2.6" stroke-linejoin="round"/><circle cx="20" cy="36" r="6.5" fill="none" stroke="#A68836" stroke-width="2.2"/>' +
+      '<text x="46" y="42" font-family="Lilita One, sans-serif" font-size="18" fill="#294C3C" text-anchor="middle">+</text>' +
+      '<text x="68" y="42" font-family="Lilita One, sans-serif" font-size="16" fill="#d6271c" text-anchor="middle">OH</text>' +
+      '<text x="90" y="42" font-family="Lilita One, sans-serif" font-size="18" fill="#294C3C" text-anchor="middle">=</text>' +
+      '<path d="M126.0 23.0L137.3 29.5L137.3 42.5L126.0 49.0L114.7 42.5L114.7 29.5Z" fill="#F5EDCF" stroke="#1F4035" stroke-width="2.6" stroke-linejoin="round"/><circle cx="126" cy="36" r="6.5" fill="none" stroke="#A68836" stroke-width="2.2"/>' +
+      '<path d="M126 23V16" stroke="#1F4035" stroke-width="2.4" stroke-linecap="round"/><text x="126" y="13" font-family="Lilita One, sans-serif" font-size="12" fill="#d6271c" text-anchor="middle">OH</text>' +
+      '<g font-family="Lilita One, sans-serif" font-size="12.5" fill="#A68836" text-anchor="middle"><text x="20" y="62">phenyl</text><text x="68" y="62">-ol</text><text x="126" y="62">phenol</text></g></svg>',
     arene: dd('<path d="M48 8l20 11v22L48 52 28 41V19z" fill="#F5EDCF" stroke="#1F4035" stroke-width="2.6" stroke-linejoin="round"/><circle cx="48" cy="30" r="10" fill="none" stroke="#A68836" stroke-width="2.4"/>' +
       '<text x="64" y="58" font-family="Lilita One, sans-serif" font-size="11" fill="#294C3C">a ring!</text>'),
     amine: dd('<text x="4" y="40" ' + DT + ' font-size="20">ami</text><rect x="38" y="20" width="20" height="26" rx="5" fill="#F5EDCF" stroke="#2453c9" stroke-width="2.4"/>' +
@@ -1398,7 +1519,8 @@
     { t: 'Single-bonded C–O', ids: ['alcohol', 'ether'] },
     { t: 'Carbonyls: C=O', ids: ['ketone', 'aldehyde'] },
     { t: 'C=O + an extra atom', ids: ['carboxylic', 'ester', 'acylchloride', 'anhydride'] },
-    { t: 'Carbon + a different atom', ids: ['amide', 'haloalkane', 'arene', 'amine', 'nitrile'] }
+    { t: 'Carbon + a different atom', ids: ['amine', 'amide', 'nitrile', 'haloalkane'] },
+    { t: 'Benzene rings', ids: ['arene', 'phenol'] }
   ];
   var TRICK = {
     alcohol: 'alc<b>OH</b>ol – the “oh” in the middle of the word is its group: <b>–OH</b>.',
@@ -1411,6 +1533,7 @@
     anhydride: '<b>An-hydr-ide</b> = “no water”: two acids hold hands, water lets go → <b>–C(=O)–O–C(=O)–</b>.',
     amide: 'Ami<b>d</b>e vs amine: the <b>d</b> looks like an <b>o</b>, so amide has an extra O → <b>–C(=O)–N</b>.',
     haloalkane: '<b>Halo</b> = a halogen (F, Cl, Br, I); <b>alkane</b> = an alkane with one H swapped for that halogen.',
+    phenol: '<b>Phen-ol</b> = <b>phen</b>yl + <b>-ol</b>: a phenyl group (C_{6}H_{5}–, the benzene ring) + an <b>–OH</b> group (the “-ol”) → <b>C_{6}H_{5}OH</b>.',
     arene: 'Arene sounds like <b>“a ring”</b>: its group is the special one that forms a ring – the benzene ring.',
     amine: 'The <b>n</b> in ami<b>n</b>e is for <b>n</b>itrogen, its only other element → <b>–C–N–</b>.',
     nitrile: '<b>Ni-tri</b>-le: <b>N</b> for nitrogen, <b>tri</b> for a triple bond → <b>–C≡N</b>.'
@@ -1421,6 +1544,11 @@
   }
   /* Notes page = 3 tabs: the summary notes (as before), memory tricks (pools), flashcards */
   var notesTab = 'notes', tricksDone = false;
+  /* Notes page: the functional group with its name in brackets, as in the user's SK025 notes (Sir Haikal). Alkane has none: "–". */
+  var FG_NAME = { alkene: 'carbon–carbon double bond', alkyne: 'carbon–carbon triple bond', alcohol: 'hydroxyl', carboxylic: 'carboxyl',
+    ester: 'carboalkoxy', haloalkane: 'halogen', aldehyde: 'carbonyl', ketone: 'carbonyl', ether: 'alkoxy', acylchloride: 'acyl chloride',
+    amide: 'carboxamide', amine: 'amino', nitrile: 'cyano', anhydride: 'anhydride', arene: 'benzene ring / phenyl group', phenol: 'phenol' };
+  function noteFg(s) { return s.id === 'alkane' ? '–' : D.fmt(s.fg) + ' <small class="fg-name">(' + FG_NAME[s.id] + ')</small>'; }
   function renderNotes() {
     var tabs = $('#notes-tabs');
     if (!tabs.dataset.ready) {
@@ -1437,8 +1565,8 @@
     D.SERIES.forEach(function (s, i) {
       var ex = s.ex.map(function (e) { return '<b>' + D.fmt(e[0]) + '</b> <span class="exname">(' + e[1] + ')</span>'; }).join('<br>');
       list.appendChild(el('<div class="note" id="note-' + s.id + '"><h3>' + (i + 1) + '. ' + s.name + (s.aka ? ' <small>/ ' + s.aka.charAt(0).toUpperCase() + s.aka.slice(1) + '</small>' : '') + '</h3>' +
-        '<div class="note-row t-fg"><span>Functional group</span><b>' + D.fmt(s.fg) + '</b></div>' +
-        '<div class="note-row t-gf"><span>General formula</span><b>' + D.fmt(s.gf) + '</b></div>' +
+        '<div class="note-row t-fg"><span>Functional group</span><b>' + noteFg(s) + '</b></div>' +
+        '<div class="note-row t-gf"><span>General formula</span><b>' + (s.id === 'phenol' ? 'None <small class="fg-name">(molecular formula of phenol: C<sub>6</sub>H<sub>5</sub>OH)</small>' : D.fmt(s.gf)) + '</b></div>' +
         '<div class="note-row t-ex"><span>Examples</span><div>' + ex + '</div></div>' + notePics(s) + '</div>'));
     });
   }
@@ -1468,7 +1596,7 @@
   }
 
   /* ---------------- Flashcards ----------------
-     Direct questions about the 16 series covering all 4 components (name, functional group, general formula, examples).
+     Direct questions about the 17 classes covering all 4 components (name, functional group, general formula, examples).
      The player sets how many cards (1–50) with − / +, then flips through them. */
   var FC = { n: 10, deck: null, i: 0, flipped: false, picsLoading: null };
   var FC_MIN = 1, FC_MAX = 50;
@@ -1481,18 +1609,20 @@
     });
     return FC.picsLoading;
   }
+  function gfWord(s) { return s.id === 'phenol' ? 'molecular formula' : 'general formula'; }   // phenol has no general formula
   function fcName(s) { return s.name + (s.aka ? ' <small>(' + s.aka + ')</small>' : ''); }
   var FC_TYPES = [   // comp = the component the question starts from; ans = what the player has to give
-    { comp: 'ex', ans: 'name', pic: true, q: function () { return 'What is the homologous series of this structure?'; }, a: function (s) { return fcName(s); } },
+    { comp: 'ex', ans: 'name', pic: true, q: function () { return 'What is the class of compound of this structure?'; }, a: function (s) { return fcName(s); } },
     { comp: 'fg', ans: 'fg', q: function (s) { return 'What is the functional group of <b>' + s.name.toLowerCase() + '</b>?'; }, a: function (s) { return D.fmt(s.fg); }, big: true },
-    { comp: 'gf', ans: 'name', q: function (s) { return '<b>' + D.fmt(s.gf) + '</b> is the general formula of which homologous series?'; }, a: function (s) { return fcName(s); } },
-    { comp: 'ex', ans: 'name', q: function (s) { return '<b>' + D.fmt(s.ex[0][0]) + '</b> (' + s.ex[0][1] + ') belongs to which homologous series?'; }, a: function (s) { return fcName(s); } },
-    { comp: 'gf', ans: 'gf', q: function (s) { return 'What is the general formula of <b>' + s.name.toLowerCase() + '</b>?'; }, a: function (s) { return D.fmt(s.gf); }, big: true },
-    { comp: 'fg', ans: 'name', q: function (s) { return '<b class="fc-fg">' + D.fmt(s.fg) + '</b> is the functional group of which homologous series?'; }, a: function (s) { return fcName(s); } },
+    { comp: 'gf', ans: 'name', q: function (s) { return '<b>' + D.fmt(s.gf) + '</b> is the ' + gfWord(s) + ' of which class of compound?'; }, a: function (s) { return fcName(s); } },
+    { comp: 'ex', ans: 'name', q: function (s) { return '<b>' + D.fmt(s.ex[0][0]) + '</b> (' + s.ex[0][1] + ') belongs to which class of compound?'; }, a: function (s) { return fcName(s); } },
+    { comp: 'gf', ans: 'gf', q: function (s) { return 'What is the ' + gfWord(s) + ' of <b>' + s.name.toLowerCase() + '</b>?'; }, a: function (s) { return D.fmt(s.gf); }, big: true },
+    { comp: 'fg', ans: 'name', q: function (s) { return '<b class="fc-fg">' + D.fmt(s.fg) + '</b> is the functional group of which class of compound?'; }, a: function (s) { return fcName(s); } },
     { comp: 'name', ans: 'ex', q: function (s) { return 'Give an example of <b>' + s.name.toLowerCase() + '</b>.'; },
       a: function (s) { return s.ex.map(function (e) { return D.fmt(e[0]) + ' <small>(' + e[1] + ')</small>'; }).join('<br>'); } }
   ];
   var FC_LABEL = { name: 'Name', fg: 'Functional group', gf: 'General formula', ex: 'Example' };
+  function fcLabel(c) { return c.t.ans === 'gf' && c.s.id === 'phenol' ? 'Molecular formula' : FC_LABEL[c.t.ans]; }
   function shuffled(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   function buildDeck(n) {
     // every (series, question type) pair once, shuffled, then taken so the four components come round in turn
@@ -1512,19 +1642,19 @@
   /* --- answers for Quiz me: the right one plus 3 wrong ones, taken first from look-alike series --- */
   var LOOKALIKE = {
     alkane: ['alkene', 'alkyne', 'haloalkane', 'arene'], alkene: ['alkane', 'alkyne', 'arene'], alkyne: ['alkane', 'alkene', 'nitrile'],
-    alcohol: ['ether', 'carboxylic', 'aldehyde'], ether: ['alcohol', 'ester', 'ketone'],
+    alcohol: ['phenol', 'ether', 'carboxylic', 'aldehyde'], ether: ['alcohol', 'ester', 'ketone'], phenol: ['alcohol', 'arene', 'ether'],
     ketone: ['aldehyde', 'ester', 'carboxylic'], aldehyde: ['ketone', 'carboxylic', 'alcohol'],
     carboxylic: ['ester', 'acylchloride', 'anhydride', 'aldehyde'], ester: ['carboxylic', 'anhydride', 'ether', 'ketone'],
     acylchloride: ['carboxylic', 'haloalkane', 'anhydride', 'amide'], anhydride: ['ester', 'carboxylic', 'acylchloride'],
     amide: ['amine', 'nitrile', 'acylchloride', 'carboxylic'], amine: ['amide', 'nitrile', 'alcohol'],
-    haloalkane: ['acylchloride', 'alkane', 'amine'], arene: ['alkene', 'alkane', 'alkyne'], nitrile: ['amine', 'amide', 'alkyne']
+    haloalkane: ['acylchloride', 'alkane', 'amine'], arene: ['phenol', 'alkene', 'alkane', 'alkyne'], nitrile: ['amine', 'amide', 'alkyne']
   };
   /* --- Quiz me: one-line key feature of each series, used to explain a wrong answer --- */
   var FC_WHY = {
     alkane: 'only C–C single bonds (saturated), general formula C_{n}H_{2n+2}',
     alkene: 'at least one C=C double bond (unsaturated), general formula C_{n}H_{2n}',
     alkyne: 'a C≡C triple bond, general formula C_{n}H_{2n−2}',
-    alcohol: '–OH joined to a carbon that has no C=O',
+    alcohol: '–OH joined to a chain carbon (not a C=O carbon and not a benzene ring)',
     carboxylic: '–COOH: the C=O and the –OH are on the same carbon, at the end of the chain',
     ester: '–COO– with a carbon on both sides (made from a carboxylic acid and an alcohol)',
     haloalkane: 'a halogen (F, Cl, Br or I) joined to a carbon of an alkyl chain',
@@ -1536,7 +1666,8 @@
     amine: '–NH_2 joined to a carbon that has no C=O',
     nitrile: '–C≡N: a carbon triple-bonded to nitrogen',
     anhydride: 'two R–C=O groups joined through one O: (RCO)_2O',
-    arene: 'a benzene ring, general formula C_{n}H_{2n−6}'
+    arene: 'a benzene ring, general formula C_{n}H_{2n−6}',
+    phenol: '–OH joined straight onto a benzene ring; no general formula (phenol itself is C_6H_5OH)'
   };
   function fcWhy(id) { var x = SERIES_BY_ID[id]; return '<b>' + x.name + '</b>: ' + D.fmt(FC_WHY[id]) + '.'; }
   function answerText(s, kind) {
@@ -1598,7 +1729,7 @@
     var total = FC.deck.length, repeat = FC.i >= total, extra = FC.queue.length - total;
     if (quiz && !c.opts) c.opts = quizOptions(c);
     if (quiz) c.picked = null;
-    var front = '<span class="fc-tag t-' + c.t.ans + '">Answer: ' + FC_LABEL[c.t.ans] + '</span>' + (repeat ? '<span class="fc-again">Again</span>' : '') +
+    var front = '<span class="fc-tag t-' + c.t.ans + '">Answer: ' + fcLabel(c) + '</span>' + (repeat ? '<span class="fc-again">Again</span>' : '') +
       '<p class="fc-q">' + c.t.q(s) + '</p>' + (c.pic ? '<div class="fc-pic">' + c.pic.svg + '</div>' : '');
     var html = '<div class="fc-top"><button class="btn small alt" id="fc-back">' + ico('back') + ' Cards: ' + total + '</button>' +
       '<div class="fc-prog"><b>' + (FC.i + 1) + '</b> / ' + FC.queue.length + (extra > 0 ? '<small class="fc-rev">+' + extra + ' to review</small>' : '') + '</div></div>' +
@@ -1611,7 +1742,7 @@
     } else {
       html += '<div class="fc-wrap"><div class="fc' + (FC.flipped ? ' flipped' : '') + '" id="fc" role="button" tabindex="0" aria-label="Flashcard: tap to flip">' +
         '<div class="fc-face fc-front">' + front + '<small class="fc-hint">Think of your answer, then tap to flip</small></div>' +
-        '<div class="fc-face fc-back"><span class="fc-tag t-' + c.t.ans + '">' + FC_LABEL[c.t.ans] + '</span><div class="fc-a' + (c.t.big ? ' big' : '') + '">' + c.t.a(s) + '</div>' +
+        '<div class="fc-face fc-back"><span class="fc-tag t-' + c.t.ans + '">' + fcLabel(c) + '</span><div class="fc-a' + (c.t.big ? ' big' : '') + '">' + c.t.a(s) + '</div>' +
           (c.pic ? '<small class="fc-sub">The structure is ' + c.pic.name + '.</small>' : '') + '<small class="fc-hint">Did you know it?</small></div>' +
         '</div></div>' +
         '<div class="fc-nav rate' + (FC.flipped ? ' show' : '') + '" id="fc-rate"><button class="btn fc-no" id="fc-no">' + ico('close') + ' Not yet</button>' +
@@ -1656,7 +1787,7 @@
       '<h3>' + (pct === 100 ? 'Perfect set!' : pct >= 80 ? 'Great job!' : pct >= 50 ? 'Good effort!' : 'Keep practising!') + '</h3>' +
       '<div class="fc-score"><span><b>' + known + '</b> / ' + total + '</span><small>known first time</small></div>' +
       '<div class="fc-bar big"><i style="width:' + pct + '%"></i></div>' +
-      (miss.length ? '<div class="fc-review"><h4>Review these series</h4>' + miss.map(function (s) {
+      (miss.length ? '<div class="fc-review"><h4>Review these classes</h4>' + miss.map(function (s) {
         return '<div class="fc-rev-row"><b>' + s.name + '</b><span><button class="chip small" data-goto="note" data-id="' + s.id + '">' + ico('notes') + ' Notes</button>' +
           (TRICK[s.id] || s.id === 'alkane' || s.id === 'alkene' || s.id === 'alkyne' ? '<button class="chip small" data-goto="trick" data-id="' + s.id + '">' + ico('hint') + ' Trick</button>' : '') + '</span></div>';
       }).join('') + '</div>' : '<p>You knew every card on the first try.</p>') +
@@ -1680,12 +1811,12 @@
   }
   var alc = SERIES_BY_ID.alcohol;
   var TUT = [
-    { t: 'The goal', h: '<p>Clear the board by collecting <b>4 matching cards</b> from the same homologous series – one of each type:</p>' +
+    { t: 'The goal', h: '<p>Clear the board by collecting <b>4 matching cards</b> from the same class of compound – one of each type:</p>' +
       '<div class="tut-row">' + miniCard('name', alc.name) + miniCard('fg', alc.fg) + miniCard('gf', alc.gf) + miniCard('ex', alc.ex[0][0]) + '</div>' +
       '<p>When all 4 are in your tray, they disappear and you score points.</p>' },
     { t: 'Card colours', h: '<p>Each card type has its own colour and label, so you always know what you still need:</p>' +
       '<div class="tut-row">' + miniCard('name', 'Name') + miniCard('fg', 'Group') + miniCard('gf', 'Formula') + miniCard('ex', 'Example') + '</div>' +
-      '<p>The colour never tells you the series – you need your chemistry for that!</p>' },
+      '<p>The colour never tells you the class – you need your chemistry for that!</p>' },
     { t: 'Layers', h: '<div id="tut-layers" class="tut-demo"></div><p>Cards are stacked in layers. You can always <b>read</b> covered cards, but they are dimmed with a small lock ' +
       'and <b>cannot be picked</b> until every card on top of them is gone. Plan ahead!</p>' },
     { t: 'The tray', h: '<p>Tapping a free card moves it into the tray at the bottom. The tray holds <b>7 cards</b>.</p>' +
@@ -1698,10 +1829,10 @@
       'After 5 wrong tries the round is lost and the answer is shown with every group circled.</p>' +
       '<p><b>? blocks (Extreme):</b> tap a free ? block to answer an SK025 question. Right = the block disappears and frees the cards under it. ' +
       'Wrong or too slow (2 minutes) = +30 s, and the block asks a new question next time. 4 wrong answers end the round.</p>' },
-    { t: 'Modes, rank and streak', h: '<ul><li><b>Beginner:</b> 3 of the 16 series – match only Name, Functional group and Example.</li>' +
-      '<li><b>Easy:</b> 5 series – from Easy onwards each set has 4 cards: Name, Functional group, General formula and Example.</li><li><b>Medium:</b> 9 series – unlock by winning 3 Easy rounds.</li>' +
-      '<li><b>Hard:</b> 13 of the 16 series – unlock by winning 3 Medium rounds.</li><li><b>Extreme:</b> all 16 series plus ? question blocks – unlock by winning 3 Hard rounds.</li></ul><p>Every round earns XP for your Lab ID rank. Play every day to grow your streak, ' +
-      'try <b>Today\'s Experiment</b> (a different twist every day) for bonus points, and free the plushies on the <b>Plushie shelf</b> – each series\' glass cracks a little more every time you clear one of its sets.</p>' +
+    { t: 'Modes, rank and streak', h: '<ul><li><b>Beginner:</b> 3 of the 17 classes – match only Name, Functional group and Example.</li>' +
+      '<li><b>Easy:</b> 6 classes – from Easy onwards each set has 4 cards: Name, Functional group, General formula and Example.</li><li><b>Medium:</b> 9 classes – unlock by winning 3 Easy rounds.</li>' +
+      '<li><b>Hard:</b> 13 of the 17 classes – unlock by winning 3 Medium rounds.</li><li><b>Extreme:</b> all 17 classes plus ? question blocks – unlock by winning 3 Hard rounds.</li></ul><p>Every round earns XP for your Lab ID rank. Play every day to grow your streak, ' +
+      'try <b>Today\'s Experiment</b> (a different twist every day) for bonus points, and free the plushies on the <b>Plushie shelf</b> – each class\' glass cracks a little more every time you clear one of its sets.</p>' +
       '<div class="btns" style="margin-top:14px"><button class="btn" id="tut-practice">Try a practice round</button></div>' }
   ];
   var tutIdx = 0;
@@ -2014,7 +2145,7 @@
     ui.lastOpts = ui.daily ? opts : { mode: mode, shape: opts.shape };
     $('#screen-game').classList.toggle('countdown', !!G.timeLimitMs);
     $('#hud-mode').textContent = ui.daily ? ui.dailyType.name : mode === 'battle' ? 'Battle · 1 vs 1' : G.cfg.label + (mode === 'practice' ? '' : ' round');
-    $('#hud-theme').textContent = ui.daily ? "Today's Experiment · " + G.cfg.label : mode === 'battle' ? '7 series · fastest wins' : G.style ? { mirror: 'Mirror board', rings: 'Rings board' }[G.style] : G.pattern ? 'Mixed-pattern board' : E.SHAPES[G.shape].label + ' board';
+    $('#hud-theme').textContent = ui.daily ? "Today's Experiment · " + G.cfg.label : mode === 'battle' ? '7 classes · fastest wins' : G.style ? { mirror: 'Mirror board', rings: 'Rings board' }[G.style] : G.pattern ? 'Mixed-pattern board' : E.SHAPES[G.shape].label + ' board';
     if (mode !== 'battle') $('#hud-opp').classList.add('hidden');
     $('#time-label').textContent = G.timeLimitMs ? 'Left' : 'Time';
     var sst = snapStore();
@@ -2036,7 +2167,7 @@
     if (resume) { updateTime(); toast('Welcome back! Your saved game continues from ' + fmtTime(elapsed()), 2400); startTimer(); }
     else if (mode === 'easy') {   // reminder: from Easy onwards, sets have 4 cards
       openModal(bigIcon('tubes') + '<h2>Easy mode: match 4 cards</h2><p>From Easy mode onwards, every set has <b>4 cards</b>: the <b>Name</b>, ' +
-        '<b>Functional group</b>, <b>General formula</b> and <b>Example</b> of the same homologous series.</p>' +
+        '<b>Functional group</b>, <b>General formula</b> and <b>Example</b> of the same class of compound.</p>' +
         '<div class="tut-row">' + miniCard('name', 'Name') + miniCard('fg', 'Group') + miniCard('gf', 'Formula') + miniCard('ex', 'Example') + '</div>',
         [{ label: 'Got it', onClick: startTimer }]);
     } else startTimer();

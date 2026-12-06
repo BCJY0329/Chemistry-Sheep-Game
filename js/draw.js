@@ -109,7 +109,7 @@
   var KIND_TIP = {
     chain: 'A chain isomer has the same functional group but a different carbon chain (for example, branched instead of straight).',
     positional: 'A positional isomer keeps the same carbon chain and the same functional group, but the group (or C=C) sits in a different position.',
-    functional: 'A functional group isomer has the same molecular formula but belongs to a different homologous series.'
+    functional: 'A functional group isomer has the same molecular formula but belongs to a different class of compound.'
   };
   var STEM = { 1: 'meth', 2: 'eth', 3: 'prop', 4: 'but', 5: 'pent', 6: 'hex', 7: 'hept', 8: 'oct' };
   function fmlDiff(want, got, wf, gf) {

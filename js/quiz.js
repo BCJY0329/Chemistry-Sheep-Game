@@ -118,7 +118,7 @@
       var list = C.filter(function (c) { return c.exp; }), c = list[rnd(rng, list.length)];
       return make('Name this compound from its expanded structure.', c.name, otherNames(c, rng), rng, { mol: c.exp, expanded: true, molNote: 'Expanded structure', why: whyName(c) });
     },
-    // homologous series from skeletal or condensed structure
+    // class of compound from skeletal or condensed structure
     function (rng) {
       var c = C[rnd(rng, C.length)], skel = rng() < 0.6;
       var w = { why: function (opt) {
@@ -126,7 +126,7 @@
         return { right: 'This is ' + c.name + ' (' + c.cond + '). ' + (c.series === 'alkane' ? 'It has only C–C single bonds and no functional group, so it is an alkane.' : 'It contains ' + SERIES[c.series].fg + ', the functional group of ' + SERIES[c.series].name.toLowerCase() + 's.'),
                  wrong: k ? 'To be ' + (/^[AEIOU]/.test(opt) ? 'an ' : 'a ') + opt.toLowerCase() + ', it would need this: ' + seriesHas(k) + '.' : '' }; } };
       if (skel) { w.mol = c.mol; w.molNote = 'Skeletal structure'; } else w.cond = c.cond;
-      return make('Which homologous series does this compound belong to?', SERIES[c.series].name, otherSeries(c.series, rng), rng, w);
+      return make('Which class of compound does this compound belong to?', SERIES[c.series].name, otherSeries(c.series, rng), rng, w);
     },
     // condensed formula from name
     function (rng) {

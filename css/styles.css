@@ -831,6 +831,7 @@ body[data-screen="snap"] .home-fab, body[data-screen="draw"] .home-fab { display
 .trick-tag { font-family: var(--mono-font); font-size: 10.5px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--gold-dk); }
 .trick p { margin: 3px 0 0; font-size: 14px; line-height: 1.45; color: var(--ink); }
 .doodle { width: 86px; height: 54px; flex: none; transform: rotate(-3deg); }
+.doodle.wide { width: 148px; height: 60px; transform: none; }
 
 /* ---------- Flashcards ---------- */
 .fc-setup { text-align: center; display: grid; gap: 8px; justify-items: center; }
@@ -932,3 +933,23 @@ body[data-screen="snap"] .home-fab, body[data-screen="draw"] .home-fab { display
 @media (max-height: 760px) { .fc-face-q .fc-pic { max-width: 170px; } .fc-opt { min-height: 46px; } }
 
 .fc-feedback .fc-why { display: block; margin: 8px 0; padding: 8px 10px; border-radius: 10px; background: var(--mint, #D9EBDD); color: var(--forest, #1F4035); font-size: .92em; line-height: 1.45; text-align: left; }
+
+.note-row .fg-name { font-weight: 700; font-size: .78em; color: var(--botanical, #294C3C); opacity: .85; white-space: nowrap; }
+
+/* Draw It! whiteboard */
+.wb-card { display: flex; flex-direction: column; gap: 10px; }
+.wb-tools { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.wb-t { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 4px; border-radius: 12px; border: 2px solid var(--sage, #B7D0B2);
+  background: var(--cream, #FBFAEF); color: var(--forest, #1F4035); font: 800 .78rem var(--ui-font, Nunito, sans-serif); cursor: pointer; }
+.wb-t svg { width: 22px; height: 22px; }
+.wb-t.on { background: var(--forest, #1F4035); border-color: var(--forest, #1F4035); color: var(--ivory, #F4F5E5); }
+.wb-wrap { position: relative; border-radius: 14px; overflow: hidden; border: 2px solid var(--sage, #B7D0B2); background: #fff; }
+.wb-wrap canvas { display: block; width: 100%; touch-action: none; cursor: crosshair; }
+.wb-hint { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; margin: 0; pointer-events: none;
+  color: #9aa79a; font-weight: 800; transition: opacity .2s; }
+.wb-hint.gone { opacity: 0; }
+#draw-board svg { width: 20px; height: 20px; vertical-align: -4px; }
+.wb-card .btns { justify-content: center; }
+
+.draw-wait { display: flex; gap: 8px; align-items: flex-start; margin: 4px 0 0; padding: 9px 11px; border-radius: 12px; background: var(--mint, #D9EBDD); color: var(--forest, #1F4035); font-size: .86rem; line-height: 1.4; text-align: left; }
+.draw-wait .ico { flex: none; margin-top: 1px; }

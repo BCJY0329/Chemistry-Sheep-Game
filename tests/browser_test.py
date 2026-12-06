@@ -42,7 +42,7 @@ def run(page, tag):
     page.wait_for_timeout(200)
     check(page.locator('#mode-seg button.locked').count() == 3, f'{tag}: Easy open after 3 Beginner wins')
     check(page.locator('#home-scene .lab-svg').count() == 1, f'{tag}: home lab drawn')
-    check(page.locator('#shelf .pjar').count() == 16, f'{tag}: 16 plushie jars')
+    check(page.locator('#shelf .pjar').count() == 17, f'{tag}: 17 plushie jars')
 
     # 3 easy wins by clicking real tiles in solution order
     for rnd in range(3):
@@ -56,7 +56,7 @@ def run(page, tag):
             page.screenshot(path=f'{OUT}/{tag}_3_easy_start.png')
         order = page.evaluate("ChemSheep.state().solutionOrder")
         st = page.evaluate("({n: ChemSheep.state().tiles.length, theme: ChemSheep.state().theme, shape: ChemSheep.state().shape})")
-        check(st['n'] == 20, f'{tag}: easy has 20 tiles')
+        check(st['n'] == 24, f'{tag}: easy has 24 tiles')
         for i, tid in enumerate(order):
             page.click(f'#board .tile[data-id="{tid}"]', timeout=3000, force=True)
             page.wait_for_timeout(60)

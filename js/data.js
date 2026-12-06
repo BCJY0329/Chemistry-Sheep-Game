@@ -3,7 +3,7 @@
    ---------------------------------------------------------------------
    Notation:  _{...} = subscript   e.g. C_{n}H_{2n+1}OH  ->  CₙH₂ₙ₊₁OH
               _3     = single-character subscript
-   CONTENT SOURCE: the user's SK025 table (16 series; anhydride and arene added Nov 30). Keep it in sync with that table.
+   CONTENT SOURCE: the user's SK025 table (17 classes; anhydride and arene added Nov 30, phenol Dec 6). Keep it in sync with that table.
    Each series needs at least 2 examples (used for repeated sets).
    ===================================================================== */
 (function (root) {
@@ -49,7 +49,10 @@
     { id: 'anhydride',  name: 'Anhydride',       fg: '[anhydride]',    gf: '(C_{n}H_{2n+1}CO)_2O',
       ex: [['(CH_3CO)_2O', 'ethanoic anhydride'], ['(CH_3CH_2CO)_2O', 'propanoic anhydride']] },
     { id: 'arene',      name: 'Arene',           fg: '[ring]',       gf: 'C_{n}H_{2n−6}',
-      ex: [['C_6H_6', 'benzene'], ['C_6H_5CH_3', 'methylbenzene']] }
+      ex: [['C_6H_6', 'benzene'], ['C_6H_5CH_3', 'methylbenzene']] },
+    /* Phenol: no general formula, so its formula card is the molecular formula C6H5OH (user's choice, Dec 6) */
+    { id: 'phenol',     name: 'Phenol',          fg: '[phenol]',     gf: 'C_6H_5OH',
+      ex: [['CH_3C_6H_4OH', '2-methylphenol'], ['CH_3CH_2C_6H_4OH', '2-ethylphenol']] }
   ];
 
   /* Convert notation to HTML with <sub>. */
@@ -58,7 +61,7 @@
       .replace(/&/g, '&amp;').replace(/</g, '&lt;')
       .replace(/_\{([^}]*)\}/g, '<sub>$1</sub>')
       .replace(/_([0-9A-Za-z])/g, '<sub>$1</sub>')
-      .replace(/\[ring\]/g, RING).replace(/\[anhydride\]/g, ANHYDRIDE);
+      .replace(/\[ring\]/g, RING).replace(/\[anhydride\]/g, ANHYDRIDE).replace(/\[phenol\]/g, PHENOL);
   }
   /* Anhydride functional group drawn like the SK025 table: O=C above each carbon, –C–O–C– below */
   var ANHYDRIDE = '<svg class="anh" viewBox="0 0 76 40" width="3.4em" height="1.8em" aria-label="anhydride functional group" role="img" style="vertical-align:middle">' +
@@ -69,10 +72,16 @@
   var RING = '<svg class="ring" viewBox="0 0 40 44" width="1.9em" height="2.1em" aria-label="benzene ring" role="img" style="vertical-align:middle">' +
     '<path d="M20 3L37 13V31L20 41L3 31V13Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/>' +
     '<path d="M8 15.5L19 9.2M33 15.5V28.5M19 34.8L8 28.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>';
+  /* Phenol functional group: the benzene ring with –OH on it, as circled in the SK025 notes */
+  var PHENOL = '<svg class="ring phenol" viewBox="0 0 40 58" width="1.9em" height="2.75em" aria-label="benzene ring with OH (phenol)" role="img" style="vertical-align:middle">' +
+    '<text x="20" y="11" font-family="Nunito, sans-serif" font-weight="800" font-size="12" fill="currentColor" text-anchor="middle">OH</text>' +
+    '<path d="M20 13.5V17" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/>' +
+    '<path d="M20 17L37 27V45L20 55L3 45V27Z" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linejoin="round"/>' +
+    '<path d="M8 29.5L19 23.2M33 29.5V42.5M19 48.8L8 42.5" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/></svg>';
   /* Approximate visual length (subscripts count ~0.6). */
   function visualLength(s) {
     var subs = 0, main = 0;
-    String(s).replace(/\[ring\]/g, 'XX').replace(/\[anhydride\]/g, 'XXXX').replace(/_\{([^}]*)\}/g, function (m, g) { subs += g.length; return ''; })
+    String(s).replace(/\[ring\]/g, 'XX').replace(/\[phenol\]/g, 'XX').replace(/\[anhydride\]/g, 'XXXX').replace(/_\{([^}]*)\}/g, function (m, g) { subs += g.length; return ''; })
       .replace(/_([0-9A-Za-z])/g, function () { subs += 1; return ''; })
       .split('').forEach(function () { main += 1; });
     return main + subs * 0.62;

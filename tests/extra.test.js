@@ -32,8 +32,8 @@ opts.forEach(function (o) {
     if (o.noHelp) ok(g.hintsLeft === 0 && g.shufflesLeft === 0 && g.cfg.undos === 0, 'noHelp');
     if (o.repeats) ok(g.totalSets === 8, 'repeats');
     if (o.mode === 'beginner') ok(g.totalSets === 3 && g.tiles.length === 9 && g.tiles.every(function (t) { return t.card.type !== 'gf'; }), 'beginner: 3 series x Name/Group/Example');
-    if (o.mode === 'hard') ok(g.totalSets === 13 && g.tiles.length === 52, 'hard: 13 of 16 series');
-    if (o.mode === 'extreme') ok(g.totalSets === 16 && new Set(g.tiles.filter(function (t) { return t.card.series; }).map(function (t) { return t.card.series; })).size === 16, 'extreme: all 16 series');
+    if (o.mode === 'hard') ok(g.totalSets === 13 && g.tiles.length === 52, 'hard: 13 of 17 classes');
+    if (o.mode === 'extreme') ok(g.totalSets === 17 && new Set(g.tiles.filter(function (t) { return t.card.series; }).map(function (t) { return t.card.series; })).size === 17, 'extreme: all 17 classes');
     ok(g.traySize === (o.traySize || 7), 'tray size');
     // the planned order never overfills the tray
     var held = 0, maxH = 0, sim = E.newGame(Object.assign({ seed: seed, cols: 4 + seed % 6, aspect: 0.8 + (seed % 5) * 0.3 }, o));

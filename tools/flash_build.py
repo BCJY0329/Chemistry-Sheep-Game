@@ -1,5 +1,5 @@
 """Build js/flashpics.js: plain skeletal pictures (no highlight, so the group isn't given away) of example
-compounds for the "What is the homologous series of this structure?" flashcards. Each picture is checked:
+compounds for the "What is the class of compound of this structure?" flashcards. Each picture is checked:
 the SMILES must contain its series' functional group (same SMARTS as tools/draw_build.py) and no other series."""
 import json, os, re, sys
 from rdkit import Chem
@@ -25,6 +25,7 @@ PICS = {
     'arene': [('methylbenzene', 'Cc1ccccc1'), ('ethylbenzene', 'CCc1ccccc1')],
     'amine': [('propan-1-amine', 'CCCN'), ('butan-2-amine', 'CCC(C)N')],
     'nitrile': [('propanenitrile', 'CCC#N'), ('butanenitrile', 'CCCC#N')],
+    'phenol': [('2-methylphenol', 'Cc1ccccc1O'), ('4-ethylphenol', 'CCc1ccc(O)cc1')],
 }
 ANH = Chem.MolFromSmarts('[CX3](=O)[OX2][CX3](=O)')
 def svg(smi):
@@ -42,6 +43,8 @@ for ser, lst in PICS.items():
         got = series_of(m)
         if ser == 'anhydride':   # not in the Draw It! list: check its own group, and that it is not an acid/alcohol
             assert m.HasSubstructMatch(ANH) and 'carboxylic' not in got and 'alcohol' not in got, (name, got)
+        elif ser == 'phenol':   # the –OH sits on a benzene ring, so the ring rule matches too
+            assert sorted(got) == ['arene', 'phenol'], (name, got)
         else:
             assert got == [ser], (ser, name, got)
         out.setdefault(ser, []).append({'name': name, 'svg': svg(smi)})
