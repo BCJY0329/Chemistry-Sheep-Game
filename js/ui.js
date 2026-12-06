@@ -92,6 +92,7 @@
 
   /* ---------------- Storage (this device only) ---------------- */
   var KEY = 'chemsheep.v1', store = null;
+  var POWER_MAX = 5;   // most of each power-up a player can hold at once
   function load() {
     if (store) return store;
     try { store = JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { store = {}; }
@@ -111,7 +112,16 @@
     /* coins & lab: earned only goes up; purchases are recorded, so coins = earned − cost of everything bought */
     var bk = store.bank = store.bank || {};
     bk.earned = bk.earned || 0; if (bk.powerSpent == null) bk.powerSpent = Lab.legacyPowerSpent(bk); bk.fix = bk.fix || {}; bk.deco = bk.deco || {}; bk.up = bk.up || {}; bk.buys = bk.buys || {}; bk.used = bk.used || {};
+    if (capPowers(bk)) { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* storage unavailable */ } }   // keep the cut-back on this device
     return store;
+  }
+  /* Most of each power-up a player can hold is 5. Saves from before the cap (Dec 2026) that hold more are cut back to 5:
+     "used" goes up so that bought − used = 5. Cloud saves merge by taking the larger number, so the cut stays. */
+  function capPowers(bk) {
+    if (!bk || !bk.buys) return false; bk.used = bk.used || {};
+    var changed = false;
+    Object.keys(bk.buys).forEach(function (id) { var extra = (bk.buys[id] || 0) - (bk.used[id] || 0) - POWER_MAX; if (extra > 0) { bk.used[id] = (bk.used[id] || 0) + extra; changed = true; } });
+    return changed;   // true when something was cut back
   }
   function save() {
     try { localStorage.setItem(KEY, JSON.stringify(store)); } catch (e) { /* storage unavailable */ }
@@ -147,6 +157,7 @@
     var ka = a.bank || {}, kb = b.bank || {};
     function maxMap(x, y) { var r = {}; Object.keys(Object.assign({}, x, y)).forEach(function (k) { r[k] = Math.max((x || {})[k] || 0, (y || {})[k] || 0); }); return r; }
     m.bank = { powerSpent: Math.max(ka.powerSpent != null ? ka.powerSpent : Lab.legacyPowerSpent(ka), kb.powerSpent != null ? kb.powerSpent : Lab.legacyPowerSpent(kb)), earned: Math.max(ka.earned || 0, kb.earned || 0), fix: maxMap(ka.fix, kb.fix), deco: maxMap(ka.deco, kb.deco), up: maxMap(ka.up, kb.up), buys: maxMap(ka.buys, kb.buys), used: maxMap(ka.used, kb.used) };
+    capPowers(m.bank);
     m.mastery = {}; Object.keys(Object.assign({}, a.mastery, b.mastery)).forEach(function (k) { m.mastery[k] = Math.max((a.mastery || {})[k] || 0, (b.mastery || {})[k] || 0); });
     return m;
   }
@@ -1222,7 +1233,6 @@
     return '<span class="sr-pu sr-item">' + (d.indexOf('<svg') === 0 ? d : svgI(d)) + '</span>';
   }
 
-  var POWER_MAX = 5;   // most of each power-up a player can hold at once
   /* --- the Lab screen --- */
   var labTab = null;
   function renderLab(flash) {
