@@ -14,14 +14,31 @@
    ===================================================================== */
 (function (root) {
   'use strict';
-  var LD = root.LABDATA, D = root.CHEM_DATA, PL = root.Plush, H = null, BY = {};
+  var LD = null, D = root.CHEM_DATA, PL = root.Plush, MV = root.MolView, H = null, BY = {};
   D.SERIES.forEach(function (s) { BY[s.id] = s; });
-  var BLK = {}; LD.build.blocks.forEach(function (b) { BLK[b.id] = b; });
-  var DECO_IDS = ['plant', 'safety', 'clock', 'poster', 'beakers', 'model', 'burner', 'microscope', 'distill'];
+  var BLK = {};
+  /* the experiment data (with drawings, ~190 KB) is only downloaded when an experiment is opened */
+  var VER = (function () { var c = document.currentScript, m = c && /\?v=([^&]+)/.exec(c.src); return m ? '?v=' + m[1] : ''; })(), loading = null;
+  function needData() {
+    if (LD) return Promise.resolve(LD);
+    if (root.LABDATA) { LD = root.LABDATA; LD.build.blocks.forEach(function (b) { BLK[b.id] = b; }); return Promise.resolve(LD); }
+    if (loading) return loading;
+    loading = new Promise(function (res, rej) {
+      var sc = document.createElement('script'); sc.src = 'js/labdata.js' + VER;
+      sc.onload = function () { loading = null; needData().then(res, rej); };
+      sc.onerror = function () { loading = null; sc.remove(); rej(new Error('labdata')); };
+      document.head.appendChild(sc);
+    });
+    return loading;
+  }
+  var DECO_IDS = ['plant', 'safety', 'clock', 'poster', 'beakers', 'model', 'burner', 'microscope', 'distill', 'chalkboard', 'magnifier', 'mirror'];
   var EXP = [
     { id: 'tests', item: 'beakers', name: 'Functional group tests', icon: 'tubes', desc: 'Add reagents to an unknown sample and work out its class of compound.' },
     { id: 'build', item: 'model', name: 'Build a molecule', icon: 'learn', desc: 'Join pieces to build the compound asked for.' },
-    { id: 'distil', item: 'distill', name: 'Distillation: smell & use', icon: 'flame', desc: 'Distil a liquid and name its class from its smell or use.' }];
+    { id: 'distil', item: 'distill', name: 'Distillation: smell & use', icon: 'flame', desc: 'Distil a liquid and name its class from its smell or use.' },
+    { id: 'naming', item: 'chalkboard', name: 'Naming station', icon: 'notes', desc: 'Name the compound on the chalkboard (IUPAC).' },
+    { id: 'carbon', item: 'magnifier', name: 'Carbon classifier', icon: 'peeker', desc: 'Is it a primary, secondary, tertiary or quaternary carbon?' },
+    { id: 'mirror', item: 'mirror', name: 'Mirror test', icon: 'scanner', desc: 'Find the chiral carbon, or spot cis–trans isomers.' }];
   var st = { arranging: false, lightsOff: false, burnerOff: false, windowOpen: false };
 
   function rnd(a) { return a[Math.floor(Math.random() * a.length)]; }
@@ -87,7 +104,12 @@
     view.addEventListener('click', function (e) {
       if (st.arranging || view.lpDragged) { view.lpDragged = false; return; }
       var p = e.target.closest('.lp-plush');
-      if (p) { pulse(p, 'hop', 700); H.sfx.pick && H.sfx.pick(); bubble(view, p, tipFor(p.getAttribute('data-plush')), 3000); return; }
+      if (p) {
+        pulse(p, 'hop', 700); H.sfx.pick && H.sfx.pick();
+        if (Math.random() < 1 / 3) { var pid = p.getAttribute('data-plush'); bubble(view, p, 'Quiz time!', 1200); setTimeout(function () { plushQuiz(pid); }, 600); }
+        else bubble(view, p, tipFor(p.getAttribute('data-plush')), 3000);
+        return;
+      }
       var it = e.target.closest('[data-li]'); if (!it) return;
       react(view, it, it.getAttribute('data-li'));
     });
@@ -162,7 +184,10 @@
   }
 
   /* ---------------------------------------------------------------- experiments: shared */
-  function open(id) { if (id === 'tests') tests(); else if (id === 'build') build(); else distil(); }
+  var RUN = { tests: tests, build: build, distil: distil, naming: naming, carbon: carbon, mirror: mirror };
+  function open(id) {
+    needData().then(function () { RUN[id](); }, function () { H.sfx.bad(); H.toast('Could not load the experiment – check your internet and try again', 2600); });
+  }
   function head(t, sub) { return '<div class="lp-exp-head"><h2>' + t + '</h2>' + (sub ? '<p class="small-note">' + sub + '</p>' : '') + '</div>'; }
   function optionsFor(right, pool, avoid) {
     var others = shuffle(pool.filter(function (c) { return c !== right && (avoid || []).indexOf(c) < 0; })).slice(0, 3);
@@ -341,8 +366,153 @@
     draw();
   }
 
+  /* ---------------------------------------------------------------- structure pictures (condensed / skeletal / expanded) */
+  var STYLE_NAME = { condensed: 'Condensed formula', skeletal: 'Skeletal formula', expanded: 'Expanded structural formula' };
+  function structHtml(it, style, o) {
+    o = o || {};
+    var pic = style === 'condensed' ? '<div class="lp-cond">' + fmt(it.f) + '</div>' : style === 'expanded' ? it.exp : MV.svg(it.mol, { width: 300, height: 170, maxBond: 44, marks: o.marks, hot: o.hot, title: it.name });
+    return '<div class="lp-struct s-' + style + (o.hot ? ' hot' : '') + '">' + pic + '</div><p class="lp-style">' + STYLE_NAME[style] + '</p>';
+  }
+  function mark(i, color) { return [{ atoms: [i], color: color || '#d8a32b' }]; }
+
+  /* ---------------------------------------------------------------- 4. naming station (chalkboard) */
+  var NAME_TIP = [
+    [/phenol$/, 'An –OH joined straight to a benzene ring is <b>phenol</b>.'],
+    [/oic acid$/, 'The suffix <b>-oic acid</b> means a carboxylic acid (–COOH). The COOH carbon is carbon 1.'],
+    [/oate$/, 'Esters are named <b>alkyl alkanoate</b>: first the part from the alcohol (the alkyl group on the O), then the part from the acid (-oate, counting its C=O carbon).'],
+    [/oyl chloride$/, 'The suffix <b>-oyl chloride</b> means an acyl chloride (–COCl). The C=O carbon is carbon 1.'],
+    [/amide$/, 'The suffix <b>-amide</b> means an amide (–CONH<sub>2</sub>). The C=O carbon is counted in the chain.'],
+    [/nitrile$/, 'The suffix <b>-nitrile</b> means a nitrile (–C≡N). The carbon of the C≡N is counted in the chain.'],
+    [/ol$/, 'The suffix <b>-ol</b> means an alcohol. The number shows which carbon has the –OH; number the chain so it is as low as possible.'],
+    [/al$/, 'The suffix <b>-al</b> means an aldehyde (–CHO). The CHO carbon is always carbon 1, so no number is needed.'],
+    [/one$/, 'The suffix <b>-one</b> means a ketone (C=O inside the chain). The number shows where the C=O is, as low as possible.'],
+    [/yne$/, 'The suffix <b>-yne</b> means a C≡C triple bond. The number is the first carbon of the triple bond, as low as possible.'],
+    [/ene$/, 'The suffix <b>-ene</b> means a C=C double bond. The number is the first carbon of the double bond, as low as possible.'],
+    [/oxy/, 'Ethers are named <b>alkoxyalkane</b>: the smaller group becomes the alkoxy part (e.g. methoxy), the longer chain is the alkane.'],
+    [/^(\d,?)*-?(\d-)?(chloro|bromo)/, 'Halogens are written as prefixes (chloro-, bromo-) with the number of the carbon they are on.'],
+    [/benzene$/, 'A benzene ring with an alkyl group is named <b>alkylbenzene</b>, e.g. methylbenzene.'],
+    [/ane$/, 'The suffix <b>-ane</b> means only single bonds. Find the longest chain, then name the branches (methyl-, ethyl-) with their positions.']];
+  function nameTip(n) { for (var i = 0; i < NAME_TIP.length; i++) if (NAME_TIP[i][0].test(n)) return NAME_TIP[i][1]; return ''; }
+  function naming() {
+    var it = rnd(LD.naming), style = rnd(['condensed', 'skeletal', 'expanded']), opts = shuffle(it.wrong.concat([it.name])), result = '';
+    function draw() {
+      var html = head('Naming station', 'What is the IUPAC name of this compound?') + '<div class="lp-board">' + structHtml(it, style) + '</div>';
+      html += result || '<div class="lp-opts names">' + opts.map(function (n) { return '<button class="lp-opt" data-nm="' + n + '">' + n + '</button>'; }).join('') + '</div>';
+      var m = H.openModal(html, result ? [{ label: 'Next compound', onClick: naming }, { label: 'Close', cls: 'alt' }] : [{ label: 'Close', cls: 'alt' }]);
+      m.classList.add('lp-modal');
+      m.querySelectorAll('[data-nm]').forEach(function (b) { b.addEventListener('click', function () {
+        var ok = b.getAttribute('data-nm') === it.name; (ok ? H.sfx.match : H.sfx.bad)();
+        result = '<div class="lp-result ' + (ok ? 'ok' : 'no') + '"><b>' + (ok ? 'Correct!' : 'Not quite.') + '</b> It is <b>' + it.name + '</b> (' + fmt(it.f) + ').<p class="lp-why">' + nameTip(it.name) + '</p></div>';
+        draw();
+      }); });
+    }
+    draw();
+  }
+
+  /* ---------------------------------------------------------------- 5. carbon classifier (magnifying glass) */
+  var DEG = ['', 'primary (1°)', 'secondary (2°)', 'tertiary (3°)', 'quaternary (4°)'];
+  function carbon() {
+    var C = LD.carbon, chain = Math.random() < 0.5, it, at, k, choices, q, why;
+    if (chain) {
+      it = rnd(C.chains);
+      var cs = []; it.deg.forEach(function (d, i) { if (d >= 1) cs.push(i); });
+      at = rnd(cs); k = it.deg[at]; choices = [1, 2, 3, 4];
+      q = 'Is the circled carbon primary, secondary, tertiary or quaternary?';
+      why = 'The circled carbon is bonded to <b>' + k + '</b> other carbon atom' + (k > 1 ? 's' : '') + ', so it is ' + DEG[k] + '. (1 C = primary, 2 = secondary, 3 = tertiary, 4 = quaternary.)';
+    } else {
+      it = rnd(C.groups); at = it.at; k = it.k; choices = [1, 2, 3];
+      var g = it.grp === 'alcohol' ? 'alcohol' : it.grp === 'haloalkane' ? 'haloalkane' : 'amine';
+      q = 'Is this ' + g + ' primary, secondary or tertiary?';
+      why = it.grp === 'amine' ? 'For an <b>amine</b>, count the carbon atoms joined to the <b>nitrogen</b>: ' + k + ', so it is ' + DEG[k] + '. (This is different from alcohols and haloalkanes!)'
+        : 'For ' + aan(g) + ' ' + g + ', look at the carbon joined to the ' + (g === 'alcohol' ? '–OH' : 'halogen') + ': it is bonded to <b>' + k + '</b> other carbon atom' + (k > 1 ? 's' : '') + ', so it is ' + DEG[k] + '.';
+    }
+    var result = '';
+    function draw() {
+      var html = head('Carbon classifier', chain ? 'Look closely at the circled carbon.' : 'Look at the circled atom.') + '<div class="lp-board light">' + structHtml(it, 'skeletal', { marks: mark(at) }) + '</div>';
+      html += '<p class="lp-q">' + q + '</p>';
+      html += result || '<div class="lp-opts">' + choices.map(function (c) { return '<button class="lp-opt" data-k="' + c + '">' + DEG[c] + '</button>'; }).join('') + '</div>';
+      var m = H.openModal(html, result ? [{ label: 'Next', onClick: carbon }, { label: 'Close', cls: 'alt' }] : [{ label: 'Close', cls: 'alt' }]);
+      m.classList.add('lp-modal');
+      m.querySelectorAll('[data-k]').forEach(function (b) { b.addEventListener('click', function () {
+        var ok = +b.getAttribute('data-k') === k; (ok ? H.sfx.match : H.sfx.bad)();
+        result = '<div class="lp-result ' + (ok ? 'ok' : 'no') + '"><b>' + (ok ? 'Correct!' : 'Not quite.') + '</b> ' + it.name + ' (' + fmt(it.f) + ').<p class="lp-why">' + why + '</p></div>';
+        draw();
+      }); });
+    }
+    draw();
+  }
+
+  /* ---------------------------------------------------------------- 6. mirror test (chiral carbon / cis–trans) */
+  function mirror() {
+    var M = LD.mirror, result = '', picked = null;
+    if (Math.random() < 0.6) {
+      var it = rnd(M.chiral);
+      var drawC = function () {
+        var html = head('Mirror test: chiral carbon', 'A chiral carbon has four different groups joined to it.') +
+          '<div class="lp-board light">' + structHtml(it, 'skeletal', result ? { marks: it.at >= 0 ? mark(it.at, '#2e8b3a') : null } : { hot: true }) + '</div>';
+        if (!result) html += '<p class="lp-q">Tap the chiral carbon – or say there is none.</p><div class="lp-tools"><button class="btn small alt" data-none="1">No chiral carbon</button></div>';
+        else html += result;
+        var m = H.openModal(html, result ? [{ label: 'Next', onClick: mirror }, { label: 'Close', cls: 'alt' }] : [{ label: 'Close', cls: 'alt' }]);
+        m.classList.add('lp-modal');
+        function answer(i) {
+          var ok = i === it.at; (ok ? H.sfx.match : H.sfx.bad)();
+          result = '<div class="lp-result ' + (ok ? 'ok' : 'no') + '"><b>' + (ok ? 'Correct!' : 'Not quite.') + '</b> ' + it.name + ' (' + fmt(it.f) + ') ' +
+            (it.at >= 0 ? 'has one chiral carbon (circled), so it has two optical isomers.' : 'has no chiral carbon.') + '<p class="lp-why">' + it.why + '</p></div>';
+          drawC();
+        }
+        m.querySelectorAll('[data-atom]').forEach(function (c) { c.addEventListener('click', function () { answer(+c.getAttribute('data-atom')); }); });
+        var nb = m.querySelector('[data-none]'); if (nb) nb.addEventListener('click', function () { answer(-1); });
+      };
+      drawC();
+    } else {
+      var ct = rnd(M.cistrans), style = rnd(['condensed', 'skeletal']);
+      var drawT = function () {
+        var html = head('Mirror test: cis–trans', 'Cis–trans isomers need each carbon of the C=C to have two different groups.') + '<div class="lp-board light">' + structHtml(ct, style) + '</div>';
+        html += '<p class="lp-q">Does ' + ct.name + ' have cis–trans isomers?</p>';
+        html += result || '<div class="lp-opts"><button class="lp-opt" data-yes="1">Yes</button><button class="lp-opt" data-yes="0">No</button></div>';
+        var m = H.openModal(html, result ? [{ label: 'Next', onClick: mirror }, { label: 'Close', cls: 'alt' }] : [{ label: 'Close', cls: 'alt' }]);
+        m.classList.add('lp-modal');
+        m.querySelectorAll('[data-yes]').forEach(function (b) { b.addEventListener('click', function () {
+          var ok = (b.getAttribute('data-yes') === '1') === ct.yes; (ok ? H.sfx.match : H.sfx.bad)();
+          result = '<div class="lp-result ' + (ok ? 'ok' : 'no') + '"><b>' + (ok ? 'Correct!' : 'Not quite.') + '</b> ' + (ct.yes ? 'Yes' : 'No') + ' – ' + ct.name + ' (' + fmt(ct.f) + ').<p class="lp-why">' + ct.why + '</p></div>';
+          drawT();
+        }); });
+      };
+      drawT();
+    }
+  }
+
+  /* ---------------------------------------------------------------- plushie quiz (1 in 3 taps) */
+  function plushQuiz(id) {
+    var s = BY[id], an = PL.ANIMALS[id], kinds = [];
+    if (id !== 'alkane') kinds.push('fg');
+    if (id !== 'phenol') kinds.push('gf');
+    if (s.ex && s.ex[0]) kinds.push('ex');
+    var kind = rnd(kinds), pool = D.SERIES.filter(function (x) { return x.id !== id && (kind !== 'fg' || x.id !== 'alkane') && (kind !== 'gf' || x.id !== 'phenol'); });
+    var others = shuffle(pool).slice(0, 3), opts = shuffle(others.concat([s]));
+    function val(x) { return kind === 'fg' ? fmt(x.fg) : kind === 'gf' ? fmt(x.gf) : fmt(x.ex[0][0]); }
+    var q = kind === 'fg' ? 'What is my functional group?' : kind === 'gf' ? 'What is my general formula?' : 'Which compound is one of my family?';
+    var result = '';
+    function draw() {
+      var html = '<div class="lp-pq-pic"><svg viewBox="0 0 100 100" width="90" height="90">' + PL.plush(id) + '</svg></div>' +
+        '<h2>' + (an ? 'The ' + an.name.toLowerCase() + '’s quiz' : 'Plushie quiz') + '</h2><p class="small-note">I’m the plushie of ' + s.name.toLowerCase() + 's.</p><p class="lp-q">' + q + '</p>';
+      html += result || '<div class="lp-opts">' + opts.map(function (x) { return '<button class="lp-opt" data-pq="' + x.id + '">' + val(x) + '</button>'; }).join('') + '</div>';
+      var m = H.openModal(html, [{ label: result ? 'Thanks!' : 'Close', cls: result ? '' : 'alt' }]);
+      m.classList.add('lp-modal', 'lp-pq');
+      m.querySelectorAll('[data-pq]').forEach(function (b) { b.addEventListener('click', function () {
+        var ok = b.getAttribute('data-pq') === id; (ok ? H.sfx.match : H.sfx.bad)();
+        var ans = kind === 'fg' ? 'My functional group is ' + fmt(s.fg) + (H.FG_NAME[id] ? ' (' + H.FG_NAME[id] + ')' : '') + '.' :
+          kind === 'gf' ? 'My general formula is ' + fmt(s.gf) + '.' : fmt(s.ex[0][0]) + ' (' + s.ex[0][1] + ') is one of the ' + s.name.toLowerCase() + 's.';
+        result = '<div class="lp-result ' + (ok ? 'ok' : 'no') + '"><b>' + (ok ? 'Yes, well done!' : 'Not quite.') + '</b> ' + ans + '</div>';
+        draw();
+      }); });
+    }
+    draw();
+  }
+
   root.LabPlay = {
     init: function (h) { H = h; }, plushLayer: plushLayer, attach: attach, card: card, onCardClick: onCardClick, open: open,
+    needData: needData, plushQuiz: plushQuiz, nameTip: nameTip,
     classify: classify, chainOk: chainOk, canAdd: canAdd, formula: formula, tipFor: function (id) { return tipFor(id); }, state: st
   };
 })(window);

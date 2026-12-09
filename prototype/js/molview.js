@@ -91,7 +91,10 @@
       if (lab === el) { anchor = 'middle'; dxs = 0; }
       out += '<text x="' + (P[i][0] + dxs).toFixed(1) + '" y="' + (P[i][1] + fs * 0.36).toFixed(1) + '" fill="' + col + '" text-anchor="' + anchor + '">' + t + '</text>';
     });
-    return out + '</g></svg>';
+    out += '</g>';
+    // o.hot: invisible tap targets on every carbon (lab experiments: "tap the chiral carbon")
+    if (o.hot) { out += '<g class="mv-hot">'; A.forEach(function (a, i) { if (a[2] === 'C') out += '<circle data-atom="' + i + '" cx="' + P[i][0].toFixed(1) + '" cy="' + P[i][1].toFixed(1) + '" r="' + Math.max(13, s * 0.36).toFixed(1) + '" fill="transparent"/>'; }); out += '</g>'; }
+    return out + '</svg>';
   }
   root.MolView = { svg: svg };
 })(window);

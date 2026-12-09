@@ -30,7 +30,10 @@
     { id: 'model',      name: 'Molecule model kit',           kind: 'Apparatus',  cost: 180 },
     { id: 'burner',     name: 'Bunsen burner',                kind: 'Apparatus',  cost: 200 },
     { id: 'microscope', name: 'Microscope',                   kind: 'Apparatus',  cost: 260 },
-    { id: 'distill',    name: 'Distillation kit',             kind: 'Apparatus',  cost: 300 }
+    { id: 'distill',    name: 'Distillation kit',             kind: 'Apparatus',  cost: 300 },
+    { id: 'chalkboard', name: 'Chalkboard',                   kind: 'Apparatus',  cost: 200 },
+    { id: 'magnifier',  name: 'Magnifying glass',             kind: 'Apparatus',  cost: 220 },
+    { id: 'mirror',     name: 'Mirror',                       kind: 'Apparatus',  cost: 240 }
   ];
   var UP = [     // upgrades: each has two levels
     { id: 'bench', name: 'Bench tops', levels: [{ name: 'Black epoxy bench tops', cost: 250 }, { name: 'Teal premium bench tops', cost: 400 }] },
@@ -58,7 +61,7 @@
   /* a bought item the player can tap (and, for DECO items, move): pos = { id: [dx, dy] } in viewBox units */
   function item(id, inner, pos) {
     var p = (pos || {})[id] || [0, 0];
-    return '<g class="li" data-li="' + id + '"' + (p[0] || p[1] ? ' transform="translate(' + p[0] + ' ' + p[1] + ')"' : '') + '><g class="li-in">' + inner + '</g></g>';
+    return '<g class="li' + (pos ? ' mov' : '') + '" data-li="' + id + '"' + (p[0] || p[1] ? ' transform="translate(' + p[0] + ' ' + p[1] + ')"' : '') + '><g class="li-in">' + inner + '</g></g>';
   }
   var uid = 0;
   /* st = { fix: {id:1}, deco: {id:1}, up: {bench:0..2, light:0..2, floor:0..2} }, skySvg = function(w,h) */
@@ -157,6 +160,11 @@
     if (d.microscope) s += item('microscope', R(150, 141, 24, 5, '#3d4b55') + L('M168 141v-10q0-6-6-10', '#3d4b55', 4) + '<g transform="rotate(-30 158 118)">' + R(154, 104, 8, 20, '#e8eef0', S('#3d4b55', 1.2)) + '</g>' + R(156, 128, 14, 3, '#3d4b55'), pos);
     if (d.burner) s += item('burner', R(236, 140, 18, 6, '#3d4b55') + R(242, 122, 6, 18, '#9aa6ab', S('#3d4b55', 1)) + '<g class="li-flame"><path class="lab-flame" d="M245 121q-6-8 0-16q6 8 0 16z" fill="#6fa8ff" opacity=".9"/><path class="lab-flame" d="M245 120q-3-5 0-9q3 4 0 9z" fill="#ffd36b"/></g>' + L('M256 143q16 2 18 14', '#e0a62e', 2), pos);
     if (d.distill) s += item('distill', C(292, 132, 9, '#e8f7fb', S('#3d5f63', 1.2)) + R(289, 116, 6, 8, '#e8f7fb', S('#3d5f63', 1)) + P('M287 134h10a5 5 0 0 1-10 0z', '#c8b4ec') + L('M295 118l26 14', '#3d5f63', 2.5) + L('M300 121l16 9', '#8fc9e0', 4) + P('M318 146v-12h10v12z', '#e8f7fb', S('#3d5f63', 1.2)) + R(318, 140, 10, 6, '#c8b4ec') + R(284, 141, 16, 5, '#3d4b55'), pos);
+    /* --- Dec 2026 items: chalkboard (easel on the floor), magnifying glass (right bench), mirror (wall) --- */
+    if (d.chalkboard) s += item('chalkboard', L('M326 236l8-56M366 236l-8-56M346 180v-6', '#8a5a3a', 3) + R(318, 168, 56, 40, '#2f4a3a', S('#8a5a3a', 3) + ' rx="2"') +
+      L('M326 182h14M326 190l6 6l6-6M346 182q6 10 0 18M354 186h12M356 194h8', '#e9f1e4', 1.4) + R(320, 208, 52, 3, '#8a5a3a'), pos);
+    if (d.magnifier) s += item('magnifier', L('M359 142l11 4', '#6e4a2a', 3.2) + C(352, 139, 6, '#dff1f7', S('#3d4b55', 2)) + L('M349 136q2-2 5-2', '#fff', 1.2), pos);
+    if (d.mirror) s += item('mirror', '<ellipse cx="248" cy="52" rx="8.5" ry="13" fill="#cfe6ee" stroke="#a68836" stroke-width="2.4"/>' + L('M244 45q2-4 6-4M243 53q2-6 4-8', '#fff', 1.3), pos);
     /* --- stools --- */
     function stool(x, y, ok) {
       if (ok) return P('M' + (x - 13) + ' ' + y + 'h26l-4 4h-18z', '#3d5f63') + C(x, y - 2, 13, '#4f7c80', S('#2f5357', 1.2) + ' transform="scale(1 .35) translate(0 ' + ((y - 2) / 0.35 - (y - 2)) + ')"') + L('M' + (x - 9) + ' ' + (y + 3) + 'l-4 30M' + (x + 9) + ' ' + (y + 3) + 'l4 30M' + x + ' ' + (y + 3) + 'v30M' + (x - 11) + ' ' + (y + 20) + 'h22', '#55636a', 2.2);

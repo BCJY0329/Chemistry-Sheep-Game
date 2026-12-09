@@ -162,8 +162,130 @@ for seq in chains:
 targets = sorted(targets)
 BUILD = {'blocks': [{'id': b[0], 'label': b[1], 'l': b[2], 'r': b[3], 'c': b[5], 'kind': b[6]} for b in BLOCKS], 'onlyAfter': ONLY_AFTER, 'targets': [list(t) for t in targets]}
 
+
+# ---------- shared: drawings ----------
+sys.path.insert(0, HERE)
+from expanded import expanded_svg
+_cb = open(os.path.join(HERE, 'chem_build.py')).read(); _cb = _cb[:_cb.index('def check(')]
+_ns = {}; exec(_cb, _ns); coords = _ns['coords']
+def pic(smi):   # skeletal (drawn in the browser by MolView) + expanded (worksheet style SVG)
+    return {'mol': coords(Chem.MolFromSmiles(smi)), 'exp': expanded_svg(smi)}
+
+# ---------- 4. naming station (chalkboard): structure -> IUPAC name ----------
+NAMES = [   # smiles, IUPAC name, condensed formula, 3 wrong names
+    ['CC(O)C', 'propan-2-ol', 'CH_3CH(OH)CH_3', ['propan-1-ol', 'propanal', 'propanone']],
+    ['CCCO', 'propan-1-ol', 'CH_3CH_2CH_2OH', ['propan-2-ol', 'propanal', 'propanoic acid']],
+    ['CC(O)CC', 'butan-2-ol', 'CH_3CH(OH)CH_2CH_3', ['butan-1-ol', 'butanone', '2-methylpropan-1-ol']],
+    ['CC(C)(C)O', '2-methylpropan-2-ol', '(CH_3)_3COH', ['butan-2-ol', '2-methylpropan-1-ol', 'butan-1-ol']],
+    ['CC=CC', 'but-2-ene', 'CH_3CH=CHCH_3', ['but-1-ene', 'butane', 'but-2-yne']],
+    ['C=CCC', 'but-1-ene', 'CH_2=CHCH_2CH_3', ['but-2-ene', 'butane', 'prop-1-ene']],
+    ['CC#CC', 'but-2-yne', 'CH_3C≡CCH_3', ['but-1-yne', 'but-2-ene', 'butane']],
+    ['CC(C)C', '2-methylpropane', 'CH_3CH(CH_3)CH_3', ['butane', '2-methylbutane', 'propane']],
+    ['CCC(C)C', '2-methylbutane', 'CH_3CH(CH_3)CH_2CH_3', ['pentane', '3-methylbutane', '2-methylpentane']],
+    ['CC(C)(C)C', '2,2-dimethylpropane', 'C(CH_3)_4', ['pentane', '2-methylbutane', '2,2-dimethylbutane']],
+    ['CC=O', 'ethanal', 'CH_3CHO', ['methanal', 'propanal', 'ethanol']],
+    ['CCC=O', 'propanal', 'CH_3CH_2CHO', ['propanone', 'propan-1-ol', 'propanoic acid']],
+    ['CCCC=O', 'butanal', 'CH_3CH_2CH_2CHO', ['butanone', 'butan-1-ol', 'butanoic acid']],
+    ['CCC(C)=O', 'butanone', 'CH_3COCH_2CH_3', ['butanal', 'butan-2-ol', 'propanone']],
+    ['CCC(=O)CC', 'pentan-3-one', 'CH_3CH_2COCH_2CH_3', ['pentan-2-one', 'pentanal', 'butanone']],
+    ['CCCC(C)=O', 'pentan-2-one', 'CH_3COCH_2CH_2CH_3', ['pentan-3-one', 'pentanal', 'pentan-2-ol']],
+    ['CCC(=O)O', 'propanoic acid', 'CH_3CH_2COOH', ['propanal', 'ethanoic acid', 'propan-1-ol']],
+    ['CC(C)C(=O)O', '2-methylpropanoic acid', 'CH_3CH(CH_3)COOH', ['butanoic acid', '2-methylbutanoic acid', '3-methylpropanoic acid']],
+    ['COC(C)=O', 'methyl ethanoate', 'CH_3COOCH_3', ['ethyl methanoate', 'methyl propanoate', 'ethyl ethanoate']],
+    ['CCOC=O', 'ethyl methanoate', 'HCOOCH_2CH_3', ['methyl ethanoate', 'ethyl ethanoate', 'propanoic acid']],
+    ['CCOC(=O)CC', 'ethyl propanoate', 'CH_3CH_2COOCH_2CH_3', ['propyl ethanoate', 'ethyl butanoate', 'methyl propanoate']],
+    ['CCCOC(C)=O', 'propyl ethanoate', 'CH_3COOCH_2CH_2CH_3', ['ethyl propanoate', 'propyl methanoate', 'butyl ethanoate']],
+    ['CCC(N)=O', 'propanamide', 'CH_3CH_2CONH_2', ['propanoic acid', 'ethanamide', 'butanamide']],
+    ['CCC(=O)Cl', 'propanoyl chloride', 'CH_3CH_2COCl', ['1-chloropropane', 'ethanoyl chloride', 'propanoic acid']],
+    ['CC#N', 'ethanenitrile', 'CH_3CN', ['methanenitrile', 'propanenitrile', 'ethanamide']],
+    ['CCCC#N', 'butanenitrile', 'CH_3CH_2CH_2CN', ['propanenitrile', 'pentanenitrile', 'butanamide']],
+    ['CC(C)Cl', '2-chloropropane', 'CH_3CHClCH_3', ['1-chloropropane', '2-chlorobutane', 'chloroethane']],
+    ['CCCCBr', '1-bromobutane', 'CH_3CH_2CH_2CH_2Br', ['2-bromobutane', '1-bromopropane', '1-chlorobutane']],
+    ['CCOC', 'methoxyethane', 'CH_3OCH_2CH_3', ['ethoxymethane', 'methoxypropane', 'ethoxyethane']],
+    ['CCOCC', 'ethoxyethane', 'CH_3CH_2OCH_2CH_3', ['methoxypropane', 'ethoxymethane', 'butan-1-ol']],
+    ['Cc1ccccc1', 'methylbenzene', 'C_6H_5CH_3', ['ethylbenzene', 'phenol', 'benzene']],
+    ['CCc1ccccc1', 'ethylbenzene', 'C_6H_5CH_2CH_3', ['methylbenzene', 'propylbenzene', 'ethylcyclohexane']],
+    ['Oc1ccccc1', 'phenol', 'C_6H_5OH', ['benzene', 'methylbenzene', 'cyclohexanol']]]
+NAMING = []
+for smi, nm, cond, wrong in NAMES:
+    assert condensed_counts(cond.replace('_', '')) == smiles_counts(smi), nm
+    assert len(set(wrong)) == 3 and nm not in wrong, nm
+    NAMING.append(dict(pic(smi), name=nm, f=cond, wrong=wrong))
+
+# ---------- 5. carbon classifier (magnifying glass) ----------
+def cneigh(m, i): return sum(1 for n in m.GetAtomWithIdx(i).GetNeighbors() if n.GetSymbol() == 'C')
+DEG = ['', 'primary', 'secondary', 'tertiary', 'quaternary']
+CARB_CHAINS = [['CCC(C)C', '2-methylbutane', 'CH_3CH(CH_3)CH_2CH_3'], ['CC(C)(C)C', '2,2-dimethylpropane', 'C(CH_3)_4'], ['CC(C)C(C)C', '2,3-dimethylbutane', 'CH_3CH(CH_3)CH(CH_3)CH_3'],
+               ['CCC(C)CC', '3-methylpentane', 'CH_3CH_2CH(CH_3)CH_2CH_3'], ['CCC(C)(C)C', '2,2-dimethylbutane', 'CH_3CH_2C(CH_3)_3'], ['CC(C)CCC', '2-methylpentane', 'CH_3CH(CH_3)CH_2CH_2CH_3']]
+CARB_GROUPS = [   # smiles, name, condensed, group ('alcohol' | 'haloalkane' | 'amine')
+    ['CCO', 'ethanol', 'CH_3CH_2OH', 'alcohol'], ['CC(C)O', 'propan-2-ol', 'CH_3CH(OH)CH_3', 'alcohol'], ['CC(C)(C)O', '2-methylpropan-2-ol', '(CH_3)_3COH', 'alcohol'],
+    ['CCCCO', 'butan-1-ol', 'CH_3CH_2CH_2CH_2OH', 'alcohol'], ['CCC(C)O', 'butan-2-ol', 'CH_3CH(OH)CH_2CH_3', 'alcohol'], ['CCC(C)(C)O', '2-methylbutan-2-ol', 'CH_3CH_2C(CH_3)_2OH', 'alcohol'],
+    ['CCCCl', '1-chloropropane', 'CH_3CH_2CH_2Cl', 'haloalkane'], ['CC(C)Br', '2-bromopropane', 'CH_3CHBrCH_3', 'haloalkane'], ['CC(C)(C)Cl', '2-chloro-2-methylpropane', '(CH_3)_3CCl', 'haloalkane'],
+    ['CCC(C)Br', '2-bromobutane', 'CH_3CHBrCH_2CH_3', 'haloalkane'],
+    ['CCN', 'ethylamine', 'CH_3CH_2NH_2', 'amine'], ['CNC', 'dimethylamine', 'CH_3NHCH_3', 'amine'], ['CCNC', 'ethylmethylamine', 'CH_3CH_2NHCH_3', 'amine'],
+    ['CN(C)C', 'trimethylamine', '(CH_3)_3N', 'amine'], ['CC(C)N', '2-aminopropane', 'CH_3CH(NH_2)CH_3', 'amine']]
+CARBON = {'chains': [], 'groups': []}
+for smi, nm, cond in CARB_CHAINS:
+    assert condensed_counts(cond.replace('_', '')) == smiles_counts(smi), nm
+    m = Chem.MolFromSmiles(smi)
+    CARBON['chains'].append(dict(pic(smi), name=nm, f=cond, deg=[cneigh(m, i) if a.GetSymbol() == 'C' else -1 for i, a in enumerate(m.GetAtoms())]))
+for smi, nm, cond, grp in CARB_GROUPS:
+    assert condensed_counts(cond.replace('_', '')) == smiles_counts(smi), nm
+    m = Chem.MolFromSmiles(smi)
+    if grp == 'amine':
+        n = [a for a in m.GetAtoms() if a.GetSymbol() == 'N'][0]; k = sum(1 for x in n.GetNeighbors() if x.GetSymbol() == 'C'); at = n.GetIdx()
+    else:
+        het = [a for a in m.GetAtoms() if a.GetSymbol() in ('O', 'Cl', 'Br')][0]; c = het.GetNeighbors()[0]; k = cneigh(m, c.GetIdx()); at = c.GetIdx()
+    CARBON['groups'].append(dict(pic(smi), name=nm, f=cond, grp=grp, k=k, at=at))
+assert sorted(set(g['k'] for g in CARBON['groups'] if g['grp'] == 'alcohol')) == [1, 2, 3]
+
+# ---------- 6. mirror test: chiral carbon + cis–trans ----------
+from rdkit.Chem.EnumerateStereoisomers import EnumerateStereoisomers
+CHIRAL = [   # smiles, name, condensed, why (checked: RDKit finds exactly this many chiral carbons)
+    ['CCC(C)O', 'butan-2-ol', 'CH_3CH(OH)CH_2CH_3', 'Carbon 2 has four different groups: H, OH, CH<sub>3</sub> and CH<sub>2</sub>CH<sub>3</sub>.'],
+    ['CCC(C)Cl', '2-chlorobutane', 'CH_3CHClCH_2CH_3', 'Carbon 2 has four different groups: H, Cl, CH<sub>3</sub> and CH<sub>2</sub>CH<sub>3</sub>.'],
+    ['CCC(C)Br', '2-bromobutane', 'CH_3CHBrCH_2CH_3', 'Carbon 2 has four different groups: H, Br, CH<sub>3</sub> and CH<sub>2</sub>CH<sub>3</sub>.'],
+    ['CC(O)C(=O)O', '2-hydroxypropanoic acid (lactic acid)', 'CH_3CH(OH)COOH', 'The middle carbon has four different groups: H, OH, CH<sub>3</sub> and COOH.'],
+    ['CCCC(C)O', 'pentan-2-ol', 'CH_3CH(OH)CH_2CH_2CH_3', 'Carbon 2 has four different groups: H, OH, CH<sub>3</sub> and CH<sub>2</sub>CH<sub>2</sub>CH<sub>3</sub>.'],
+    ['CCCC(C)CC', '3-methylhexane', 'CH_3CH_2CH(CH_3)CH_2CH_2CH_3', 'Carbon 3 has four different groups: H, CH<sub>3</sub>, CH<sub>2</sub>CH<sub>3</sub> and CH<sub>2</sub>CH<sub>2</sub>CH<sub>3</sub>.'],
+    ['CCC(C)C(=O)O', '2-methylbutanoic acid', 'CH_3CH_2CH(CH_3)COOH', 'Carbon 2 has four different groups: H, CH<sub>3</sub>, CH<sub>2</sub>CH<sub>3</sub> and COOH.'],
+    ['CC(N)C(=O)O', '2-aminopropanoic acid (alanine)', 'CH_3CH(NH_2)COOH', 'The middle carbon has four different groups: H, NH<sub>2</sub>, CH<sub>3</sub> and COOH.'],
+    ['CC(C)O', 'propan-2-ol', 'CH_3CH(OH)CH_3', 'The C–OH carbon has two identical CH<sub>3</sub> groups, so no carbon has four different groups.'],
+    ['CC(C)Cl', '2-chloropropane', 'CH_3CHClCH_3', 'The C–Cl carbon has two identical CH<sub>3</sub> groups, so no carbon has four different groups.'],
+    ['CCC(Cl)CC', '3-chloropentane', 'CH_3CH_2CHClCH_2CH_3', 'The C–Cl carbon has two identical CH<sub>2</sub>CH<sub>3</sub> groups, so it is not chiral.'],
+    ['CCC(O)CC', 'pentan-3-ol', 'CH_3CH_2CH(OH)CH_2CH_3', 'The C–OH carbon has two identical CH<sub>2</sub>CH<sub>3</sub> groups, so it is not chiral.'],
+    ['CCC(C)=O', 'butanone', 'CH_3COCH_2CH_3', 'No carbon has four different groups: the C=O carbon has only three groups, and the others have two or three H atoms.'],
+    ['CC(C)(C)O', '2-methylpropan-2-ol', '(CH_3)_3COH', 'The C–OH carbon has three identical CH<sub>3</sub> groups, so it is not chiral.']]
+CISTRANS = [   # smiles, name, condensed, why (checked: RDKit says the C=C can / cannot be cis or trans)
+    ['CC=CC', 'but-2-ene', 'CH_3CH=CHCH_3', 'Each C of the C=C has two different groups (H and CH<sub>3</sub>), so cis and trans isomers exist.'],
+    ['C=CCC', 'but-1-ene', 'CH_2=CHCH_2CH_3', 'One C of the C=C has two identical groups (two H atoms), so there are no cis–trans isomers.'],
+    ['C=CC', 'propene', 'CH_2=CHCH_3', 'One C of the C=C has two identical groups (two H atoms), so there are no cis–trans isomers.'],
+    ['C=C(C)C', '2-methylpropene', 'CH_2=C(CH_3)_2', 'Both C atoms of the C=C have two identical groups (two H, two CH<sub>3</sub>), so there are no cis–trans isomers.'],
+    ['CCC=CC', 'pent-2-ene', 'CH_3CH=CHCH_2CH_3', 'Each C of the C=C has two different groups (H and an alkyl group), so cis and trans isomers exist.'],
+    ['CC=C(C)C', '2-methylbut-2-ene', 'CH_3CH=C(CH_3)_2', 'One C of the C=C has two identical CH<sub>3</sub> groups, so there are no cis–trans isomers.'],
+    ['ClC=CCl', '1,2-dichloroethene', 'ClCH=CHCl', 'Each C of the C=C has two different groups (H and Cl), so cis and trans isomers exist.'],
+    ['C=C(Cl)Cl', '1,1-dichloroethene', 'CH_2=CCl_2', 'Both C atoms of the C=C have two identical groups (two H, two Cl), so there are no cis–trans isomers.'],
+    ['CCC=CCC', 'hex-3-ene', 'CH_3CH_2CH=CHCH_2CH_3', 'Each C of the C=C has two different groups (H and CH<sub>2</sub>CH<sub>3</sub>), so cis and trans isomers exist.'],
+    ['CCC(C)=CC', '3-methylpent-2-ene', 'CH_3CH=C(CH_3)CH_2CH_3', 'Each C of the C=C has two different groups (H and CH<sub>3</sub>; CH<sub>3</sub> and CH<sub>2</sub>CH<sub>3</sub>), so cis and trans isomers exist.'],
+    ['CC=CC(=O)O', 'but-2-enoic acid', 'CH_3CH=CHCOOH', 'Each C of the C=C has two different groups (H and CH<sub>3</sub>; H and COOH), so cis and trans isomers exist.'],
+    ['CC(C)=C(C)C', '2,3-dimethylbut-2-ene', '(CH_3)_2C=C(CH_3)_2', 'Both C atoms of the C=C have two identical CH<sub>3</sub> groups, so there are no cis–trans isomers.'],
+    ['CC=CCl', '1-chloropropene', 'CH_3CH=CHCl', 'Each C of the C=C has two different groups (H and CH<sub>3</sub>; H and Cl), so cis and trans isomers exist.'],
+    ['C=CCCC', 'pent-1-ene', 'CH_2=CHCH_2CH_2CH_3', 'One C of the C=C has two identical groups (two H atoms), so there are no cis–trans isomers.']]
+MIRROR = {'chiral': [], 'cistrans': []}
+for smi, nm, cond, why in CHIRAL:
+    assert condensed_counts(cond.replace('_', '')) == smiles_counts(smi), nm
+    m = Chem.MolFromSmiles(smi); cc = Chem.FindMolChiralCenters(m, includeUnassigned=True, useLegacyImplementation=False)
+    assert len(cc) <= 1, nm
+    MIRROR['chiral'].append(dict(pic(smi), name=nm, f=cond, at=cc[0][0] if cc else -1, why=why))
+assert sum(1 for x in MIRROR['chiral'] if x['at'] < 0) >= 4
+for smi, nm, cond, why in CISTRANS:
+    assert condensed_counts(cond.replace('_', '')) == smiles_counts(smi), nm
+    m = Chem.MolFromSmiles(smi); n = len(list(EnumerateStereoisomers(m)))
+    yes = n == 2; assert ('exist' in why) == yes, (nm, n)
+    MIRROR['cistrans'].append(dict(pic(smi), name=nm, f=cond, yes=yes, why=why))
+
 out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, '..', 'js', 'labdata.js')
-data = {'tests': TESTS, 'distil': DIST, 'build': BUILD}
+data = {'tests': TESTS, 'distil': DIST, 'build': BUILD, 'naming': NAMING, 'carbon': CARBON, 'mirror': MIRROR}
 open(out, 'w').write('/* Lab experiments data – built and checked by tools/lab_build.py (RDKit). Do not edit by hand. */\nwindow.LABDATA = ' + json.dumps(data, ensure_ascii=False, separators=(',', ':')) + ';\n')
 json.dump(expected, open(os.path.join(HERE, '..', 'tests', 'lab_expected.json'), 'w'), separators=(',', ':'))
 print('unknowns', len(TESTS['unknowns']), '· distil', len(DIST), '· blocks', len(BLOCKS), '· chains checked', len(chains), '· targets', len(targets))
