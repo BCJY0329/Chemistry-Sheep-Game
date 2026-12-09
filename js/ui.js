@@ -2885,7 +2885,7 @@
   // Firebase loads only for players who signed in before, or when someone presses "Sign in"
   if (C && load().cloud) C.init().catch(function () { /* offline: keep playing as before */ });
   var afterSplash = window.afterSplash || function (fn) { fn(); };   // opening pop-ups wait for the loading screen to finish
-  if (LP) LP.init({ load: load, save: save, bank: bank, openModal: openModal, closeModal: closeModal, toast: toast, ico: ico, sfx: sfx, FG_NAME: FG_NAME,
+  if (LP) LP.init({ addCoins: function (n) { bank().earned += n; save(); renderLabChip(); if (current === 'lab') renderLab(); }, load: load, save: save, bank: bank, openModal: openModal, closeModal: closeModal, toast: toast, ico: ico, sfx: sfx, FG_NAME: FG_NAME,
     renovated: function () { return LB.renovated(bank()); }, decoName: function (id) { var d = LB.DECO.filter(function (x) { return x.id === id; })[0]; return d && d.name; } });
   if (STUDY) {
     STUDY.init({ load: load, save: save, openModal: openModal, closeModal: closeModal, modalOpen: modalOpen, toast: toast, show: show, ico: ico, sfx: sfx,

@@ -483,6 +483,7 @@
   }
 
   /* ---------------------------------------------------------------- plushie quiz (1 in 3 taps) */
+  var PQ_GIFT_CHANCE = 0.5, PQ_GIFT_MIN = 10, PQ_GIFT_MAX = 25;   // half of the right answers earn 10–25 coins
   function plushQuiz(id) {
     var s = BY[id], an = PL.ANIMALS[id], kinds = [];
     if (id !== 'alkane') kinds.push('fg');
@@ -503,7 +504,10 @@
         var ok = b.getAttribute('data-pq') === id; (ok ? H.sfx.match : H.sfx.bad)();
         var ans = kind === 'fg' ? 'My functional group is ' + fmt(s.fg) + (H.FG_NAME[id] ? ' (' + H.FG_NAME[id] + ')' : '') + '.' :
           kind === 'gf' ? 'My general formula is ' + fmt(s.gf) + '.' : fmt(s.ex[0][0]) + ' (' + s.ex[0][1] + ') is one of the ' + s.name.toLowerCase() + 's.';
-        result = '<div class="lp-result ' + (ok ? 'ok' : 'no') + '"><b>' + (ok ? 'Yes, well done!' : 'Not quite.') + '</b> ' + ans + '</div>';
+        var gift = ok && Math.random() < PQ_GIFT_CHANCE ? PQ_GIFT_MIN + Math.floor(Math.random() * (PQ_GIFT_MAX - PQ_GIFT_MIN + 1)) : 0;   // sometimes a right answer earns coins
+        if (gift) H.addCoins(gift);
+        result = '<div class="lp-result ' + (ok ? 'ok' : 'no') + '"><b>' + (ok ? 'Yes, well done!' : 'Not quite.') + '</b> ' + ans + '</div>' +
+          (gift ? '<div class="lp-gift">' + H.ico('coin') + '<span>The ' + (an ? an.name.toLowerCase() : 'plushie') + ' gives you <b>' + gift + ' coins</b>!</span></div>' : '');
         draw();
       }); });
     }

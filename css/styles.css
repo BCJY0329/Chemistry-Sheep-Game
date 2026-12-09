@@ -1100,3 +1100,4 @@ body[data-screen="snap"] .home-fab, body[data-screen="draw"] .home-fab { display
 .lp-opts.names .lp-opt { font-size: .84rem; }
 .lp-pq { text-align: center; }
 .lp-pq-pic { display: flex; justify-content: center; }
+.lp-gift { margin-top: 8px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 10px; border-radius: 12px; background: var(--gold-lt, #F5EDCF); color: var(--gold-tx, #6E5A22); font-weight: 700; animation: pop .3s; }
