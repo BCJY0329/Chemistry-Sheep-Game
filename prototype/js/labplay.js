@@ -61,7 +61,7 @@
   }
 
   /* ---------------------------------------------------------------- bubbles (speech) */
-  function bubble(view, target, html) {
+  function bubble(view, target, html, ms) {
     var old = view.querySelector('.lp-bubble'); if (old) old.remove();
     var vr = view.getBoundingClientRect(), r = target.getBoundingClientRect();
     var b = document.createElement('div'); b.className = 'lp-bubble'; b.innerHTML = html;
@@ -71,7 +71,7 @@
     b.style.left = left + 'px';
     if (y - b.offsetHeight - 8 > 0) b.style.top = (y - b.offsetHeight - 8) + 'px'; else { b.style.top = (r.bottom - vr.top + 8) + 'px'; b.classList.add('below'); }
     b.style.setProperty('--ax', Math.max(12, Math.min(w - 12, x - left)) + 'px');
-    clearTimeout(bubble.t); bubble.t = setTimeout(function () { b.classList.add('out'); setTimeout(function () { b.remove(); }, 300); }, 4200);
+    clearTimeout(bubble.t); bubble.t = setTimeout(function () { b.classList.add('out'); setTimeout(function () { b.remove(); }, 300); }, ms || 2500);
   }
   function pulse(g, cls, ms) { g.classList.remove(cls); void g.getBoundingClientRect(); g.classList.add(cls); setTimeout(function () { g.classList.remove(cls); }, ms || 1200); }
 
@@ -87,7 +87,7 @@
     view.addEventListener('click', function (e) {
       if (st.arranging || view.lpDragged) { view.lpDragged = false; return; }
       var p = e.target.closest('.lp-plush');
-      if (p) { pulse(p, 'hop', 700); H.sfx.pick && H.sfx.pick(); bubble(view, p, tipFor(p.getAttribute('data-plush'))); return; }
+      if (p) { pulse(p, 'hop', 700); H.sfx.pick && H.sfx.pick(); bubble(view, p, tipFor(p.getAttribute('data-plush')), 4200); return; }
       var it = e.target.closest('[data-li]'); if (!it) return;
       react(view, it, it.getAttribute('data-li'));
     });
