@@ -1848,7 +1848,7 @@
       '<div class="tut-row">' + miniCard('name', alc.name) + miniCard('fg', alc.fg) + miniCard('gf', alc.gf) + miniCard('ex', alc.ex[0][0]) + '</div>' +
       '<p>When all 4 are in your tray, they disappear and you score points.</p>' },
     { t: 'Card colours', h: '<p>Each card type has its own colour and label, so you always know what you still need:</p>' +
-      '<div class="tut-row">' + miniCard('name', 'Class') + miniCard('fg', 'Group') + miniCard('gf', 'Formula') + miniCard('ex', 'Example') + '</div>' +
+      '<div class="tut-row">' + miniCard('name', 'Class of compound') + miniCard('fg', 'Group') + miniCard('gf', 'Formula') + miniCard('ex', 'Example') + '</div>' +
       '<p>The colour never tells you the class – you need your chemistry for that!</p>' },
     { t: 'Layers', h: '<div id="tut-layers" class="tut-demo"></div><p>Cards are stacked in layers. You can always <b>read</b> covered cards, but they are dimmed with a small lock ' +
       'and <b>cannot be picked</b> until every card on top of them is gone. Plan ahead!</p>' },
@@ -2202,7 +2202,7 @@
     else if (mode === 'easy') {   // reminder: from Easy onwards, sets have 4 cards
       openModal(bigIcon('tubes') + '<h2>Easy mode: match 4 cards</h2><p>From Easy mode onwards, every set has <b>4 cards</b>: the <b>Class of compound</b>, ' +
         '<b>Functional group</b>, <b>General formula</b> and <b>Example</b> of the same class of compound.</p>' +
-        '<div class="tut-row">' + miniCard('name', 'Class') + miniCard('fg', 'Group') + miniCard('gf', 'Formula') + miniCard('ex', 'Example') + '</div>',
+        '<div class="tut-row">' + miniCard('name', 'Class of compound') + miniCard('fg', 'Group') + miniCard('gf', 'Formula') + miniCard('ex', 'Example') + '</div>',
         [{ label: 'Got it', onClick: startTimer }]);
     } else startTimer();
   }
