@@ -87,7 +87,7 @@
     view.addEventListener('click', function (e) {
       if (st.arranging || view.lpDragged) { view.lpDragged = false; return; }
       var p = e.target.closest('.lp-plush');
-      if (p) { pulse(p, 'hop', 700); H.sfx.pick && H.sfx.pick(); bubble(view, p, tipFor(p.getAttribute('data-plush')), 4200); return; }
+      if (p) { pulse(p, 'hop', 700); H.sfx.pick && H.sfx.pick(); bubble(view, p, tipFor(p.getAttribute('data-plush')), 3000); return; }
       var it = e.target.closest('[data-li]'); if (!it) return;
       react(view, it, it.getAttribute('data-li'));
     });
