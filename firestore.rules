@@ -30,12 +30,13 @@ service cloud.firestore {
           && request.auth.token.email in ['bcxy1221@gmail.com'];
       }
       function okStudy(d) {
-        return d.keys().hasOnly(['v', 'pid', 'code', 'cls', 'acct', 'order', 'prior', 'rounds', 'firstAt', 'pre', 'post', 'stats', 'updatedAt'])
+        return d.keys().hasOnly(['v', 'pid', 'code', 'cls', 'acct', 'order', 'prior', 'rounds', 'firstAt', 'pre', 'post', 'checks', 'stats', 'updatedAt'])
           && d.pid is string && d.pid.size() <= 40 && d.code is string && d.code.size() <= 12
-          && d.cls is string && d.cls.size() <= 10 && d.order in ['AB', 'BA']
+          && d.cls is string && d.cls.size() <= 10 && d.order is string && d.order.size() >= 2 && d.order.size() <= 5
+          && (d.get('checks', null) == null || (d.checks is list && d.checks.size() <= 5))
           && d.prior is int && d.rounds is int && d.stats is map
-          && (d.pre == null || (d.pre is map && d.pre.score is int && d.pre.score >= 0 && d.pre.score <= 10 && d.pre.form in ['A', 'B']))
-          && (d.post == null || (d.post is map && d.post.score is int && d.post.score >= 0 && d.post.score <= 10 && d.post.form in ['A', 'B']));
+          && (d.get('pre', null) == null || (d.pre is map && d.pre.score is int && d.pre.score >= 0 && d.pre.score <= 10 && d.pre.form in ['A', 'B']))
+          && (d.get('post', null) == null || (d.post is map && d.post.score is int && d.post.score >= 0 && d.post.score <= 10 && d.post.form in ['A', 'B']));
       }
       allow read: if (request.auth != null && request.auth.uid == id) || admin();
       allow create, update: if request.auth != null && request.auth.uid == id && okStudy(request.resource.data);

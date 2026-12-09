@@ -1,8 +1,10 @@
 /* =====================================================================
    ORGO-GO! – STUDY: does the app help? (Dec 2026)
-   - Check-up: a 10-question test taken twice (before = "pre", after = "post").
-     Two matched forms (A and B) with the same kinds of questions at the same
-     difficulty; half the players get A first, half get B first.
+   - Check-up: a 10-question test, up to 5 times: the first one 7 days (or 20
+     rounds) after starting, then every 7 days (or 20 rounds) again.
+     Five matched forms (A–E) with the same kinds of questions in the same
+     order; each player gets them in a rotated order (e.g. CDEAB), so every
+     form is used as the first check-up equally often.
      The compounds in the check-up never appear on a game card, so a better
      score means better chemistry, not a remembered card.
    - Gameplay answers (? blocks, Quiz me, Draw It!, Orgo-Snap!) are counted
@@ -21,7 +23,7 @@
 
   /* >>> The Google accounts that may open the research results. Keep this list the same as in firestore.rules. <<< */
   var ADMINS = ['bcxy1221@gmail.com'];
-  var POST_DAYS = 7, POST_ROUNDS = 20, DAY = 864e5;   // check-up 1 opens 7 days (or 20 rounds) after starting; check-up 2 the same after check-up 1
+  var GAP_DAYS = 7, GAP_ROUNDS = 20, MAX_CHECKS = 5, DAY = 864e5;   // check-up 1 opens 7 days (or 20 rounds) after starting, each next one 7 days (or 20 rounds) after the one before; 5 in total
 
   /* ---------- the two check-up forms (fixed, so every student gets exactly the same test) ----------
      k: cmp = which class is this compound · fg2c = which class has this functional group · c2fg = functional group of a class
@@ -51,6 +53,42 @@
       { k: 'c2fg', s: 'aldehyde', opts: ['ketone', 'carboxylic', 'aldehyde', 'alcohol'] },
       { k: 'gf2c', s: 'alkane', opts: ['alkane', 'alkene', 'ether', 'alkyne'] },
       { k: 'c2gf', s: 'alcohol', opts: ['ether', 'carboxylic', 'aldehyde', 'alcohol'] }
+    ],
+    C: [
+      { k: 'cmp', s: 'alcohol', show: 'CH_3CH_2CH_2CH_2OH', opts: ['ether', 'alcohol', 'aldehyde', 'alkane'] },
+      { k: 'cmp', s: 'carboxylic', show: 'CH_3CH_2CH_2COOH', opts: ['ester', 'aldehyde', 'carboxylic', 'alcohol'] },
+      { k: 'cmp', s: 'alkene', show: 'CH_3CH_2CH=CH_2', opts: ['alkane', 'alkyne', 'arene', 'alkene'] },
+      { k: 'cmp', s: 'acylchloride', show: 'CH_3CH_2CH_2COCl', opts: ['acylchloride', 'haloalkane', 'ketone', 'carboxylic'] },
+      { k: 'fg2c', s: 'ester', opts: ['carboxylic', 'ketone', 'ester', 'ether'] },
+      { k: 'fg2c', s: 'amine', opts: ['amide', 'amine', 'nitrile', 'ether'] },
+      { k: 'c2fg', s: 'ketone', opts: ['ketone', 'aldehyde', 'ester', 'ether'] },
+      { k: 'c2fg', s: 'haloalkane', opts: ['acylchloride', 'haloalkane', 'alkane', 'alkene'] },
+      { k: 'gf2c', s: 'alkyne', opts: ['alkene', 'alkane', 'alkyne', 'arene'] },
+      { k: 'c2gf', s: 'amine', opts: ['amide', 'amine', 'nitrile', 'alcohol'] }
+    ],
+    D: [
+      { k: 'cmp', s: 'alkyne', show: 'CH_3CH_2C≡CH', opts: ['alkene', 'alkyne', 'alkane', 'nitrile'] },
+      { k: 'cmp', s: 'anhydride', show: '(CH_3CH_2CH_2CO)_2O', opts: ['ester', 'carboxylic', 'ketone', 'anhydride'] },
+      { k: 'cmp', s: 'phenol', show: 'CH_3CH_2CH_2C_6H_4OH', opts: ['phenol', 'alcohol', 'arene', 'ether'] },
+      { k: 'cmp', s: 'alkane', show: 'CH_3CH_2CH_2CH_3', opts: ['alkene', 'alkane', 'alkyne', 'arene'] },
+      { k: 'fg2c', s: 'amide', opts: ['amine', 'amide', 'acylchloride', 'ester'] },
+      { k: 'fg2c', s: 'ketone', opts: ['aldehyde', 'alkene', 'carboxylic', 'ketone'] },
+      { k: 'c2fg', s: 'ester', opts: ['carboxylic', 'ether', 'ester', 'ketone'] },
+      { k: 'c2fg', s: 'alkene', opts: ['alkene', 'alkyne', 'alkane', 'arene'] },
+      { k: 'gf2c', s: 'haloalkane', opts: ['alcohol', 'haloalkane', 'amine', 'ether'] },
+      { k: 'c2gf', s: 'ketone', opts: ['aldehyde', 'ether', 'ketone', 'ester'] }
+    ],
+    E: [
+      { k: 'cmp', s: 'arene', show: 'CH_3CH_2CH_2C_6H_5', opts: ['alkene', 'phenol', 'arene', 'alkane'] },
+      { k: 'cmp', s: 'ester', show: 'CH_3COOCH_3', opts: ['ester', 'ether', 'carboxylic', 'ketone'] },
+      { k: 'cmp', s: 'haloalkane', show: 'CH_3CHClCH_3', opts: ['acylchloride', 'alkane', 'haloalkane', 'alkene'] },
+      { k: 'cmp', s: 'ether', show: 'CH_3CH_2CH_2OCH_3', opts: ['alcohol', 'ketone', 'ester', 'ether'] },
+      { k: 'fg2c', s: 'anhydride', opts: ['ester', 'anhydride', 'carboxylic', 'ketone'] },
+      { k: 'fg2c', s: 'phenol', opts: ['alcohol', 'arene', 'phenol', 'ether'] },
+      { k: 'c2fg', s: 'carboxylic', opts: ['alcohol', 'carboxylic', 'aldehyde', 'ester'] },
+      { k: 'c2fg', s: 'amine', opts: ['amide', 'nitrile', 'amine', 'alcohol'] },
+      { k: 'gf2c', s: 'amide', opts: ['amine', 'carboxylic', 'amide', 'nitrile'] },
+      { k: 'c2gf', s: 'nitrile', opts: ['nitrile', 'amine', 'amide', 'alkyne'] }
     ]
   };
   var KIND_LABEL = { cmp: 'Name the class of a compound', fg2c: 'Class from functional group', c2fg: 'Functional group of a class', gf2c: 'Class from general formula', c2gf: 'General formula of a class' };
@@ -69,63 +107,81 @@
     return s.name;
   }
 
-  /* ---------- state kept in the player's save (store.study) ---------- */
+  /* ---------- state kept in the player's save (store.study) ----------
+     checks: the check-ups done so far (max MAX_CHECKS), each { form, score, total, items, at, secs }
+     order:  the form for each check-up, e.g. 'CDEAB' (rotated at random so every form is used first equally often)
+     prior:  rounds played before check-up 1 · rounds: rounds since the latest check-up */
   var H = null;   // helpers from ui.js: load, save, openModal, closeModal, modalOpen, toast, show, current, sfx
   function st() {
     var s = H.load(); s.study = s.study || {};
     var t = s.study;
-    if (!t.pid) { t.pid = rid(); t.order = Math.random() < 0.5 ? 'AB' : 'BA'; t.firstAt = Date.now(); t.prior = 0; t.rounds = 0; }
+    if (!t.pid) { var k = Math.floor(Math.random() * 5); t.pid = rid(); t.order = 'ABCDE'.slice(k) + 'ABCDE'.slice(0, k); t.firstAt = Date.now(); t.prior = 0; t.rounds = 0; }
+    upgrade(t);
     t.stats = t.stats || { src: {}, cls: {}, wk: {} };
+    return t;
+  }
+  function upgrade(t) {   // saves from v35/v36 had only two check-ups (pre / post) and the order 'AB' or 'BA'
+    if (!t) return t;
+    if (!t.checks) { t.checks = []; if (t.pre) t.checks.push(t.pre); if (t.post) t.checks.push(t.post); }
+    delete t.pre; delete t.post;
+    if (t.order === 'AB') t.order = 'ABCDE'; else if (t.order === 'BA') t.order = 'BACDE';
     return t;
   }
   function rid() { var a = 'abcdefghjkmnpqrstuvwxyz23456789', o = ''; for (var i = 0; i < 16; i++) o += a.charAt(Math.floor(Math.random() * a.length)); return o; }
   function code(pid) { return 'S-' + String(pid || '').slice(0, 5).toUpperCase(); }
   function pct(r, t) { return t ? Math.round(r / t * 100) : null; }
+  function lastCheck(t) { return t.checks.length ? t.checks[t.checks.length - 1] : null; }
 
   /* a gameplay answer: src = q (? block) | fc (Quiz me) | draw (Draw It!) | snap (Orgo-Snap!) */
   function record(src, sid, ok) {
     if (!H) return;
-    var t = st(), base = t.pre ? t.pre.at : t.firstAt, wk = String(Math.max(0, Math.floor((Date.now() - base) / (7 * DAY))));
+    var t = st(), base = t.checks.length ? t.checks[0].at : t.firstAt, wk = String(Math.max(0, Math.floor((Date.now() - base) / (7 * DAY))));
     function bump(map, k) { var v = map[k] || [0, 0]; if (ok) v[0]++; v[1]++; map[k] = v; }
     bump(t.stats.src, src); if (sid && BY[sid]) bump(t.stats.cls, sid); bump(t.stats.wk, wk);
-    if (!t.pre) t.stats.beforePre = (t.stats.beforePre || 0) + 1;   // answers given before the first check-up
+    if (!t.checks.length) t.stats.beforePre = (t.stats.beforePre || 0) + 1;   // answers given before the first check-up
     H.save(); upload();
   }
   function roundDone() {
     if (!H) return;
-    var t = st(); if (t.pre) t.rounds = (t.rounds || 0) + 1; else t.prior = (t.prior || 0) + 1;
+    var t = st(); if (t.checks.length) t.rounds = (t.rounds || 0) + 1; else t.prior = (t.prior || 0) + 1;
     H.save(); upload();
   }
-  function preDue(t) { return !t.pre && (Date.now() - (t.firstAt || Date.now()) >= POST_DAYS * DAY || (t.prior || 0) >= POST_ROUNDS); }
-  function postDue(t) { return t.pre && !t.post && (Date.now() - t.pre.at >= POST_DAYS * DAY || (t.rounds || 0) >= POST_ROUNDS); }
+  /* the next check-up opens GAP_DAYS days or GAP_ROUNDS rounds after the start (check-up 1) or after the latest check-up */
+  function since(t) { var l = lastCheck(t); return { at: l ? l.at : (t.firstAt || Date.now()), rounds: l ? (t.rounds || 0) : (t.prior || 0) }; }
+  function isDue(t) {
+    if (t.checks.length >= MAX_CHECKS) return false;
+    var x = since(t); return Date.now() - x.at >= GAP_DAYS * DAY || x.rounds >= GAP_ROUNDS;
+  }
+  function waitNote(t) {
+    var x = since(t), dl = Math.max(0, Math.ceil((x.at + GAP_DAYS * DAY - Date.now()) / DAY)), rl = Math.max(0, GAP_ROUNDS - x.rounds);
+    return 'Check-up ' + (t.checks.length + 1) + ' opens in ' + dl + ' day' + (dl === 1 ? '' : 's') + ' or after ' + rl + ' more round' + (rl === 1 ? '' : 's') + ', whichever comes first.';
+  }
 
   /* ---------- the check-up itself ---------- */
   var asked = false;   // "Later" waits until the next time the game is opened
   function maybeAsk() {
     if (!H || asked || H.modalOpen() || H.current() !== 'home') return;
     var s = H.load(); if (!s.profile || !s.profile.username) return;
-    var t = st();
-    if (preDue(t)) { asked = true; intro('pre'); }
-    else if (postDue(t)) { asked = true; intro('post'); }
+    if (isDue(st())) { asked = true; intro(); }
   }
-  function intro(which) {
-    var t = st(), first = which === 'pre';
-    H.openModal('<div class="big-icon">' + H.ico('learn') + '</div><h2>' + (first ? 'Quick check-up!' : 'Time for your second check-up!') + '</h2>' +
+  function intro() {
+    var t = st(), n = t.checks.length, first = n === 0, last = lastCheck(t);
+    H.openModal('<div class="big-icon">' + H.ico('learn') + '</div><h2>' + (first ? 'Quick check-up!' : 'Time for check-up ' + (n + 1) + ' of ' + MAX_CHECKS + '!') + '</h2>' +
       '<p>' + (first ? 'Answer <b>10 quick questions</b> so we can see how much you improve while you use Orgo-Go!' :
-        'You did the first check-up ' + daysAgo(t.pre.at) + '. Answer 10 new questions to see how much you have improved!') + '</p>' +
+        'Your last check-up was ' + daysAgo(last.at) + '. Answer 10 new questions to see how much you have improved!') + '</p>' +
       '<p class="small-note">It does not affect your score, and there are no hints. Just answer what you know – it is fine to guess.</p>' +
       '<p class="ck-consent">' + H.ico('lock') + '<span>Your answers are recorded <b>anonymously</b> (with your class, e.g. H16) for a student report on how useful this app is. Your name and email are never included.</span></p>', [
-      { label: 'Start check-up', onClick: function () { run(which); } },
-      { label: 'Later', cls: 'alt', onClick: function () { H.toast(first ? 'OK! We will ask again next time.' : 'OK! We will ask again next time you open the game.', 2200); } }
+      { label: 'Start check-up', onClick: function () { run(); } },
+      { label: 'Later', cls: 'alt', onClick: function () { H.toast('OK! We will ask again next time you open the game.', 2200); } }
     ]);
   }
   function daysAgo(at) { var d = Math.floor((Date.now() - at) / DAY); return d <= 0 ? 'today' : d === 1 ? 'yesterday' : d + ' days ago'; }
-  function formFor(which) { var t = st(); return which === 'pre' ? t.order.charAt(0) : t.order.charAt(1); }
-  function run(which) {
-    var form = formFor(which), items = FORMS[form], ans = [], i = 0, started = Date.now();
+  function run() {
+    var n = st().checks.length; if (n >= MAX_CHECKS) return;
+    var form = st().order.charAt(n) || 'ABCDE'.charAt(n), items = FORMS[form], ans = [], i = 0, started = Date.now();
     function q() {
       var it = items[i];
-      var m = H.openModal('<div class="ck-top"><span>Check-up</span><b>' + (i + 1) + ' / ' + items.length + '</b></div>' +
+      var m = H.openModal('<div class="ck-top"><span>Check-up ' + (n + 1) + '</span><b>' + (i + 1) + ' / ' + items.length + '</b></div>' +
         '<div class="ck-bar"><i style="width:' + (i / items.length * 100) + '%"></i></div>' +
         '<h2 class="ck-q">' + prompt(it) + '</h2><div class="ck-opts">' +
         it.opts.map(function (id, k) { return '<button class="ck-opt" data-k="' + k + '"><span class="fc-letter">' + 'ABCD'.charAt(k) + '</span><span>' + optHtml(it, id) + '</span></button>'; }).join('') +
@@ -139,15 +195,18 @@
       });
     }
     function done() {
-      var t = st(), score = ans.reduce(function (a, b) { return a + b; }, 0);
-      t[which] = { form: form, score: score, total: items.length, items: ans.join(''), at: Date.now(), secs: Math.round((Date.now() - started) / 1000) };
-      if (which === 'pre') t.rounds = 0;
+      var t = st(), score = ans.reduce(function (a, b) { return a + b; }, 0), prev = lastCheck(t), first = t.checks[0];
+      t.checks.push({ form: form, score: score, total: items.length, items: ans.join(''), at: Date.now(), secs: Math.round((Date.now() - started) / 1000) });
+      t.rounds = 0;
       H.save(); upload(true);
-      var html = '<div class="big-icon">' + H.ico('trophy') + '</div><h2>Check-up done!</h2>' +
-        (which === 'pre' ? '<p>You got <b class="ck-score">' + score + ' / ' + items.length + '</b></p><p>Now play, revise and come back for a second check-up in ' + POST_DAYS + ' days (or after ' + POST_ROUNDS + ' rounds) to see your improvement!</p>' :
-          '<p class="ck-compare"><span>Before<b>' + t.pre.score + '/' + t.pre.total + '</b></span>' + H.ico('arrow') + '<span>Now<b>' + score + '/' + items.length + '</b></span></p>' +
-          '<p>' + (score > t.pre.score ? 'You improved by ' + (score - t.pre.score) + ' mark' + (score - t.pre.score > 1 ? 's' : '') + '. Great work!' : score === t.pre.score ? 'Same score as before – keep revising your weak classes!' : 'Keep going – check your weak classes in My progress.') + '</p>') +
-        '<p class="small-note">You can see your progress any time under Ranks → My progress.</p>';
+      var more = t.checks.length < MAX_CHECKS;
+      var next = more ? '<p>Keep playing and revising – check-up ' + (t.checks.length + 1) + ' opens in ' + GAP_DAYS + ' days (or after ' + GAP_ROUNDS + ' rounds).</p>' : '<p>That was your <b>last check-up</b>. Thank you for taking part!</p>';
+      var html = '<div class="big-icon">' + H.ico('trophy') + '</div><h2>Check-up ' + t.checks.length + ' done!</h2>' +
+        (!prev ? '<p>You got <b class="ck-score">' + score + ' / ' + items.length + '</b></p>' :
+          '<p class="ck-compare"><span>Last time<b>' + prev.score + '/' + prev.total + '</b></span>' + H.ico('arrow') + '<span>Now<b>' + score + '/' + items.length + '</b></span></p>' +
+          '<p>' + (score > prev.score ? 'You improved by ' + (score - prev.score) + ' mark' + (score - prev.score > 1 ? 's' : '') + '. Great work!' : score === prev.score ? 'Same score as last time – keep revising your weak classes!' : 'Keep going – check your weak classes in My progress.') +
+          (t.checks.length > 2 ? ' (First check-up: ' + first.score + '/' + first.total + '.)' : '') + '</p>') +
+        next + '<p class="small-note">You can see your progress any time under Ranks → My progress.</p>';
       H.openModal(html, [{ label: 'OK' }, { label: 'My progress', cls: 'alt', onClick: function () { H.show('progress'); } }]);
       if (H.sfx.win) H.sfx.win();
     }
@@ -174,37 +233,73 @@
   }
   function docOf(t) {
     var s = H.load(), C = root.OrgoCloud;
-    return { v: 1, pid: t.pid, code: code(t.pid), cls: String((s.profile && s.profile.className) || '').slice(0, 10),
+    return { v: 2, pid: t.pid, code: code(t.pid), cls: String((s.profile && s.profile.className) || '').slice(0, 10),
       acct: !!(C && C.user && C.user()), order: t.order, prior: t.prior || 0, rounds: t.rounds || 0, firstAt: t.firstAt || 0,
-      pre: t.pre || null, post: t.post || null, stats: t.stats, updatedAt: Date.now() };
+      checks: t.checks, stats: t.stats, updatedAt: Date.now() };
   }
   function push() {
     if (upBusy || !H) return; var t = st();
-    if (!t.pre && !Object.keys(t.stats.src).length) return;   // nothing to send yet
+    if (!t.checks.length && !Object.keys(t.stats.src).length) return;   // nothing to send yet
     upBusy = true;
     studyAuth().then(function (u) { return sApp.firestore().collection('study').doc(u.uid).set(docOf(t)); })
       .then(function () { upBusy = false; }, function () { upBusy = false; });   // offline / not set up yet: it is sent next time
   }
 
+  /* ---------- small SVG graphs (results page + My progress) ---------- */
+  function esc(x) { return String(x).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function r1(v) { return Math.round(v * 10) / 10; }
+  /* line graph: pts = [{ label, v (0–100 or null), n (optional, shown under the label) }] */
+  function lineSvg(pts, title) {
+    var W = 320, L = 34, R = 300, T = 18, B = 128, X = function (i) { return pts.length < 2 ? (L + R) / 2 : L + (R - L) * i / (pts.length - 1); }, Y = function (v) { return B - (B - T) * v / 100; };
+    var g = '<svg class="st-graph" viewBox="0 0 ' + W + ' 170" role="img" aria-label="' + esc(title) + '">';
+    [0, 50, 100].forEach(function (v) { g += '<line class="g-grid" x1="' + L + '" x2="' + R + '" y1="' + Y(v) + '" y2="' + Y(v) + '"/><text class="g-ax" x="' + (L - 6) + '" y="' + (Y(v) + 4) + '" text-anchor="end">' + v + '%</text>'; });
+    var line = pts.map(function (p, i) { return p.v == null ? null : r1(X(i)) + ',' + r1(Y(p.v)); }).filter(Boolean);
+    if (line.length > 1) g += '<polyline class="g-line" points="' + line.join(' ') + '"/>';
+    pts.forEach(function (p, i) {
+      if (p.v != null) g += '<circle class="g-dot" cx="' + r1(X(i)) + '" cy="' + r1(Y(p.v)) + '" r="4.5"/><text class="g-val" x="' + r1(X(i)) + '" y="' + r1(Y(p.v) - 9) + '" text-anchor="middle">' + Math.round(p.v) + '%</text>';
+      g += '<text class="g-ax" x="' + r1(X(i)) + '" y="146" text-anchor="middle">' + esc(p.label) + '</text>';
+      if (p.n != null) g += '<text class="g-n" x="' + r1(X(i)) + '" y="161" text-anchor="middle">n=' + p.n + '</text>';
+    });
+    return g + '</svg>';
+  }
+  /* bar graph: items = [{ label, v (0–100), alt (true = lighter bar) }] */
+  function barSvg(items, title) {
+    var L = 34, R = 300, T = 18, B = 128, w = Math.min(70, (R - L) / items.length * 0.6), Y = function (v) { return B - (B - T) * v / 100; };
+    var g = '<svg class="st-graph" viewBox="0 0 320 152" role="img" aria-label="' + esc(title) + '">';
+    [0, 50, 100].forEach(function (v) { g += '<line class="g-grid" x1="' + L + '" x2="' + R + '" y1="' + Y(v) + '" y2="' + Y(v) + '"/><text class="g-ax" x="' + (L - 6) + '" y="' + (Y(v) + 4) + '" text-anchor="end">' + v + '%</text>'; });
+    items.forEach(function (it, i) {
+      var cx = L + (R - L) * (i + 0.5) / items.length;
+      g += '<rect class="' + (it.alt ? 'g-bar2' : 'g-bar') + '" x="' + r1(cx - w / 2) + '" y="' + r1(Y(it.v)) + '" width="' + r1(w) + '" height="' + r1(B - Y(it.v)) + '" rx="4"/>' +
+        '<text class="g-val" x="' + r1(cx) + '" y="' + r1(Y(it.v) - 6) + '" text-anchor="middle">' + Math.round(it.v) + '%</text><text class="g-ax" x="' + r1(cx) + '" y="146" text-anchor="middle">' + esc(it.label) + '</text>';
+    });
+    return g + '</svg>';
+  }
+  /* change graph (percentage points, can be negative): items = [{ label, v, n }] */
+  function gainSvg(items, title) {
+    var top = Math.max(10, Math.ceil(Math.max.apply(null, items.map(function (i) { return Math.abs(i.v); })) / 10) * 10), neg = items.some(function (i) { return i.v < 0; });
+    var L = 74, R = 268, Z = neg ? (L + R) / 2 : L, S = (R - Z) / top, rowH = 24, H0 = items.length * rowH + 10;
+    var g = '<svg class="st-graph" viewBox="0 0 320 ' + H0 + '" role="img" aria-label="' + esc(title) + '"><line class="g-grid" x1="' + Z + '" x2="' + Z + '" y1="2" y2="' + (H0 - 4) + '"/>';
+    items.forEach(function (it, i) {
+      var y = 6 + i * rowH, x1 = it.v >= 0 ? Z : Z + it.v * S, wd = Math.max(1, Math.abs(it.v) * S);
+      g += '<text class="g-ax" x="' + (L - 8) + '" y="' + (y + 13) + '" text-anchor="end">' + esc(it.label) + '</text>' +
+        '<rect class="' + (it.v < 0 ? 'g-bar2' : 'g-bar') + '" x="' + r1(x1) + '" y="' + y + '" width="' + r1(wd) + '" height="16" rx="3"/>' +
+        '<text class="g-val" x="' + r1(it.v >= 0 ? Z + wd + 5 : x1 - 5) + '" y="' + (y + 13) + '" text-anchor="' + (it.v >= 0 ? 'start' : 'end') + '">' + (it.v > 0 ? '+' : '') + Math.round(it.v) + (it.n != null ? ' (n=' + it.n + ')' : '') + '</text>';
+    });
+    return g + '</svg>';
+  }
+
   /* ---------- student page: My progress ---------- */
   function renderProgress(box) {
     var t = st(), html = '';
-    html += '<div class="card"><div class="card-head"><h3>' + H.ico('learn') + ' Check-up</h3></div>';
-    if (!t.pre) {
-      if (preDue(t)) html += '<p>Your first check-up is ready. It takes about 2 minutes.</p><div class="btns"><button class="btn" id="ck-start-pre">Start check-up</button></div>';
-      else {
-        var dl = Math.max(0, Math.ceil(((t.firstAt || Date.now()) + POST_DAYS * DAY - Date.now()) / DAY)), rl = Math.max(0, POST_ROUNDS - (t.prior || 0));
-        html += '<p class="small-note">Your first check-up opens in ' + dl + ' day' + (dl === 1 ? '' : 's') + ' or after ' + rl + ' more round' + (rl === 1 ? '' : 's') + ', whichever comes first.</p>';
-      }
-    }
+    html += '<div class="card"><div class="card-head"><h3>' + H.ico('learn') + ' Check-ups</h3></div>';
+    if (!t.checks.length) html += isDue(t) ? '<p>Your first check-up is ready. It takes about 2 minutes.</p><div class="btns"><button class="btn" id="ck-start">Start check-up</button></div>'
+      : '<p class="small-note">' + waitNote(t) + '</p>';
     else {
-      html += '<div class="ck-compare big"><span>Before<b>' + t.pre.score + '/' + t.pre.total + '</b><small>' + new Date(t.pre.at).toLocaleDateString() + '</small></span>' + H.ico('arrow') +
-        '<span>After<b>' + (t.post ? t.post.score + '/' + t.post.total : '–') + '</b><small>' + (t.post ? new Date(t.post.at).toLocaleDateString() : 'not yet') + '</small></span></div>';
-      if (!t.post) {
-        var daysLeft = Math.max(0, Math.ceil((t.pre.at + POST_DAYS * DAY - Date.now()) / DAY)), roundsLeft = Math.max(0, POST_ROUNDS - (t.rounds || 0));
-        html += postDue(t) ? '<div class="btns"><button class="btn" id="ck-start-post">Do the second check-up</button></div>'
-          : '<p class="small-note">Your second check-up opens in ' + daysLeft + ' day' + (daysLeft === 1 ? '' : 's') + ' or after ' + roundsLeft + ' more round' + (roundsLeft === 1 ? '' : 's') + ', whichever comes first.</p>';
-      }
+      html += '<p>' + t.checks.length + ' of ' + MAX_CHECKS + ' done.</p>';
+      if (t.checks.length > 1) html += lineSvg(t.checks.map(function (c, i) { return { label: '#' + (i + 1), v: c.score / c.total * 100 }; }), 'Your check-up scores');
+      html += '<div class="ck-list">' + t.checks.map(function (c, i) { return '<span>#' + (i + 1) + '<b>' + c.score + '/' + c.total + '</b><small>' + new Date(c.at).toLocaleDateString() + '</small></span>'; }).join('') + '</div>';
+      if (t.checks.length < MAX_CHECKS) html += isDue(t) ? '<div class="btns"><button class="btn" id="ck-start">Do check-up ' + (t.checks.length + 1) + '</button></div>' : '<p class="small-note">' + waitNote(t) + '</p>';
+      else html += '<p class="small-note">All ' + MAX_CHECKS + ' check-ups done – thank you!</p>';
     }
     html += '</div>';
     var cls = Object.keys(t.stats.cls).map(function (k) { var v = t.stats.cls[k]; return { id: k, r: v[0], n: v[1], p: v[0] / v[1] }; })
@@ -225,8 +320,7 @@
     if (isAdmin()) html += '<div class="card admin-card"><div class="card-head"><h3>' + H.ico('lock') + ' Research results</h3></div><p>Results of every student, for the report.</p><div class="btns"><button class="btn" id="study-admin">Open research results</button></div></div>';
     box.innerHTML = html;
     var b;
-    if ((b = box.querySelector('#ck-start-pre'))) b.addEventListener('click', function () { intro('pre'); });
-    if ((b = box.querySelector('#ck-start-post'))) b.addEventListener('click', function () { intro('post'); });
+    if ((b = box.querySelector('#ck-start'))) b.addEventListener('click', function () { intro(); });
     if ((b = box.querySelector('#study-admin'))) b.addEventListener('click', function () { renderAdmin(box); });
   }
 
@@ -261,32 +355,39 @@
   function latest(docs) {   // one record per player (pid): the newest
     var by = {};
     docs.forEach(function (d) { if (d && d.pid && (!by[d.pid] || (d.updatedAt || 0) > (by[d.pid].updatedAt || 0))) by[d.pid] = d; });
-    return Object.keys(by).map(function (k) { return by[k]; });
+    return Object.keys(by).map(function (k) { return upgrade(JSON.parse(JSON.stringify(by[k]))); });
   }
+  function per(c) { return c.score / c.total * 100; }
   function analyse(docs) {
-    var P = latest(docs), pre = P.filter(function (d) { return d.pre; }), both = P.filter(function (d) { return d.pre && d.post; });
-    function stats(list) {
-      var a = list.map(function (d) { return d.pre.score / d.pre.total * 100; }), b = list.map(function (d) { return d.post.score / d.post.total * 100; });
+    var P = latest(docs), one = P.filter(function (d) { return d.checks.length; }), two = P.filter(function (d) { return d.checks.length > 1; });
+    function stats(list) {   // first check-up vs each player's latest check-up (paired)
+      var a = list.map(function (d) { return per(d.checks[0]); }), b = list.map(function (d) { return per(d.checks[d.checks.length - 1]); });
       var diff = list.map(function (d, i) { return b[i] - a[i]; }), md = mean(diff), sdd = sd(diff), n = list.length;
       var t = n > 1 && sdd > 0 ? md / (sdd / Math.sqrt(n)) : NaN;
       return { n: n, pre: mean(a), preSd: sd(a), post: mean(b), postSd: sd(b), gain: md, gainSd: sdd, t: t, df: n - 1, p: isFinite(t) ? pT(t, n - 1) : NaN, d: sdd > 0 ? md / sdd : NaN,
         up: diff.filter(function (x) { return x > 0; }).length, same: diff.filter(function (x) { return x === 0; }).length, down: diff.filter(function (x) { return x < 0; }).length };
     }
-    var R = { players: P.length, pre: pre.length, both: both.length, all: stats(both),
-      fresh: stats(both.filter(function (d) { return !d.prior && !(d.stats && d.stats.beforePre); })), order: {}, cls: {}, items: { A: [], B: [] }, chem: {}, play: { src: {}, cls: {}, wk: {} } };
-    ['AB', 'BA'].forEach(function (o) { R.order[o] = stats(both.filter(function (d) { return d.order === o; })); });
-    var classes = {}; both.forEach(function (d) { (classes[d.cls || '?'] = classes[d.cls || '?'] || []).push(d); });
+    var R = { players: P.length, one: one.length, two: two.length, all: stats(two), byN: [], start: {}, cls: {}, forms: {}, chem: {}, play: { src: {}, cls: {}, wk: {} } };
+    for (var k = 0; k < MAX_CHECKS; k++) {
+      var at = one.filter(function (d) { return d.checks[k]; }).map(function (d) { return per(d.checks[k]); });
+      R.byN.push({ n: at.length, v: at.length ? mean(at) : null });
+    }
+    'ABCDE'.split('').forEach(function (f) {
+      R.start[f] = stats(two.filter(function (d) { return d.checks[0].form === f; }));
+      R.forms[f] = { n: 0, sum: 0, items: FORMS[f].map(function () { return [0, 0]; }) };
+    });
+    var classes = {}; two.forEach(function (d) { (classes[d.cls || '?'] = classes[d.cls || '?'] || []).push(d); });
     Object.keys(classes).sort().forEach(function (c) { R.cls[c] = stats(classes[c]); });
-    ['A', 'B'].forEach(function (f) {
-      FORMS[f].forEach(function (it, i) {
-        var asPre = pre.filter(function (d) { return d.pre.form === f; }), asPost = P.filter(function (d) { return d.post && d.post.form === f; });
-        var r1 = asPre.filter(function (d) { return d.pre.items.charAt(i) === '1'; }).length, r2 = asPost.filter(function (d) { return d.post.items.charAt(i) === '1'; }).length;
-        R.items[f].push({ it: it, preN: asPre.length, preP: pct(r1, asPre.length), postN: asPost.length, postP: pct(r2, asPost.length) });
+    one.forEach(function (d) {
+      d.checks.forEach(function (c) {
+        var F = R.forms[c.form]; if (!F) return;
+        F.n++; F.sum += per(c);
+        String(c.items || '').split('').forEach(function (x, i) { if (F.items[i]) { F.items[i][1]++; if (x === '1') F.items[i][0]++; } });
       });
     });
-    both.forEach(function (d) {   // check-up answers per class of compound (the class each question is about)
-      ['pre', 'post'].forEach(function (w) {
-        FORMS[d[w].form].forEach(function (it, i) { var c = R.chem[it.s] = R.chem[it.s] || { pre: [0, 0], post: [0, 0] }; c[w][1]++; if (d[w].items.charAt(i) === '1') c[w][0]++; });
+    two.forEach(function (d) {   // first vs latest check-up answers per class of compound (the class each question is about)
+      [['first', d.checks[0]], ['last', d.checks[d.checks.length - 1]]].forEach(function (w) {
+        (FORMS[w[1].form] || []).forEach(function (it, i) { var c = R.chem[it.s] = R.chem[it.s] || { first: [0, 0], last: [0, 0] }; c[w[0]][1]++; if (String(w[1].items).charAt(i) === '1') c[w[0]][0]++; });
       });
     });
     P.forEach(function (d) {
@@ -306,38 +407,46 @@
     C.studyAll().then(function (docs) {
       var R = analyse(docs), A = R.all, html = '';
       html += '<div class="card"><div class="card-head"><h3>Research results</h3><button class="btn small alt" id="study-back">Back</button></div>' +
-        '<div class="kpis"><div><b>' + R.players + '</b><small>players</small></div><div><b>' + R.pre + '</b><small>did check-up 1</small></div><div><b>' + R.both + '</b><small>did both</small></div></div>' +
+        '<div class="kpis"><div><b>' + R.players + '</b><small>players</small></div><div><b>' + R.one + '</b><small>did check-up 1</small></div><div><b>' + R.two + '</b><small>did 2 or more</small></div></div>' +
         '<div class="btns"><button class="btn" id="study-csv">' + H.ico('download') + ' Download CSV</button></div>' +
-        '<p class="small-note">Data is anonymous (codes like S-K7P2Q). Numbers below use only players who did both check-ups.</p></div>';
-      html += '<div class="card"><div class="card-head"><h3>Check-up scores: before vs after</h3></div>';
+        '<p class="small-note">Data is anonymous (codes like S-K7P2Q). Each player gets up to ' + MAX_CHECKS + ' check-ups: the first ' + GAP_DAYS + ' days (or ' + GAP_ROUNDS + ' rounds) after starting, then every ' + GAP_DAYS + ' days (or ' + GAP_ROUNDS + ' rounds).</p></div>';
+      html += '<div class="card"><div class="card-head"><h3>Average score at each check-up</h3></div>';
+      if (R.one) html += lineSvg(R.byN.map(function (b, i) { return { label: '#' + (i + 1), v: b.v, n: b.n }; }), 'Average score at each check-up') +
+        '<p class="small-note">#1–#5 = check-up 1–5. Each point is the average of everyone who has done that check-up (n = number of players). Later check-ups have fewer players until everyone catches up.</p>';
+      else html += '<p>No one has done a check-up yet.</p>';
+      html += '</div>';
+      html += '<div class="card"><div class="card-head"><h3>First vs latest check-up</h3></div>';
       if (A.n) {
-        html += '<div class="ck-compare big"><span>Before<b>' + fix(A.pre) + '%</b><small>SD ' + fix(A.preSd) + '</small></span>' + H.ico('arrow') + '<span>After<b>' + fix(A.post) + '%</b><small>SD ' + fix(A.postSd) + '</small></span></div>' +
+        html += barSvg([{ label: 'First check-up', v: A.pre, alt: true }, { label: 'Latest check-up', v: A.post }], 'First vs latest check-up') +
           '<p>Average change: <b>' + (A.gain > 0 ? '+' : '') + fix(A.gain) + ' percentage points</b> (n = ' + A.n + '). Improved: ' + A.up + ' · same: ' + A.same + ' · lower: ' + A.down + '.</p>' +
           '<p class="small-note">Paired t-test: t(' + A.df + ') = ' + fix(A.t, 2) + ', p ' + (A.p < 0.001 ? '< 0.001' : '= ' + fix(A.p, 3)) + ' · effect size d<sub>z</sub> = ' + fix(A.d, 2) +
-          (A.n < 10 ? ' · fewer than 10 students, so treat this as a rough guide.' : '') + '</p>';
-        html += '<table class="st-table"><tr><th>Group</th><th>n</th><th>Before</th><th>After</th><th>Change</th></tr>' + statRow('Everyone', A) +
-          (R.fresh.n ? statRow('New players only', R.fresh) : '') + (R.order.AB.n ? statRow('Form A then B', R.order.AB) : '') + (R.order.BA.n ? statRow('Form B then A', R.order.BA) : '') + '</table>' +
-          '<p class="small-note">"New players only" = did the first check-up before playing any round. If both form orders show a similar change, the two forms are equally hard.</p>';
-      } else html += '<p>No one has done both check-ups yet. The second check-up opens ' + POST_DAYS + ' days (or ' + POST_ROUNDS + ' rounds) after the first.</p>';
+          ' · first: SD ' + fix(A.preSd) + ', latest: SD ' + fix(A.postSd) + (A.n < 10 ? ' · fewer than 10 students, so treat this as a rough guide.' : '') + '</p>';
+        html += '<table class="st-table"><tr><th>Group</th><th>n</th><th>First</th><th>Latest</th><th>Change</th></tr>' + statRow('Everyone', A) +
+          'ABCDE'.split('').filter(function (f) { return R.start[f].n; }).map(function (f) { return statRow('Started with set ' + f, R.start[f]); }).join('') + '</table>' +
+          '<p class="small-note">Only players with 2 or more check-ups. If every starting set shows a similar change, the sets are equally hard.</p>';
+      } else html += '<p>No one has done 2 check-ups yet. Check-up 2 opens ' + GAP_DAYS + ' days (or ' + GAP_ROUNDS + ' rounds) after check-up 1.</p>';
       html += '</div>';
       var cl = Object.keys(R.cls);
-      if (cl.length) html += '<div class="card"><div class="card-head"><h3>By class</h3></div><table class="st-table"><tr><th>Class</th><th>n</th><th>Before</th><th>After</th><th>Change</th></tr>' +
-        cl.map(function (c) { return statRow(c, R.cls[c]); }).join('') + '</table></div>';
+      if (cl.length) html += '<div class="card"><div class="card-head"><h3>Improvement by class</h3></div>' +
+        gainSvg(cl.map(function (c) { return { label: c, v: R.cls[c].gain, n: R.cls[c].n }; }), 'Improvement by class, percentage points') +
+        '<table class="st-table"><tr><th>Class</th><th>n</th><th>First</th><th>Latest</th><th>Change</th></tr>' + cl.map(function (c) { return statRow(c, R.cls[c]); }).join('') + '</table>' +
+        '<p class="small-note">Change = latest check-up minus first check-up, in percentage points.</p></div>';
       var chem = Object.keys(R.chem);
-      if (chem.length) html += '<div class="card"><div class="card-head"><h3>Check-up by class of compound</h3></div><table class="st-table"><tr><th>Class of compound</th><th>Before</th><th>After</th></tr>' +
-        chem.map(function (c) { var v = R.chem[c]; return '<tr><td>' + BY[c].name + '</td><td>' + pct(v.pre[0], v.pre[1]) + '%</td><td>' + pct(v.post[0], v.post[1]) + '%</td></tr>'; }).join('') + '</table></div>';
+      if (chem.length) html += '<div class="card"><div class="card-head"><h3>Check-up by class of compound</h3></div><table class="st-table"><tr><th>Class of compound</th><th>First</th><th>Latest</th></tr>' +
+        chem.map(function (c) { var v = R.chem[c]; return '<tr><td>' + BY[c].name + '</td><td>' + (v.first[1] ? pct(v.first[0], v.first[1]) + '%' : '–') + '</td><td>' + (v.last[1] ? pct(v.last[0], v.last[1]) + '%' : '–') + '</td></tr>'; }).join('') + '</table></div>';
       var wk = Object.keys(R.play.wk).sort(function (a, b) { return a - b; });
-      if (wk.length) html += '<div class="card"><div class="card-head"><h3>Gameplay accuracy by week</h3></div><table class="st-table"><tr><th>Week</th><th>Answers</th><th>Accuracy</th></tr>' +
-        wk.map(function (w) { var v = R.play.wk[w]; return '<tr><td>' + (+w + 1) + '</td><td>' + v[1] + '</td><td>' + pct(v[0], v[1]) + '%</td></tr>'; }).join('') + '</table>' +
-        '<p class="small-note">Week 1 starts at each player\'s first check-up. ? blocks, Quiz me, Draw It! and Orgo-Snap! answers.</p></div>';
+      if (wk.length) html += '<div class="card"><div class="card-head"><h3>Gameplay accuracy by week</h3></div>' +
+        lineSvg(wk.map(function (w) { var v = R.play.wk[w]; return { label: 'W' + (+w + 1), v: v[0] / v[1] * 100, n: v[1] }; }), 'Gameplay accuracy by week') +
+        '<p class="small-note">Week 1 starts at each player\'s first check-up (or when they started, before it). n = answers that week: ? blocks, Quiz me, Draw It! and Orgo-Snap!</p></div>';
       var pc = Object.keys(R.play.cls).sort(function (a, b) { return R.play.cls[a][0] / R.play.cls[a][1] - R.play.cls[b][0] / R.play.cls[b][1]; });
       if (pc.length) html += '<div class="card"><div class="card-head"><h3>Gameplay accuracy by class of compound</h3></div><table class="st-table"><tr><th>Class of compound</th><th>Answers</th><th>Accuracy</th></tr>' +
         pc.map(function (c) { var v = R.play.cls[c]; return '<tr><td>' + BY[c].name + '</td><td>' + v[1] + '</td><td>' + pct(v[0], v[1]) + '%</td></tr>'; }).join('') + '</table><p class="small-note">Hardest first.</p></div>';
-      html += '<div class="card"><div class="card-head"><h3>Check-up questions</h3></div><table class="st-table"><tr><th>#</th><th>Form A</th><th>Right</th><th>Form B</th><th>Right</th></tr>' +
-        FORMS.A.map(function (it, i) { var a = R.items.A[i], b = R.items.B[i];
-          return '<tr><td>' + (i + 1) + '</td><td>' + BY[it.s].name + '<small>' + KIND_LABEL[it.k] + '</small></td><td>' + (a.preN + a.postN ? pct(a.preN * (a.preP || 0) / 100 + a.postN * (a.postP || 0) / 100, a.preN + a.postN) + '%' : '–') +
-            '</td><td>' + BY[FORMS.B[i].s].name + '<small>' + KIND_LABEL[FORMS.B[i].k] + '</small></td><td>' + (b.preN + b.postN ? pct(b.preN * (b.preP || 0) / 100 + b.postN * (b.postP || 0) / 100, b.preN + b.postN) + '%' : '–') + '</td></tr>'; }).join('') +
-        '</table><p class="small-note">Each pair of questions (same row) is the same kind of question, so the two forms should be about equally hard.</p></div>';
+      var FS = 'ABCDE'.split('');
+      html += '<div class="card"><div class="card-head"><h3>Check-up question sets</h3></div><table class="st-table"><tr><th>Set</th><th>Times done</th><th>Average</th></tr>' +
+        FS.map(function (f) { var F = R.forms[f]; return '<tr><td>' + f + '</td><td>' + F.n + '</td><td>' + (F.n ? fix(F.sum / F.n) + '%' : '–') + '</td></tr>'; }).join('') + '</table>' +
+        '<div class="st-scroll"><table class="st-table"><tr><th>#</th><th>Kind of question</th>' + FS.map(function (f) { return '<th>' + f + '</th>'; }).join('') + '</tr>' +
+        FORMS.A.map(function (it, i) { return '<tr><td>' + (i + 1) + '</td><td>' + KIND_LABEL[it.k] + '</td>' + FS.map(function (f) { var v = R.forms[f].items[i]; return '<td>' + (v[1] ? pct(v[0], v[1]) + '%' : '–') + '<small>' + BY[FORMS[f][i].s].name + '</small></td>'; }).join('') + '</tr>'; }).join('') +
+        '</table></div><p class="small-note">% right for each question (scroll sideways to see all 5 sets). Every row is the same kind of question in all 5 sets, so the sets should be about equally hard.</p></div>';
       box.innerHTML = html;
       box.querySelector('#study-back').addEventListener('click', function () { renderProgress(box); });
       box.querySelector('#study-csv').addEventListener('click', function () { download(R.list); });
@@ -347,22 +456,21 @@
   }
   function csvCell(v) { v = v == null ? '' : String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
   function toCsv(list) {
-    var head = ['code', 'class', 'signed_in', 'rounds_before_checkup1', 'answers_before_checkup1', 'form_order', 'checkup1_form', 'checkup1_score', 'checkup1_total', 'checkup1_percent', 'checkup1_date', 'checkup1_seconds', 'checkup1_answers',
-      'checkup2_form', 'checkup2_score', 'checkup2_total', 'checkup2_percent', 'checkup2_date', 'checkup2_seconds', 'checkup2_answers', 'days_between', 'rounds_between', 'change_points',
-      'play_answers', 'play_accuracy', 'q_accuracy', 'quizme_accuracy', 'drawit_accuracy', 'orgosnap_accuracy'];
+    var head = ['code', 'class', 'signed_in', 'rounds_before_checkup1', 'answers_before_checkup1', 'set_order', 'checkups_done'];
+    for (var k = 1; k <= MAX_CHECKS; k++) ['set', 'score', 'total', 'percent', 'date', 'seconds', 'answers'].forEach(function (x) { head.push('checkup' + k + '_' + x); });
+    head.push('days_first_to_latest', 'change_first_to_latest_points', 'play_answers', 'play_accuracy', 'q_accuracy', 'quizme_accuracy', 'drawit_accuracy', 'orgosnap_accuracy');
     for (var w = 1; w <= 8; w++) head.push('week' + w + '_accuracy');
     var rows = [head];
     list.forEach(function (d) {
-      var s = d.stats || { src: {}, cls: {}, wk: {} }, tot = [0, 0];
+      d = upgrade(JSON.parse(JSON.stringify(d)));
+      var s = d.stats || { src: {}, cls: {}, wk: {} }, tot = [0, 0], ch = d.checks, a = ch[0], b = ch[ch.length - 1];
       Object.keys(s.src || {}).forEach(function (k) { tot[0] += s.src[k][0]; tot[1] += s.src[k][1]; });
       function acc(v) { return v && v[1] ? Math.round(v[0] / v[1] * 1000) / 10 : ''; }
       function day(t) { return t ? new Date(t).toISOString().slice(0, 10) : ''; }
-      var a = d.pre, b = d.post;
-      var row = [d.code, d.cls, d.acct ? 'yes' : 'no', d.prior || 0, s.beforePre || 0, d.order,
-        a ? a.form : '', a ? a.score : '', a ? a.total : '', a ? Math.round(a.score / a.total * 1000) / 10 : '', a ? day(a.at) : '', a ? a.secs : '', a ? "'" + a.items : '',
-        b ? b.form : '', b ? b.score : '', b ? b.total : '', b ? Math.round(b.score / b.total * 1000) / 10 : '', b ? day(b.at) : '', b ? b.secs : '', b ? "'" + b.items : '',
-        a && b ? Math.round((b.at - a.at) / DAY * 10) / 10 : '', b ? d.rounds : '', a && b ? Math.round((b.score / b.total - a.score / a.total) * 1000) / 10 : '',
-        tot[1], acc(tot), acc((s.src || {}).q), acc((s.src || {}).fc), acc((s.src || {}).draw), acc((s.src || {}).snap)];
+      var row = [d.code, d.cls, d.acct ? 'yes' : 'no', d.prior || 0, s.beforePre || 0, d.order, ch.length];
+      for (var k = 0; k < MAX_CHECKS; k++) { var c = ch[k]; row.push(c ? c.form : '', c ? c.score : '', c ? c.total : '', c ? Math.round(per(c) * 10) / 10 : '', c ? day(c.at) : '', c ? c.secs : '', c ? "'" + c.items : ''); }
+      row.push(ch.length > 1 ? Math.round((b.at - a.at) / DAY * 10) / 10 : '', ch.length > 1 ? Math.round((per(b) - per(a)) * 10) / 10 : '',
+        tot[1], acc(tot), acc((s.src || {}).q), acc((s.src || {}).fc), acc((s.src || {}).draw), acc((s.src || {}).snap));
       for (var w = 0; w < 8; w++) row.push(acc((s.wk || {})[String(w)]));
       rows.push(row);
     });
@@ -374,13 +482,16 @@
     document.body.appendChild(a); a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   }
 
-  /* merge two copies of store.study (phone + cloud save of a signed-in player) */
+  /* merge two copies of store.study (phone + cloud save of a signed-in player): keep the copy with more check-ups */
   function merge(a, b) {
     if (!a) return b; if (!b) return a;
-    var m = a.pre && b.pre ? (a.pre.at <= b.pre.at ? a : b) : a.pre ? a : b.pre ? b : ((a.firstAt || 0) <= (b.firstAt || 0) ? a : b);
-    var o = m === a ? b : a, r = JSON.parse(JSON.stringify(m));
-    if (!r.post && o.post && o.pre && r.pre && o.pre.at === r.pre.at) r.post = o.post;
-    r.rounds = Math.max(m.rounds || 0, o.pre && m.pre && o.pre.at === m.pre.at ? o.rounds || 0 : 0);
+    a = upgrade(JSON.parse(JSON.stringify(a))); b = upgrade(JSON.parse(JSON.stringify(b)));
+    var m = a.checks.length !== b.checks.length ? (a.checks.length > b.checks.length ? a : b)
+      : a.checks.length ? (a.checks[0].at <= b.checks[0].at ? a : b) : ((a.firstAt || 0) <= (b.firstAt || 0) ? a : b);
+    var o = m === a ? b : a, r = m;
+    var la = lastCheck(r), lo = lastCheck(o);
+    if (la && lo && la.at === lo.at) r.rounds = Math.max(r.rounds || 0, o.rounds || 0);
+    if (!r.checks.length && !o.checks.length) r.prior = Math.max(r.prior || 0, o.prior || 0);
     var cnt = function (x) { var n = 0, s = (x && x.stats && x.stats.src) || {}; Object.keys(s).forEach(function (k) { n += s[k][1]; }); return n; };
     if (cnt(o) > cnt(r)) r.stats = JSON.parse(JSON.stringify(o.stats));
     return r;
@@ -388,6 +499,6 @@
 
   root.OrgoStudy = {
     init: function (helpers) { H = helpers; }, record: record, roundDone: roundDone, maybeAsk: maybeAsk, renderProgress: renderProgress,
-    merge: merge, FORMS: FORMS, analyse: analyse, toCsv: toCsv, pT: pT, ADMINS: ADMINS, push: push
+    merge: merge, FORMS: FORMS, analyse: analyse, toCsv: toCsv, pT: pT, ADMINS: ADMINS, push: push, MAX_CHECKS: MAX_CHECKS
   };
 })(window);

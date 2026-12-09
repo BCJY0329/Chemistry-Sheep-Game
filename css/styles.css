@@ -996,3 +996,20 @@ body[data-screen="snap"] .home-fab, body[data-screen="draw"] .home-fab { display
 .st-table td small { display: block; opacity: .65; font-size: .78em; }
 .admin-card { border: 2px dashed var(--gold, #D8B65D); }
 .tut-row:has(> .tcard:nth-child(4)) { display: grid; grid-template-columns: repeat(2, 96px); justify-content: center; }
+
+/* ---------- study graphs (results page + My progress) ---------- */
+.st-graph { display: block; width: 100%; max-width: 520px; height: auto; margin: 6px auto 8px; font-family: var(--ui-font); }
+.st-graph .g-grid { stroke: var(--line, #CBD8C4); stroke-width: 1; }
+.st-graph .g-ax { fill: var(--muted, #5E6E62); font-size: 10.5px; font-weight: 700; }
+.st-graph .g-n { fill: var(--muted, #5E6E62); font-size: 9.5px; }
+.st-graph .g-val { fill: var(--ink, #1E3229); font-size: 11px; font-weight: 800; }
+.st-graph .g-line { fill: none; stroke: var(--forest, #1F4035); stroke-width: 2.5; stroke-linejoin: round; }
+.st-graph .g-dot { fill: var(--gold, #D8B65D); stroke: var(--forest, #1F4035); stroke-width: 2; }
+.st-graph .g-bar { fill: var(--forest, #1F4035); }
+.st-graph .g-bar2 { fill: var(--sage-dk, #8DAA88); }
+.ck-list { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin: 6px 0; }
+.ck-list span { display: flex; flex-direction: column; align-items: center; min-width: 58px; padding: 6px 8px; border-radius: 10px; background: var(--mint-lt, #ECF4EC); font-weight: 800; font-size: .8rem; color: var(--botanical, #294C3C); }
+.ck-list b { font: 1.2rem var(--pixel-font, sans-serif); color: var(--forest, #1F4035); }
+.ck-list small { font-weight: 700; opacity: .7; font-size: .7rem; }
+.st-scroll { overflow-x: auto; max-width: 100%; }
+#progress-body { grid-template-columns: minmax(0, 1fr); }
