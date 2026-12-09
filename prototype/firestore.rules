@@ -21,6 +21,26 @@ service cloud.firestore {
         || (resource.data.status == 'waiting' && request.resource.data.p2.uid == request.auth.uid));
       allow delete: if false;
     }
+    // Study ("is the app useful?" report): one ANONYMOUS record per player (anonymous sign-in, no name or email).
+    // Each player writes only their own record. Only the research accounts below can read everyone's records.
+    // >>> Put your Gmail address here (the same as ADMINS in js/study.js). <<<
+    match /study/{id} {
+      function admin() {
+        return request.auth != null && request.auth.token.email_verified == true
+          && request.auth.token.email in ['YOUR_EMAIL@gmail.com'];
+      }
+      function okStudy(d) {
+        return d.keys().hasOnly(['v', 'pid', 'code', 'cls', 'acct', 'order', 'prior', 'rounds', 'firstAt', 'pre', 'post', 'stats', 'updatedAt'])
+          && d.pid is string && d.pid.size() <= 40 && d.code is string && d.code.size() <= 12
+          && d.cls is string && d.cls.size() <= 10 && d.order in ['AB', 'BA']
+          && d.prior is int && d.rounds is int && d.stats is map
+          && (d.pre == null || (d.pre is map && d.pre.score is int && d.pre.score >= 0 && d.pre.score <= 10 && d.pre.form in ['A', 'B']))
+          && (d.post == null || (d.post is map && d.post.score is int && d.post.score >= 0 && d.post.score <= 10 && d.post.form in ['A', 'B']));
+      }
+      allow read: if (request.auth != null && request.auth.uid == id) || admin();
+      allow create, update: if request.auth != null && request.auth.uid == id && okStudy(request.resource.data);
+      allow delete: if false;
+    }
     // Online rankings: anyone can read; each player only writes their own record, one finished round at a time.
     match /ranks/{id} {
       function ok(d) {

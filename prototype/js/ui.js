@@ -39,6 +39,8 @@
   function svgI(d, sw) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (sw || 2.2) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; }
   var ICON = {
     back: svgI('<path d="M15 5l-7 7 7 7"/>'), pause: svgI('<path d="M9 5v14M15 5v14"/>'),
+    arrow: svgI('<path d="M5 12h14M13 6l6 6-6 6"/>'), target: svgI('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".6"/>'),
+    chart: svgI('<path d="M4 20V4M4 20h16"/><path d="M8 16v-5M12 16V8M16 16v-3"/>'), download: svgI('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'),
     undo: svgI('<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>'),
     hint: svgI('<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>'),
     shuffle: svgI('<path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>'),
@@ -133,7 +135,9 @@
   /* ---------------- Account & cloud save ----------------
      Only progress is synced (never sound, weather location or other device settings).
      Merging keeps the best of both copies, so playing offline on two devices loses nothing important. */
-  var PL = window.Plush, C = window.OrgoCloud, SYNC_KEYS = ['wins', 'best', 'history', 'xp', 'streak', 'daily', 'mastery', 'snap', 'battle', 'bank'];
+  var PL = window.Plush, C = window.OrgoCloud, SYNC_KEYS = ['wins', 'best', 'history', 'xp', 'streak', 'daily', 'mastery', 'snap', 'battle', 'bank', 'study'];
+  var studyReady = false, STUDY = window.OrgoStudy;   // check-ups and answer records for the "is the app useful?" report (js/study.js)
+  function studyRec(src, sid, ok) { try { if (STUDY) STUDY.record(src, sid, ok); } catch (e) { /* never break the game */ } }
   function progressOf(s) { var o = {}; SYNC_KEYS.forEach(function (k) { o[k] = s[k]; }); return JSON.parse(JSON.stringify(o)); }
   function mergeProgress(a, b) {
     if (!b) return a; if (!a) return b;
@@ -160,6 +164,7 @@
     function maxMap(x, y) { var r = {}; Object.keys(Object.assign({}, x, y)).forEach(function (k) { r[k] = Math.max((x || {})[k] || 0, (y || {})[k] || 0); }); return r; }
     m.bank = { powerSpent: Math.max(ka.powerSpent != null ? ka.powerSpent : Lab.legacyPowerSpent(ka), kb.powerSpent != null ? kb.powerSpent : Lab.legacyPowerSpent(kb)), earned: Math.max(ka.earned || 0, kb.earned || 0), fix: maxMap(ka.fix, kb.fix), deco: maxMap(ka.deco, kb.deco), up: maxMap(ka.up, kb.up), buys: maxMap(ka.buys, kb.buys), used: maxMap(ka.used, kb.used) };
     capPowers(m.bank);
+    if (STUDY && (a.study || b.study)) m.study = STUDY.merge(a.study, b.study);
     m.mastery = {}; Object.keys(Object.assign({}, a.mastery, b.mastery)).forEach(function (k) { m.mastery[k] = Math.max((a.mastery || {})[k] || 0, (b.mastery || {})[k] || 0); });
     return m;
   }
@@ -493,13 +498,14 @@
     setTimeout(musicUpdate, 0);   // the right track for this page / round
     current = name;
     document.body.classList.toggle('in-game', name === 'game');
-    document.querySelectorAll('#tabbar [data-go]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-go') === (name === 'snap' || name === 'draw' || name === 'lab' ? 'home' : name)); });
+    document.querySelectorAll('#tabbar [data-go]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-go') === (name === 'snap' || name === 'draw' || name === 'lab' ? 'home' : name === 'progress' ? 'records' : name)); });
     var sc = $('#screen-' + name + ' .scroll'); if (sc) sc.scrollTop = 0;
     window.scrollTo(0, 0);
     if (name === 'home') renderHome();
     if (name === 'notes') renderNotes();
     if (name === 'tutorial') renderTutorial();
     if (name === 'records') renderRecords();
+    if (name === 'progress' && STUDY) STUDY.renderProgress($('#progress-body'));
     if (name === 'battle' && !BT) renderBattleLobby();
     if (name === 'lab') renderLab();
     if (name === 'snap') openSnap();
@@ -534,6 +540,7 @@
 
   /* ---------------- Home ---------------- */
   function renderHome() {
+    if (STUDY && studyReady) setTimeout(function () { STUDY.maybeAsk(); }, 700);   // the check-up pop-up (when it is due)
     var s = load(), r = rankInfo(s.xp), days = streakNow();
     var pct = r.next ? Math.round((s.xp - r.from) / (r.next - r.from) * 100) : 100;
     var who = C && C.user() ? firstName() : '';
@@ -735,6 +742,10 @@
       else reward = right + ' of ' + it.groups.length + ' right';
     } else reward = right + ' of ' + it.groups.length + ' right – check the circled groups';
     st.done++; st.points += points; load().xp += points; save();
+    var SNAP_CLASS = { hydroxyl: 'alcohol' };
+    sel.concat(it.groups).filter(function (g, i, a) { return a.indexOf(g) === i; }).forEach(function (g) {
+      studyRec('snap', SNAP_CLASS[g] || g, sel.indexOf(g) >= 0 && it.groups.indexOf(g) >= 0);
+    });
     snap.result = { points: points, reward: reward }; snap.stage = 'result';
     if (perfect) sfx.win(); else if (right) sfx.match(); else sfx.bad();
     renderSnap();
@@ -753,7 +764,7 @@
   function loadDrawBank() {   // the question bank (with its pictures) is only downloaded when Draw It! is opened
     if (DQ.length) return Promise.resolve();
     if (!dqLoading) dqLoading = new Promise(function (res, rej) {
-      var sc = document.createElement('script'); sc.src = 'js/drawq.js?v=p24';
+      var sc = document.createElement('script'); sc.src = 'js/drawq.js?v=p25';
       sc.onload = function () { DQ = window.DRAWQ.qs; DW.setBank(window.DRAWQ); res(); };
       sc.onerror = function () { dqLoading = null; sc.remove(); rej(new Error('bank')); };
       document.head.appendChild(sc);
@@ -997,6 +1008,8 @@
     function finish(res) {
       draw.res = res; draw.stage = 'result';
       if (res.result !== 'unclear') {
+        var dsid = null; try { dsid = (DW.info(want.smi).series || [])[0] || null; } catch (e) { /* class unknown */ }
+        studyRec('draw', dsid, res.result === 'right');
         draw.tries++;
         var st = drawStore();
         if (res.result === 'right') {
@@ -1148,6 +1161,7 @@
     if (won) { b.wins++; b.points += BATTLE_WIN_PTS; load().xp += BATTLE_WIN_PTS; } else b.losses++;
     var bCoins = earnCoins(G ? G.score : 0, 'battle');
     if (won && mine && !mine.lost && !mine.oppLeft && G && G.status === 'won') queueRank('battle', G.score, mine.time, G.picks || 0, G.setsCleared * G.types.length);
+    if (STUDY) setTimeout(function () { STUDY.roundDone(); }, 0);
     var s = load(); s.history.push({ mode: 'battle', won: won, time: Math.round(mine ? mine.time : elapsed()), score: G ? G.score : 0, date: Date.now() });
     if (s.history.length > 50) s.history = s.history.slice(-50);
     save();
@@ -1615,7 +1629,7 @@
   function loadFlashPics() {
     if (window.FLASHPICS) return Promise.resolve();
     if (!FC.picsLoading) FC.picsLoading = new Promise(function (res, rej) {
-      var sc = document.createElement('script'); sc.src = 'js/flashpics.js?v=p24';
+      var sc = document.createElement('script'); sc.src = 'js/flashpics.js?v=p25';
       sc.onload = function () { res(); }; sc.onerror = function () { FC.picsLoading = null; sc.remove(); rej(); };
       document.head.appendChild(sc);
     });
@@ -1768,6 +1782,7 @@
         b.addEventListener('click', function () {
           if (c.picked != null) return;
           var k = +b.getAttribute('data-k'), right = c.opts[k].id === s.id; c.picked = k;
+          studyRec('fc', s.id, right);
           box.querySelectorAll('.fc-opt').forEach(function (x, j) { x.disabled = true; if (c.opts[j].id === s.id) x.classList.add('right'); });
           if (!right) b.classList.add('wrong');
           (right ? sfx.match : sfx.bad)();
@@ -1887,6 +1902,7 @@
   function me2() { var u = C && C.user(), pf = load().profile || {}; return { uid: u ? u.uid : null, cls: (pf.className || '').toUpperCase(), name: pf.username || '' }; }
   function renderRecords() {
     var box = $('#records'); box.innerHTML = '';
+    if (STUDY) box.appendChild(el('<button class="card progress-link" data-go="progress">' + ico('chart') + '<span><b>My progress</b><small>Check-up scores and accuracy for each class of compound</small></span>' + ico('arrow') + '</button>'));
     box.appendChild(el('<div class="seg rk-cat" role="tablist">' + [['mine', 'My Records'], ['ind', 'Individual'], ['cls', 'Class']].map(function (c) {
       return '<button role="tab" class="' + (RK.cat === c[0] ? 'on' : '') + '" data-rkcat="' + c[0] + '">' + c[1] + '</button>'; }).join('') + '</div>'));
     if (RK.cat === 'mine') { renderMyRecords(box); return; }
@@ -2438,6 +2454,7 @@
       var right = i === q.answer;
       m.querySelectorAll('.q-opt').forEach(function (b, j) { b.disabled = true; if (j === q.answer) b.classList.add('right'); else if (j === i) b.classList.add('wrong'); });
       var r = E.answerQuestion(G, id, right);
+      studyRec('q', q.series || null, right);
       if (right) {
         sfx.match();
         setTimeout(function () {
@@ -2792,6 +2809,7 @@
       var hadStreak = streakNow(); bumpStreak();
       if (streakNow() > hadStreak) extra += '<div class="badge-new">Streak: ' + streakNow() + ' day' + (streakNow() === 1 ? '' : 's') + '</div>';
       s.history.push({ mode: mode, won: won, time: Math.round(time), score: G.score, date: Date.now(), daily: ui.daily || undefined });
+      if (STUDY) setTimeout(function () { STUDY.roundDone(); }, 0);
       if (s.wins[mode] == null) s.wins[mode] = 0;
       if (s.history.length > 50) s.history = s.history.slice(-50);
       if (won) {
@@ -2859,6 +2877,11 @@
   // Firebase loads only for players who signed in before, or when someone presses "Sign in"
   if (C && load().cloud) C.init().catch(function () { /* offline: keep playing as before */ });
   var afterSplash = window.afterSplash || function (fn) { fn(); };   // opening pop-ups wait for the loading screen to finish
+  if (STUDY) {
+    STUDY.init({ load: load, save: save, openModal: openModal, closeModal: closeModal, modalOpen: modalOpen, toast: toast, show: show, ico: ico, sfx: sfx,
+      current: function () { return current; } });
+    afterSplash(function () { studyReady = true; setTimeout(function () { STUDY.maybeAsk(); }, 1200); });
+  }
   if (C && !(load().profile && load().profile.username) && !load().cloud) afterSplash(function () { setTimeout(openWelcome, 250); });
   else afterSplash(function () { setTimeout(offerSavedOnOpen, 250); });
   window.addEventListener('online', function () { refreshWeather(); });
