@@ -37,24 +37,29 @@ REAGENTS = [
     ['fecl3', 'Neutral iron(III) chloride solution', 'yellow'],
     ['na', 'A small piece of sodium', 'metal']]
 NONE = ['none', 'No visible change.']
-OBS = {   # result shown in the tube + what the student reads
-    'alkane':     {'br2': ['orange', 'Stays orange – alkanes do not react with bromine water (without UV light).']},
-    'alkene':     {'br2': ['decolour', 'The orange colour disappears quickly – bromine adds across the C=C.']},
-    'alcohol':    {'na': ['fizz', 'Fizzes – hydrogen gas is given off (the –OH reacts with sodium).']},
-    'aldehyde':   {'br2': ['decolour', 'The orange colour fades slowly – the aldehyde is oxidised.'],
+OBS = {   # result shown in the tube + what the student SEES (never the class – that is in EXPLAIN, shown after answering)
+    'alkane':     {},
+    'alkene':     {'br2': ['decolour', 'The orange colour disappears quickly.']},
+    'alcohol':    {'na': ['fizz', 'Fizzes – hydrogen gas is given off.']},
+    'aldehyde':   {'br2': ['decolour', 'The orange colour fades slowly.'],
                    'tollens': ['mirror', 'A silver mirror forms on the inside of the tube.'],
-                   'dnph': ['orangeppt', 'An orange precipitate forms (C=O group).']},
-    'ketone':     {'dnph': ['orangeppt', 'An orange precipitate forms (C=O group).'],
-                   'tollens': ['clear', 'No silver mirror – ketones are not oxidised by Tollens’ reagent.']},
-    'carboxylic': {'nahco3': ['fizz', 'Fizzes – carbon dioxide is given off (it turns limewater milky).'],
-                   'na': ['fizz', 'Fizzes – hydrogen gas is given off.'],
-                   'dnph': ['clear', 'No precipitate – the C=O in –COOH does not react with 2,4-DNPH.']},
+                   'dnph': ['orangeppt', 'An orange precipitate forms.']},
+    'ketone':     {'dnph': ['orangeppt', 'An orange precipitate forms.']},
+    'carboxylic': {'nahco3': ['fizz', 'Fizzes – the gas turns limewater milky (carbon dioxide).'],
+                   'na': ['fizz', 'Fizzes – hydrogen gas is given off.']},
     'phenol':     {'br2': ['whiteppt', 'The orange colour disappears and a white precipitate forms.'],
                    'fecl3': ['violet', 'A violet colour appears.'],
-                   'na': ['fizz', 'Fizzes – hydrogen gas is given off.'],
-                   'nahco3': ['clear', 'No fizzing – phenol is too weak an acid to react with NaHCO₃.']}}
-DEFAULT = {'br2': ['orange', 'Stays orange – no reaction.'], 'tollens': ['clear', 'No silver mirror.'], 'dnph': ['clear', 'No precipitate.'],
+                   'na': ['fizz', 'Fizzes – hydrogen gas is given off.']}}
+DEFAULT = {'br2': ['orange', 'Stays orange – no change.'], 'tollens': ['clear', 'No silver mirror.'], 'dnph': ['clear', 'No precipitate.'],
            'nahco3': ['clear', 'No fizzing.'], 'fecl3': ['yellow', 'Stays yellow-orange – no violet colour.'], 'na': ['clear', 'No fizzing.']}
+EXPLAIN = {   # why the results point to each class (shown after answering, right or wrong)
+    'alkane': 'No reagent reacted. Alkanes have only C–C and C–H single bonds, so they do not react in these tests (bromine only reacts with alkanes in UV light).',
+    'alkene': 'Bromine water was decolourised quickly, but nothing else reacted. Bromine adds across the C=C double bond (an addition reaction), so it is an alkene.',
+    'alcohol': 'Only sodium reacted: the –OH group fizzes with sodium, giving hydrogen. No fizzing with NaHCO\u2083, so it is not a carboxylic acid; no violet colour with FeCl\u2083, so it is not a phenol.',
+    'aldehyde': 'The orange precipitate with 2,4-DNPH shows a C=O group (aldehyde or ketone). The silver mirror with Tollens\u2019 reagent shows it is easily oxidised, so it is an aldehyde. (Aldehydes also slowly decolourise bromine water.)',
+    'ketone': 'The orange precipitate with 2,4-DNPH shows a C=O group (aldehyde or ketone). There is no silver mirror with Tollens\u2019 reagent, so it is not easily oxidised – a ketone.',
+    'carboxylic': 'Fizzing with NaHCO\u2083 (carbon dioxide) shows an acid strong enough to react with a carbonate: a carboxylic acid (–COOH). It also fizzes with sodium. The C=O in –COOH does not react with 2,4-DNPH.',
+    'phenol': 'A violet colour with neutral FeCl\u2083 and a white precipitate with bromine water show a phenol. It fizzes with sodium (–OH) but not with NaHCO\u2083, because phenol is a weaker acid than a carboxylic acid.'}
 UNKNOWNS = [
     ['hexane', 'CH_3CH_2CH_2CH_2CH_2CH_3', 'CCCCCC', 'alkane'], ['heptane', 'CH_3CH_2CH_2CH_2CH_2CH_2CH_3', 'CCCCCCC', 'alkane'],
     ['hex-1-ene', 'CH_2=CHCH_2CH_2CH_2CH_3', 'C=CCCCC', 'alkene'], ['pent-1-ene', 'CH_2=CHCH_2CH_2CH_3', 'C=CCCC', 'alkene'],
@@ -64,7 +69,7 @@ UNKNOWNS = [
     ['ethanoic acid', 'CH_3COOH', 'CC(=O)O', 'carboxylic'], ['propanoic acid', 'CH_3CH_2COOH', 'CCC(=O)O', 'carboxylic'],
     ['phenol', 'C_6H_5OH', 'Oc1ccccc1', 'phenol']]
 for u in UNKNOWNS: check(*u)
-TESTS = {'reagents': REAGENTS, 'unknowns': [], 'classes': sorted(OBS)}
+TESTS = {'reagents': REAGENTS, 'unknowns': [], 'classes': sorted(OBS), 'explain': EXPLAIN}
 for name, cond, smi, cls in UNKNOWNS:
     TESTS['unknowns'].append({'name': name, 'f': cond, 'cls': cls, 'obs': {r[0]: OBS[cls].get(r[0], DEFAULT[r[0]]) for r in REAGENTS}})
 # every class must be told apart by the 6 tests
@@ -91,7 +96,21 @@ DISTIL = [
 for d in DISTIL: check(*d[:4])
 DCLASSES = sorted(set(d[3] for d in DISTIL))
 NOT_WITH = {'aldehyde': ['arene'], 'phenol': ['arene', 'alcohol']}   # options that would also be partly true / confusing
-DIST = [{'name': d[0], 'f': d[1], 'cls': d[3], 'bp': d[4], 'clue': d[5], 'avoid': NOT_WITH.get(d[3], [])} for d in DISTIL]
+WHY = {
+    'ethanol': 'Ethanol is the alcohol in drinks and hand sanitisers. It has an –OH group on a saturated carbon.',
+    'propanone': 'Propanone (acetone) is a ketone, C=O between two carbons. It is a good solvent, so it dissolves nail polish.',
+    'ethanoic acid': 'Vinegar is a solution of ethanoic acid, a carboxylic acid (–COOH). Carboxylic acids often have sharp, sour smells.',
+    'butanoic acid': 'Butanoic acid is a carboxylic acid (–COOH). It forms when butter goes off, giving the rancid smell.',
+    'ethyl ethanoate': 'Ethyl ethanoate is an ester (–COO–). Esters often have sweet, fruity smells and are good solvents.',
+    '3-methylbutyl ethanoate': 'This ester (–COO–) gives bananas their smell. Esters often have fruity smells, so they are used as flavourings.',
+    'ethyl butanoate': 'Ethyl butanoate is an ester (–COO–) with a pineapple smell. Esters often have fruity smells.',
+    'benzaldehyde': 'Benzaldehyde is an aldehyde: a –CHO group on a benzene ring. It gives almonds their smell.',
+    'propylamine': 'Propylamine is an amine (–NH\u2082). Amines often smell fishy – rotting fish gives off amines.',
+    'methylbenzene': 'Methylbenzene is an arene: a benzene ring with a CH\u2083 group. It is used as a solvent in paints.',
+    'octane': 'Octane is an alkane (only C–C and C–H single bonds). Petrol is mostly alkanes, burned as fuels.',
+    'ethoxyethane': 'Ethoxyethane is an ether (C–O–C). Ethers have low boiling points, so they evaporate easily; it was an early anaesthetic.',
+    'phenol': 'Phenol is an –OH joined straight to a benzene ring. Called carbolic acid, it was one of the first antiseptics.'}
+DIST = [{'name': d[0], 'f': d[1], 'cls': d[3], 'bp': d[4], 'clue': d[5], 'why': WHY[d[0]], 'avoid': NOT_WITH.get(d[3], [])} for d in DISTIL]
 
 # ---------- 3. build a molecule (model kit) ----------
 # block: [id, label, left bond, right bond, smiles, carbons, kind]  kind: h = hydrocarbon, m = middle group, e = end group

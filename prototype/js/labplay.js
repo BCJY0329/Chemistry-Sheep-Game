@@ -198,7 +198,7 @@
       m.querySelectorAll('[data-ans]').forEach(function (b) { b.addEventListener('click', function () {
         var c = b.getAttribute('data-ans'), ok = c === u.cls; answered = true;
         (ok ? H.sfx.match : H.sfx.bad)();
-        draw.result = '<div class="lp-result ' + (ok ? 'ok' : 'no') + '"><b>' + (ok ? 'Correct!' : 'Not quite.') + '</b> Sample ' + letter + ' was <b>' + u.name + '</b> (' + fmt(u.f) + '). Class of compound: <b>' + name(u.cls) + '</b>.</div>';
+        draw.result = '<div class="lp-result ' + (ok ? 'ok' : 'no') + '"><b>' + (ok ? 'Correct!' : 'Not quite.') + '</b> Sample ' + letter + ' was <b>' + u.name + '</b> (' + fmt(u.f) + '). Class of compound: <b>' + name(u.cls) + '</b>.<p class="lp-why">' + T.explain[u.cls] + '</p></div>';
         draw();
       }); });
     }
@@ -248,6 +248,12 @@
   }
   function pieceLabel(b) { return (b.l === 1 ? '–' : b.l === 2 ? '=' : b.l === 3 ? '≡' : '') + b.label + (b.r === 1 ? '–' : b.r === 2 ? '=' : b.r === 3 ? '≡' : ''); }
   var MAXLEN = 8;
+  function groupWhy(c) {   // what makes a compound belong to class c
+    if (c === 'alkane') return 'An alkane has only C–C and C–H single bonds (no functional group).';
+    if (c === 'arene') return 'An arene has a benzene ring (C<sub>6</sub>H<sub>5</sub>–) and no other functional group.';
+    if (c === 'phenol') return 'A phenol has an –OH joined straight onto a benzene ring.';
+    var s = BY[c]; return 'A' + (/^[aeiou]/i.test(s.name) ? 'n ' : ' ') + s.name.toLowerCase() + ' has the ' + fmt(s.fg) + (H.FG_NAME[c] ? ' (' + H.FG_NAME[c] + ')' : '') + ' functional group.';
+  }
   function build() {
     var targets = LD.build.targets.filter(function (t) { return t[0] !== 'arene' || t[1] <= 8; });
     var tg = rnd(targets), seq = [], result = '';
@@ -278,7 +284,8 @@
           var c = classify(seq), ok = c.cls === tg[0] && c.n === tg[1];
           (ok ? H.sfx.match : H.sfx.bad)();
           var what = c.cls === 'multi' ? 'a compound with more than one functional group (' + c.groups.map(function (x) { return name(x).toLowerCase(); }).join(' + ') + ')' : aan(name(c.cls)) + ' ' + name(c.cls).toLowerCase() + ' with ' + c.n + ' carbon atom' + (c.n > 1 ? 's' : '');
-          result = '<div class="lp-result ' + (ok ? 'ok' : 'no') + '"><b>' + (ok ? 'Correct!' : 'Not quite.') + '</b> ' + fmt(formula(seq)) + ' is ' + what + '.' + (ok ? '' : ' You needed ' + aan(name(tg[0])) + ' ' + name(tg[0]).toLowerCase() + ' with ' + tg[1] + ' carbon atom' + (tg[1] > 1 ? 's' : '') + '.') + '</div>' +
+          result = '<div class="lp-result ' + (ok ? 'ok' : 'no') + '"><b>' + (ok ? 'Correct!' : 'Not quite.') + '</b> ' + fmt(formula(seq)) + ' is ' + what + '.' + (ok ? '' : ' You needed ' + aan(name(tg[0])) + ' ' + name(tg[0]).toLowerCase() + ' with ' + tg[1] + ' carbon atom' + (tg[1] > 1 ? 's' : '') + '.') +
+            '<p class="lp-why">' + groupWhy(tg[0]) + (ok ? '' : ' Count every C, including the ones inside groups like –CHO, –COOH and –CN.') + '</p></div>' +
             (ok ? '' : '<div class="lp-tools"><button class="btn small alt" data-bt="retry">Try again</button></div>');
         }
         draw();
@@ -327,7 +334,7 @@
       m.querySelectorAll('[data-ans]').forEach(function (b) { b.addEventListener('click', function () {
         var c = b.getAttribute('data-ans'), ok = c === it.cls;
         (ok ? H.sfx.match : H.sfx.bad)();
-        result = '<div class="lp-result ' + (ok ? 'ok' : 'no') + '"><b>' + (ok ? 'Correct!' : 'Not quite.') + '</b> It was <b>' + it.name + '</b> (' + fmt(it.f) + ', boiling point ' + it.bp + ' °C). Class of compound: <b>' + name(it.cls) + '</b>.</div>';
+        result = '<div class="lp-result ' + (ok ? 'ok' : 'no') + '"><b>' + (ok ? 'Correct!' : 'Not quite.') + '</b> It was <b>' + it.name + '</b> (' + fmt(it.f) + ', boiling point ' + it.bp + ' °C). Class of compound: <b>' + name(it.cls) + '</b>.<p class="lp-why">' + it.why + '</p></div>';
         draw(it.bp, 14);
       }); });
     }
