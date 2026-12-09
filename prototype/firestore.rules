@@ -1,0 +1,75 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['p', 'name', 'v', 'updatedAt', 'username', 'className'])
+        && request.resource.data.p is map
+        && (!('username' in request.resource.data) || (request.resource.data.username is string && request.resource.data.username.size() <= 20))
+        && (!('className' in request.resource.data) || (request.resource.data.className is string && request.resource.data.className.size() <= 10));
+    }
+    // Battle (1 vs 1): signed-in players only. Only the two players can change a battle.
+    match /battles/{id} {
+      allow read: if request.auth != null;
+      allow create: if request.auth != null
+        && request.resource.data.p1.uid == request.auth.uid
+        && request.resource.data.status == 'waiting';
+      allow update: if request.auth != null && (
+        resource.data.p1.uid == request.auth.uid
+        || (resource.data.p2 != null && resource.data.p2.uid == request.auth.uid)
+        || (resource.data.status == 'waiting' && request.resource.data.p2.uid == request.auth.uid));
+      allow delete: if false;
+    }
+    // Study ("is the app useful?" report): one ANONYMOUS record per player (anonymous sign-in, no name or email).
+    // Each player writes only their own record. Only the research accounts below can read everyone's records.
+    // >>> Put your Gmail address here (the same as ADMINS in js/study.js). <<<
+    match /study/{id} {
+      function admin() {
+        return request.auth != null && request.auth.token.email_verified == true
+          && request.auth.token.email in ['bcxy1221@gmail.com'];
+      }
+      function okStudy(d) {
+        return d.keys().hasOnly(['v', 'pid', 'code', 'cls', 'acct', 'order', 'prior', 'rounds', 'firstAt', 'pre', 'post', 'checks', 'stats', 'updatedAt'])
+          && d.pid is string && d.pid.size() <= 40 && d.code is string && d.code.size() <= 12
+          && d.cls is string && d.cls.size() <= 10 && d.order is string && d.order.size() >= 2 && d.order.size() <= 5
+          && (d.get('checks', null) == null || (d.checks is list && d.checks.size() <= 5))
+          && d.prior is int && d.rounds is int && d.stats is map
+          && (d.get('pre', null) == null || (d.pre is map && d.pre.score is int && d.pre.score >= 0 && d.pre.score <= 10 && d.pre.form in ['A', 'B']))
+          && (d.get('post', null) == null || (d.post is map && d.post.score is int && d.post.score >= 0 && d.post.score <= 10 && d.post.form in ['A', 'B']));
+      }
+      allow read: if (request.auth != null && request.auth.uid == id) || admin();
+      allow create, update: if request.auth != null && request.auth.uid == id && okStudy(request.resource.data);
+      allow delete: if false;
+    }
+    // Online rankings: anyone can read; each player only writes their own record, one finished round at a time.
+    match /ranks/{id} {
+      function ok(d) {
+        return d.keys().hasOnly(['uid', 'mode', 'name', 'cls', 'bestScore', 'bestTime', 'rounds', 'totalScore', 'totalTime', 'picks', 'good', 'last', 'updatedAt'])
+          && d.mode in ['beginner', 'easy', 'medium', 'hard', 'extreme', 'battle']
+          && id == d.mode + '_' + d.uid
+          && d.name is string && d.name.size() >= 1 && d.name.size() <= 20
+          && d.cls is string && d.cls.size() >= 1 && d.cls.size() <= 10
+          && d.bestScore is int && d.bestScore >= 0 && d.bestScore <= 20000
+          && d.bestTime is number && d.bestTime >= 0 && d.bestTime <= 7200000
+          && d.rounds is int && d.rounds >= 1
+          && d.totalScore is int && d.totalScore >= d.bestScore && d.totalScore <= d.rounds * 20000
+          && d.totalTime is number && d.totalTime >= d.bestTime && d.totalTime <= d.rounds * 7200000
+          && d.picks is int && d.good is int && d.good >= 0 && d.good <= d.picks
+          && d.last is list && d.last.size() <= 20;
+      }
+      allow read: if true;
+      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid && ok(request.resource.data);
+      allow update: if request.auth != null && resource.data.uid == request.auth.uid && ok(request.resource.data)
+        && request.resource.data.uid == resource.data.uid && request.resource.data.mode == resource.data.mode
+        && request.resource.data.rounds == resource.data.rounds + 1
+        && request.resource.data.totalScore - resource.data.totalScore <= 20000
+        && request.resource.data.totalScore >= resource.data.totalScore
+        && request.resource.data.totalTime >= resource.data.totalTime
+        && request.resource.data.bestScore >= resource.data.bestScore
+        && request.resource.data.bestTime <= resource.data.bestTime
+        && request.resource.data.picks >= resource.data.picks && request.resource.data.good >= resource.data.good;
+      allow delete: if false;
+    }
+  }
+}
