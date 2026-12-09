@@ -8,7 +8,7 @@
   'use strict';
   var D = window.CHEM_DATA, E = window.ChemEngine, S = window.ChemScene, Q = window.ChemQuiz, MV = window.MolView;
   var TYPE_LABEL = {}; D.CARD_TYPES.forEach(function (t) { TYPE_LABEL[t.id] = t.label; });
-  var SHORT_LABEL = { fg: 'Group', gf: 'Formula', ex: 'Example', name: 'Name', q: 'Question' };
+  var SHORT_LABEL = { fg: 'Group', gf: 'Formula', ex: 'Example', name: 'Class', q: 'Question' };
   var MODE_ORDER = ['beginner', 'easy', 'medium', 'hard', 'extreme'];
   var BOSS_MODES = { medium: 'medium', hard: 'hard', extreme: 'hard' };      // modes that end with a boss, and its tier
   var BOSS_BASE = { medium: 200, hard: 350, extreme: 500 };
@@ -1651,7 +1651,7 @@
     { comp: 'name', ans: 'ex', q: function (s) { return 'Give an example of <b>' + s.name.toLowerCase() + '</b>.'; },
       a: function (s) { return s.ex.map(function (e) { return D.fmt(e[0]) + ' <small>(' + e[1] + ')</small>'; }).join('<br>'); } }
   ];
-  var FC_LABEL = { name: 'Name', fg: 'Functional group', gf: 'General formula', ex: 'Example' };
+  var FC_LABEL = { name: 'Class of compound', fg: 'Functional group', gf: 'General formula', ex: 'Example' };
   function fcLabel(c) { return c.t.ans === 'gf' && c.s.id === 'phenol' ? 'Molecular formula' : FC_LABEL[c.t.ans]; }
   function shuffled(a) { a = a.slice(); for (var i = a.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
   function buildDeck(n) {
@@ -1838,7 +1838,7 @@
 
   /* ---------------- Tutorial ---------------- */
   function miniCard(type, text) {
-    return '<div class="tcard static t-' + type + '"><div class="tc-lbl">' + SHORT_LABEL[type] + '</div><div class="tc-txt">' + D.fmt(text) + '</div></div>';
+    return '<div class="tcard static t-' + type + '"><div class="tc-lbl">' + SHORT_LABEL[type] + '</div><div class="tc-txt' + (String(text).length > 10 ? ' long' : '') + '"><span class="tw">' + D.fmt(text) + '</span></div></div>';   // wrapped like the board tiles, so subscripts sit below the line
   }
   var alc = SERIES_BY_ID.alcohol;
   var TUT = [
@@ -1846,7 +1846,7 @@
       '<div class="tut-row">' + miniCard('name', alc.name) + miniCard('fg', alc.fg) + miniCard('gf', alc.gf) + miniCard('ex', alc.ex[0][0]) + '</div>' +
       '<p>When all 4 are in your tray, they disappear and you score points.</p>' },
     { t: 'Card colours', h: '<p>Each card type has its own colour and label, so you always know what you still need:</p>' +
-      '<div class="tut-row">' + miniCard('name', 'Name') + miniCard('fg', 'Group') + miniCard('gf', 'Formula') + miniCard('ex', 'Example') + '</div>' +
+      '<div class="tut-row">' + miniCard('name', 'Class of compound') + miniCard('fg', 'Group') + miniCard('gf', 'Formula') + miniCard('ex', 'Example') + '</div>' +
       '<p>The colour never tells you the class – you need your chemistry for that!</p>' },
     { t: 'Layers', h: '<div id="tut-layers" class="tut-demo"></div><p>Cards are stacked in layers. You can always <b>read</b> covered cards, but they are dimmed with a small lock ' +
       'and <b>cannot be picked</b> until every card on top of them is gone. Plan ahead!</p>' },
@@ -1860,8 +1860,8 @@
       'After 5 wrong tries the round is lost and the answer is shown with every group circled.</p>' +
       '<p><b>? blocks (Extreme):</b> tap a free ? block to answer an SK025 question. Right = the block disappears and frees the cards under it. ' +
       'Wrong or too slow (2 minutes) = +30 s, and the block asks a new question next time. 4 wrong answers end the round.</p>' },
-    { t: 'Modes, rank and streak', h: '<ul><li><b>Beginner:</b> 3 of the 17 classes – match only Name, Functional group and Example.</li>' +
-      '<li><b>Easy:</b> 6 classes – from Easy onwards each set has 4 cards: Name, Functional group, General formula and Example.</li><li><b>Medium:</b> 9 classes – unlock by winning 3 Easy rounds.</li>' +
+    { t: 'Modes, rank and streak', h: '<ul><li><b>Beginner:</b> 3 of the 17 classes – match only Class of compound, Functional group and Example.</li>' +
+      '<li><b>Easy:</b> 6 classes – from Easy onwards each set has 4 cards: Class of compound, Functional group, General formula and Example.</li><li><b>Medium:</b> 9 classes – unlock by winning 3 Easy rounds.</li>' +
       '<li><b>Hard:</b> 13 of the 17 classes – unlock by winning 3 Medium rounds.</li><li><b>Extreme:</b> all 17 classes plus ? question blocks – unlock by winning 3 Hard rounds.</li></ul><p>Every round earns XP for your Lab ID rank. Play every day to grow your streak, ' +
       'try <b>Today\'s Experiment</b> (a different twist every day) for bonus points, and free the plushies on the <b>Plushie shelf</b> – each class\' glass cracks a little more every time you clear one of its sets.</p>' +
       '<div class="btns" style="margin-top:14px"><button class="btn" id="tut-practice">Try a practice round</button></div>' }
@@ -2198,9 +2198,9 @@
     paintScenes();
     if (resume) { updateTime(); toast('Welcome back! Your saved game continues from ' + fmtTime(elapsed()), 2400); startTimer(); }
     else if (mode === 'easy') {   // reminder: from Easy onwards, sets have 4 cards
-      openModal(bigIcon('tubes') + '<h2>Easy mode: match 4 cards</h2><p>From Easy mode onwards, every set has <b>4 cards</b>: the <b>Name</b>, ' +
+      openModal(bigIcon('tubes') + '<h2>Easy mode: match 4 cards</h2><p>From Easy mode onwards, every set has <b>4 cards</b>: the <b>Class of compound</b>, ' +
         '<b>Functional group</b>, <b>General formula</b> and <b>Example</b> of the same class of compound.</p>' +
-        '<div class="tut-row">' + miniCard('name', 'Name') + miniCard('fg', 'Group') + miniCard('gf', 'Formula') + miniCard('ex', 'Example') + '</div>',
+        '<div class="tut-row">' + miniCard('name', 'Class of compound') + miniCard('fg', 'Group') + miniCard('gf', 'Formula') + miniCard('ex', 'Example') + '</div>',
         [{ label: 'Got it', onClick: startTimer }]);
     } else startTimer();
   }

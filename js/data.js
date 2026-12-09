@@ -13,7 +13,7 @@
     { id: 'fg',   label: 'Functional group', short: 'FG' },
     { id: 'gf',   label: 'General formula',  short: 'GF' },
     { id: 'ex',   label: 'Example',          short: 'EX' },
-    { id: 'name', label: 'Name',             short: 'NAME' }
+    { id: 'name', label: 'Class of compound', short: 'CLASS' }
   ];
 
   /* Order and content follow the user's SK025 table (Nov 2026). */
