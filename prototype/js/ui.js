@@ -786,7 +786,7 @@
       '<div class="btns"><button class="btn" id="wb-mark">' + ico('check') + ' Mark my answer</button></div>' +
       '<div class="draw-row"><button class="btn small alt" id="wb-paper">Use paper instead</button>' + (draw.shown ? '' : '<button class="btn small alt" id="draw-show">Show answer</button>') +
         '<button class="btn small alt" id="draw-skip">Next question</button></div>' +
-      '<p class="draw-wait">' + ico('clock') + '<span><b>Marking takes about 10–30 seconds</b> (sometimes up to a minute). The AI reads your drawing slowly and checks it twice when it looks wrong, so the marking is more precise.</span></p>' +
+      '<p class="draw-wait">' + ico('clock') + '<span><b>Marking takes about 5–10 seconds.</b> If your answer looks wrong, a stronger AI double-checks your drawing first, which takes about 20–30 seconds more – so a misread drawing is not marked wrong straight away.</span></p>' +
       '<p class="small-note">Tip: draw big and neat, and write the letters clearly (C, H, O, N, Cl…). Your drawing is sent to Google\'s Gemini AI only to read it.</p></div>';
   }
   var WB_ICON = {
@@ -871,7 +871,9 @@
   var KIND_WORD = { chain: 'chain', positional: 'positional', functional: 'functional group' };
   function drawStore() { var s = load(); s.draw = s.draw || { done: 0, right: 0, coins: 0, recent: [] }; return s.draw; }
   function fmlHtml(f) { return D.fmt(String(f).replace(/(\d+)/g, '_{$1}')); }
-  function condHtml(t) { return String(t).replace(/</g, '&lt;').replace(/([A-Za-z)])(\d+)/g, '$1<sub>$2</sub>'); }
+  function condHtml(t) {   // long formulas may wrap only before a carbon (never inside Cl, Br or a group)
+    return String(t).replace(/</g, '&lt;').replace(/([A-Za-z)])(\d+)/g, '$1<sub>$2</sub>').replace(/(.)C(?!l)/g, '$1<wbr>C');
+  }
   function renderDrawCard() {
     var st = drawStore();
     $('#drawcard').innerHTML = '<div class="in"><div class="snap-ico draw-ico">' + ico('pencil') + '</div><div><div class="eyebrow">Draw It!</div><h3>Draw the structure</h3>' +
@@ -894,6 +896,10 @@
     if (q.t === 'formula') return '<h2>Draw the structural formula of ' + OrgoDraw.an(OrgoDraw.label(q.series)) + ' with the formula <span class="nowrap">' + fmlHtml(q.gf) + '</span>.</h2>' +
       '<p class="draw-any">' + anyNote(q) + '</p>';
     if (q.t === 'isomer') return '<h2>Draw a <b>' + KIND_WORD[q.kind] + ' isomer</b> of</h2><div class="draw-given">' + condHtml(q.given) + '</div>';
+    if (q.t === 'toskel') return '<h2>Draw the <b>skeletal</b> formula of this compound.</h2><div class="draw-given">' + condHtml(q.given) + '</div>' +
+      '<p class="draw-any">Skeletal: lines only – every corner and line end is a C. Write only the other atoms (O, N, Cl, Br…) and the H on them.</p>';
+    if (q.t === 'toexp') return '<h2>Draw the <b>expanded</b> structural formula of this compound.</h2><div class="mol-box draw-skel">' + q.svg + '<small>Skeletal formula</small></div>' +
+      '<p class="draw-any">Expanded: write every atom, including every H, and draw every bond.</p>';
     return '<h2>Draw the structure of</h2><div class="draw-given">' + q.name + '</div>';
   }
   function anyNote(q) {   // what the player is free to choose in a formula question
@@ -903,18 +909,18 @@
       'The ' + ({ alcohol: '–OH', haloalkane: 'halogen', amine: '–NH<sub>2</sub>' }[q.series] || 'group') + (/alcohol|haloalkane|amine/.test(q.series) ? ' can be on any carbon, and the' : ' is at the end of the chain, and the') + ' chain can be straight or branched.';
     return 'Any ' + OrgoDraw.label(q.series) + ' with this formula is right. ' + where;
   }
-  var DRAW_TYPE = { condensed: 'Skeletal → condensed', formula: 'Formula → structure', isomer: 'Isomers', name: 'Name → structure' };
+  var DRAW_TYPE = { condensed: 'Skeletal → condensed', toskel: 'Condensed → skeletal', toexp: 'Skeletal → expanded', formula: 'Formula → structure', isomer: 'Isomers', name: 'Name → structure' };
   function drawAnswerHtml(q) {
     if (q.t === 'condensed')   // the question asks for the condensed formula, so that is the answer
       return '<div class="draw-answer"><h3>Answer</h3><p>Condensed structural formula:</p><div class="draw-cond">' + condHtml(q.ans) + '</div></div>';
-    var head = q.t === 'name' ? '<p><b>' + q.name + '</b></p>'
+    var head = q.t === 'name' || q.t === 'toskel' || q.t === 'toexp' ? '<p><b>' + q.name + '</b></p>'
       : q.t === 'formula' ? '<p>Any ' + OrgoDraw.label(q.series) + ' with this formula is right. For example, <b>' + q.exName + '</b>:</p>'
       : '<p>Any ' + KIND_WORD[q.kind] + ' isomer is right. For example, <b>' + q.exName + '</b>:</p>';
     var why = q.t === 'formula' ? '<p>It is ' + OrgoDraw.an(OrgoDraw.label(q.series)) + ' that fits ' + fmlHtml(q.gf) + '. ' + OrgoDraw.GROUP_TIP[q.series] + '</p>'
       : q.t === 'isomer' ? '<p>It has the same formula as ' + condHtml(q.given) + ' (' + fmlHtml(q.formula) + '). ' + OrgoDraw.KIND_TIP[q.kind] + '</p>' : '';
     return '<div class="draw-answer"><h3>Answer</h3>' + head +
       '<div class="draw-forms"><div><small>Skeletal</small><div class="mol-box">' + q.askel + '</div></div>' +
-      '<div><small>Condensed</small><div class="draw-cond">' + condHtml(q.ans) + '</div></div>' +
+      (q.ans ? '<div><small>Condensed</small><div class="draw-cond">' + condHtml(q.ans) + '</div></div>' : '') +
       '<div><small>Expanded</small><div class="mol-box">' + q.aexp + '</div></div></div>' + why + '</div>';
   }
   function renderDraw() {
@@ -923,7 +929,7 @@
     var head = '<div class="eyebrow">Question ' + (st.done + 1) + ' · ' + DRAW_TYPE[q.t] + '</div>' + drawQuestionHtml(q);
     if (draw.stage === 'checking') {
       box.innerHTML = '<div class="card draw-q">' + head + '</div><div class="card snap-mission snap-checking"><img class="snap-photo" src="' + draw.photo + '" alt="Your answer">' +
-        '<div class="spinner" aria-hidden="true"></div><h2>Marking your answer…</h2><p>Reading your drawing</p><p class="small-note">This takes about 10–30 seconds – careful reading means more precise marking.</p><button class="btn small alt" id="draw-cancel">Cancel</button></div>';
+        '<div class="spinner" aria-hidden="true"></div><h2>Marking your answer…</h2><p>Reading your drawing</p><p class="small-note">Usually 5–10 seconds. A closer look takes a little longer.</p><button class="btn small alt" id="draw-cancel">Cancel</button></div>';
       $('#draw-cancel').addEventListener('click', function () { draw.stage = draw.res ? 'result' : drawBack(); draw.cancelled = true; renderDraw(); });
       return;
     }
@@ -962,7 +968,7 @@
         '<div class="snap-btns"><label class="btn alt">' + ico('camera') + ' Take photo<input type="file" accept="image/*" capture="environment" class="snap-file"></label>' +
         '<label class="btn alt">' + ico('upload') + ' Upload screenshot<input type="file" accept="image/*" class="snap-file"></label></div>' +
         '<div class="draw-row">' + (draw.shown ? '' : '<button class="btn small alt" id="draw-show">Show answer</button>') + '<button class="btn small alt" id="draw-skip">Next question</button></div>' +
-        '<p class="draw-wait">' + ico('clock') + '<span><b>Marking takes about 10–30 seconds</b> (sometimes up to a minute). The AI reads your drawing slowly and checks it twice when it looks wrong, so the marking is more precise.</span></p>' +
+        '<p class="draw-wait">' + ico('clock') + '<span><b>Marking takes about 5–10 seconds.</b> If your answer looks wrong, a stronger AI double-checks your drawing first, which takes about 20–30 seconds more – so a misread drawing is not marked wrong straight away.</span></p>' +
         '<p class="small-note">Your picture is sent to Google\'s Gemini AI only to read your drawing. Orgo-Go does not save your pictures.</p></div>';
     }
     box.innerHTML = html;
@@ -992,12 +998,12 @@
       var read = r[0];
       if (read.status !== 'ok') { draw.stage = drawBack(); renderDraw(); toast('Marking is busy or offline. Please try again.', 2600); return; }
       var res = DW.mark(want, read);
-      if (res.result === 'wrong') {   // before saying "wrong", take a second, more careful look in case the drawing was misread
+      if (res.result === 'wrong' || res.result === 'unclear') {   // before saying "wrong" (or "can't read it"), the stronger model takes a careful second look
         $('#draw-body .snap-checking p') && ($('#draw-body .snap-checking p').textContent = 'Taking a closer look…');
         return OrgoVision.readDrawing(f, { careful: true, board: draw.src === 'board' }).then(function (read2) {
           if (draw.q !== want || draw.cancelled) return;
           var res2 = read2.status === 'ok' ? DW.mark(want, read2) : null;
-          finish(res2 && res2.result === 'right' ? res2 : res);
+          finish(res2 && res2.result !== 'unclear' ? res2 : res);   // the stronger model's reading wins
         });
       }
       finish(res);

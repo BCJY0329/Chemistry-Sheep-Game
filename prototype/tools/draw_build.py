@@ -87,7 +87,7 @@ def isomer_kind(given, drawn):
 def mark(q, smi):
     m = Chem.MolFromSmiles(smi)
     if m is None: return 'invalid'
-    if q['t'] in ('condensed', 'name'):
+    if q['t'] in ('condensed', 'name', 'toskel', 'toexp'):
         return 'right' if canon(m) == canon(Chem.MolFromSmiles(q['smi'])) else 'wrong'
     if q['t'] == 'formula':
         if formula(m) != q['formula']: return 'wrong'
@@ -171,6 +171,64 @@ CONDENSED = [
     ('2-bromobutane', 'CC(Br)CC', 'CH3CHBrCH2CH3'),
     ('propanoyl chloride', 'CCC(=O)Cl', 'CH3CH2COCl'),
     ('butanenitrile', 'CCCC#N', 'CH3CH2CH2CN'),
+    # Dec 2026: in the style of Sir Haikal's "Structural Formula of an Organic Compound" worksheets
+    ('propan-2-ol', 'CC(C)O', 'CH3CH(OH)CH3'),
+    ('N,N-dimethylethanamine', 'CCN(C)C', '(CH3)2NCH2CH3'),
+    ('2-chloro-2-methylpentane', 'CCCC(C)(C)Cl', 'CH3CH2CH2CCl(CH3)2'),
+    ('propanoic acid', 'CCC(=O)O', 'CH3CH2COOH'),
+    ('3-chloro-2-methylpent-2-ene', 'CCC(Cl)=C(C)C', '(CH3)2C=C(Cl)CH2CH3'),
+    ('benzaldehyde', 'O=Cc1ccccc1', 'C6H5CHO'),
+    ('2-bromo-3,3,6,6-tetramethylheptanoic acid', 'CC(C)(C)CCC(C)(C)C(Br)C(=O)O', 'C(CH3)3CH2CH2C(CH3)2CHBrCOOH'),
+    ('2-methylbutan-2-ol', 'CCC(C)(C)O', 'CH3CH2C(OH)(CH3)2'),
+    ('N-methylpropan-1-amine', 'CCCNC', 'CH3CH2CH2NHCH3'),
+    ('2-aminopropanoic acid', 'CC(N)C(=O)O', 'CH3CH(NH2)COOH'),
+    ('3-hydroxybutanal', 'CC(O)CC=O', 'CH3CH(OH)CH2CHO'),
+    ('phenylethanone', 'CC(=O)c1ccccc1', 'C6H5COCH3'),
+    ('4-chlorobutan-2-one', 'CC(=O)CCCl', 'CH3COCH2CH2Cl'),
+]
+
+# A2. condensed -> skeletal (Dec 2026, worksheet style): (name, smiles, condensed formula shown in the question)
+TOSKEL = [
+    ('2-methylpropane', 'CC(C)C', '(CH3)3CH'),
+    ('propan-2-ol', 'CC(C)O', 'CH3CH(OH)CH3'),
+    ('N,N-dimethylethanamine', 'CCN(C)C', '(CH3)2NCH2CH3'),
+    ('2-chloro-2-methylpentane', 'CCCC(C)(C)Cl', 'CH3CH2CH2CCl(CH3)2'),
+    ('propanoic acid', 'CCC(=O)O', 'CH3CH2COOH'),
+    ('3-chloro-2-methylpent-2-ene', 'CCC(Cl)=C(C)C', '(CH3)2C=C(Cl)CH2CH3'),
+    ('2-bromo-3,3,6,6-tetramethylheptanoic acid', 'CC(C)(C)CCC(C)(C)C(Br)C(=O)O', 'C(CH3)3CH2CH2C(CH3)2CHBrCOOH'),
+    ('butanoic acid', 'CCCC(=O)O', 'CH3CH2CH2COOH'),
+    ('3-methylbut-1-ene', 'C=CC(C)C', 'CH2=CHCH(CH3)2'),
+    ('propanamide', 'CCC(N)=O', 'CH3CH2CONH2'),
+    ('2-methylpropanenitrile', 'CC(C)C#N', '(CH3)2CHCN'),
+    ('1-methoxypropane', 'CCCOC', 'CH3CH2CH2OCH3'),
+    ('but-2-yne', 'CC#CC', 'CH3C≡CCH3'),
+    ('2-chlorobut-2-ene', 'CC=C(C)Cl', 'CH3CH=C(Cl)CH3'),
+    ('ethanoic anhydride', 'CC(=O)OC(C)=O', '(CH3CO)2O'),
+    ('3-hydroxybutanal', 'CC(O)CC=O', 'CH3CH(OH)CH2CHO'),
+    ('2-aminopropanoic acid', 'CC(N)C(=O)O', 'CH3CH(NH2)COOH'),
+    ('methylbenzene', 'Cc1ccccc1', 'C6H5CH3'),
+    ('2-methylpropan-1-ol', 'CC(C)CO', '(CH3)2CHCH2OH'),
+    ('benzaldehyde', 'O=Cc1ccccc1', 'C6H5CHO'),
+]
+
+# A3. skeletal -> expanded (every bond and every H drawn) (Dec 2026, worksheet style, rings included): (name, smiles)
+TOEXP = [
+    ('propan-2-ol', 'CC(C)O'),
+    ('2-methylpropane', 'CC(C)C'),
+    ('cyclopropanol', 'OC1CC1'),
+    ('N,N-dimethylethanamine', 'CCN(C)C'),
+    ('2-chloro-2-methylpentane', 'CCCC(C)(C)Cl'),
+    ('propanoic acid', 'CCC(=O)O'),
+    ('3-chloro-2-methylpent-2-ene', 'CCC(Cl)=C(C)C'),
+    ('benzaldehyde', 'O=Cc1ccccc1'),
+    ('cyclohexanol', 'OC1CCCCC1'),
+    ('cyclopentene', 'C1=CCCC1'),
+    ('ethyl ethanoate', 'CCOC(C)=O'),
+    ('butan-2-one', 'CCC(C)=O'),
+    ('2-chloropropane', 'CC(C)Cl'),
+    ('ethanamide', 'CC(N)=O'),
+    ('3-amino-2-(3-chlorocycloprop-1-en-1-yl)-5-hydroxypentanal', 'O=CC(C1=CC1Cl)C(N)CCO'),
+    ('3-bromo-2-(cyclopenta-1,3-dien-1-yl)-2-methyl-6-oxo-5-phenylheptanoic acid', 'CC(=O)C(c1ccccc1)CC(Br)C(C)(C1=CC=CC1)C(=O)O'),
 ]
 
 # B. functional group + formula -> any structure: (series, formula written like the notes' general formula,
@@ -364,6 +422,15 @@ def build():
              'formula': formula(Chem.MolFromSmiles(gsmi))}
         assert mark(q, smi) == 'right', (gname, kind, nm, isomer_kind(Chem.MolFromSmiles(gsmi), Chem.MolFromSmiles(smi)))
         assert mark(q, gsmi) == 'wrong'
+        qs.append(q)
+    for name, smi, cond in TOSKEL:
+        assert counts_ok(cond, smi), ('toskel count', name, cond)
+        q = {'t': 'toskel', 'smi': smi, 'name': name, 'given': cond, 'ans': cond, 'formula': formula(Chem.MolFromSmiles(smi))}
+        assert mark(q, smi) == 'right'
+        qs.append(q)
+    for name, smi in TOEXP:
+        q = {'t': 'toexp', 'smi': smi, 'name': name, 'ans': '', 'svg': skeletal_svg(smi), 'formula': formula(Chem.MolFromSmiles(smi))}
+        assert mark(q, smi) == 'right'
         qs.append(q)
     for name, smi, cond in NAME:
         assert counts_ok(cond, smi), ('name count', name)

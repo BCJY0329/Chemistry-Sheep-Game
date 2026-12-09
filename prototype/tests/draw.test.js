@@ -10,7 +10,8 @@ require(path.resolve(dist, 'RDKit_minimal.js'))({ locateFile: () => path.resolve
   let bad = 0;
   for (const [i, smi, want] of cases) {
     const q = window.DRAWQ.qs[i];
-    const r = D.mark(q, { readable: true, structures: [{ smiles: smi, style: 'condensed' }] });
+    const style = q.t === 'toskel' ? 'skeletal' : q.t === 'toexp' ? 'structural' : 'condensed';   // the style each question asks for
+    const r = D.mark(q, { readable: true, structures: [{ smiles: smi, style }] });
     const got = r.result === 'right' ? 'right' : 'wrong';
     if (got !== (want === 'right' ? 'right' : 'wrong')) { bad++; console.log('MISMATCH', i, q.t, q.name || q.formula, smi, want, got, r.why); }
     if (got === 'wrong' && !r.why.length) { bad++; console.log('NO EXPLANATION', i, smi); }
@@ -23,6 +24,12 @@ require(path.resolve(dist, 'RDKit_minimal.js'))({ locateFile: () => path.resolve
   console.log('skeletal style →', D.mark(qc, { readable: true, structures: [{ smiles: qc.smi, style: 'skeletal' }] }).result);
   const qi = window.DRAWQ.qs.find(q => q.t === 'isomer' && q.kind === 'positional' && q.name === 'pentan-1-ol');
   for (const s of ['CC(C)CCO', 'OCCCCC', 'CCCC(O)C']) console.log('pos isomer', s, D.mark(qi, { readable: true, structures: [{ smiles: s }] }).result, JSON.stringify(D.mark(qi, { readable: true, structures: [{ smiles: s }] }).why));
+  // the new conversion questions reject the wrong kind of drawing
+  for (const [t, wrongStyle, okStyle] of [['toskel', 'condensed', 'skeletal'], ['toskel', 'structural', 'mixed'], ['toexp', 'skeletal', 'structural'], ['toexp', 'condensed', 'mixed']]) {
+    const q = window.DRAWQ.qs.find(x => x.t === t);
+    const w = D.mark(q, { readable: true, structures: [{ smiles: q.smi, style: wrongStyle }] }).result, o = D.mark(q, { readable: true, structures: [{ smiles: q.smi, style: okStyle }] }).result;
+    if (w !== 'wrong' || o !== 'right') { bad++; console.log('STYLE CHECK', t, wrongStyle, w, okStyle, o); }
+  }
   console.log(bad ? bad + ' FAILED' : 'ALL ' + cases.length + ' CASES AGREE');
   process.exit(bad ? 1 : 0);
 });
