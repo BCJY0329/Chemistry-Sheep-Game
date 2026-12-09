@@ -160,7 +160,7 @@
       bankHints: Math.max(na.bankHints || 0, nb.bankHints || 0), bankShuffles: Math.max(na.bankShuffles || 0, nb.bankShuffles || 0), tutorial: !!(na.tutorial || nb.tutorial) };
     var ka = a.bank || {}, kb = b.bank || {};
     function maxMap(x, y) { var r = {}; Object.keys(Object.assign({}, x, y)).forEach(function (k) { r[k] = Math.max((x || {})[k] || 0, (y || {})[k] || 0); }); return r; }
-    m.bank = { powerSpent: Math.max(ka.powerSpent != null ? ka.powerSpent : Lab.legacyPowerSpent(ka), kb.powerSpent != null ? kb.powerSpent : Lab.legacyPowerSpent(kb)), earned: Math.max(ka.earned || 0, kb.earned || 0), fix: maxMap(ka.fix, kb.fix), deco: maxMap(ka.deco, kb.deco), up: maxMap(ka.up, kb.up), buys: maxMap(ka.buys, kb.buys), used: maxMap(ka.used, kb.used), cap2000: !!(ka.cap2000 || kb.cap2000) };
+    m.bank = { powerSpent: Math.max(ka.powerSpent != null ? ka.powerSpent : Lab.legacyPowerSpent(ka), kb.powerSpent != null ? kb.powerSpent : Lab.legacyPowerSpent(kb)), earned: Math.max(ka.earned || 0, kb.earned || 0), fix: maxMap(ka.fix, kb.fix), deco: maxMap(ka.deco, kb.deco), up: maxMap(ka.up, kb.up), buys: maxMap(ka.buys, kb.buys), used: maxMap(ka.used, kb.used), cap2000: !!(ka.cap2000 || kb.cap2000), pos: ka.pos || kb.pos || {} };
     capPowers(m.bank);
     if (STUDY && (a.study || b.study)) m.study = STUDY.merge(a.study, b.study);
     m.mastery = {}; Object.keys(Object.assign({}, a.mastery, b.mastery)).forEach(function (k) { m.mastery[k] = Math.max((a.mastery || {})[k] || 0, (b.mastery || {})[k] || 0); });
@@ -1185,7 +1185,7 @@
   /* ---------------- Coins, My Lab and power-ups ----------------
      Every round (except Beginner) pays coins = 4% of its final score. Coins renovate the dusty lab (10 jobs), then buy
      apparatus, decorations and upgrades, and coin-only power-ups (no time or score penalty). */
-  var LB = window.Lab;
+  var LB = window.Lab, LP = window.LabPlay;   // LabPlay: taps, arranging, plushies and experiments in the lab (js/labplay.js)
   function bank() { return load().bank; }
   /* accounts that used to have unlimited coins (stored as SHA-256 of the sign-in email, so the emails aren't published).
      Since Dec 2026 they get a one-time 2000 coins instead (bank.cap2000 marks it as done) and spend them like everyone else. */
@@ -1264,7 +1264,8 @@
       return '<button class="lab-spot" data-fix="' + r.id + '" style="left:' + r.at[0] + '%;top:' + r.at[1] + '%" aria-label="' + r.name + ', ' + r.cost + ' coins">' +
         '<span class="ls-ic ' + (r.icon === 'broom' ? 'warm' : '') + '">' + ICON[r.icon] + '</span><span class="ls-cost">' + r.cost + '</span></button>';
     }).join('');
-    view.innerHTML = LB.svg(b, labSky, { sparkle: done, label: 'Your lab, ' + n + ' of ' + LB.RENO.length + ' jobs done' }) + spots;
+    view.innerHTML = LB.svg(b, labSky, { sparkle: done, label: 'Your lab, ' + n + ' of ' + LB.RENO.length + ' jobs done', extra: LP ? LP.plushLayer() : '' }) + spots;
+    if (LP) LP.attach(view);
     $('#lab-head').innerHTML = '<button class="lab-back" data-go="home" aria-label="Back">' + ICON.back + '</button><div class="lab-h"><b>My lab</b><small>' +
       (done ? 'Renovated! Decorate it in the shop' : n + '/' + LB.RENO.length + ' renovated · tap a job to fix it') + '</small></div><span class="lab-pill coins">' + coinHtml(coinsNow()) + '</span><button class="home-fab in-lab" data-go="home" aria-label="Home">' + ICON.home + '</button>';
     if (flash) { view.classList.remove('flash'); void view.offsetWidth; view.classList.add('flash'); }
@@ -1299,7 +1300,7 @@
         else row(p.id, title, p.desc, p.cost, 'Have ' + have + ' / ' + POWER_MAX, 'power');
       });
     }
-    $('#lab-body').innerHTML = '<div class="card shop-card"><div class="card-head"><h3>' + ICON.shop + ' Lab shop</h3><span>' + coinHtml(coinsNow()) + '</span></div>' + html + '<div class="shop-list">' + rows.join('') + '</div>' +
+    $('#lab-body').innerHTML = (LP ? LP.card() : '') + '<div class="card shop-card"><div class="card-head"><h3>' + ICON.shop + ' Lab shop</h3><span>' + coinHtml(coinsNow()) + '</span></div>' + html + '<div class="shop-list">' + rows.join('') + '</div>' +
       '<p class="small-note">You earn coins after every round from Easy upwards (and Battle): 4% of your score. Beginner rounds don\'t earn coins.</p></div>';
   }
   function buyFix(id) {
@@ -1318,6 +1319,7 @@
   }
   document.addEventListener('click', function (e) {
     var sp = e.target.closest('.lab-spot'); if (sp) { buyFix(sp.getAttribute('data-fix')); return; }
+    if (LP && e.target.closest('#lab-body [data-lp]')) { LP.onCardClick(e, function () { renderLab(); }); return; }
     var tb = e.target.closest('[data-labtab]'); if (tb) { labTab = tb.getAttribute('data-labtab'); renderLab(); return; }
     var bu = e.target.closest('[data-buy]'); if (!bu) return;
     var kind = bu.getAttribute('data-buy'), id = bu.getAttribute('data-id'), b = bank();
@@ -2883,6 +2885,8 @@
   // Firebase loads only for players who signed in before, or when someone presses "Sign in"
   if (C && load().cloud) C.init().catch(function () { /* offline: keep playing as before */ });
   var afterSplash = window.afterSplash || function (fn) { fn(); };   // opening pop-ups wait for the loading screen to finish
+  if (LP) LP.init({ load: load, save: save, bank: bank, openModal: openModal, closeModal: closeModal, toast: toast, ico: ico, sfx: sfx, FG_NAME: FG_NAME,
+    renovated: function () { return LB.renovated(bank()); }, decoName: function (id) { var d = LB.DECO.filter(function (x) { return x.id === id; })[0]; return d && d.name; } });
   if (STUDY) {
     STUDY.init({ load: load, save: save, openModal: openModal, closeModal: closeModal, modalOpen: modalOpen, toast: toast, show: show, ico: ico, sfx: sfx,
       current: function () { return current; } });
