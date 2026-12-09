@@ -160,7 +160,7 @@
       bankHints: Math.max(na.bankHints || 0, nb.bankHints || 0), bankShuffles: Math.max(na.bankShuffles || 0, nb.bankShuffles || 0), tutorial: !!(na.tutorial || nb.tutorial) };
     var ka = a.bank || {}, kb = b.bank || {};
     function maxMap(x, y) { var r = {}; Object.keys(Object.assign({}, x, y)).forEach(function (k) { r[k] = Math.max((x || {})[k] || 0, (y || {})[k] || 0); }); return r; }
-    m.bank = { powerSpent: Math.max(ka.powerSpent != null ? ka.powerSpent : Lab.legacyPowerSpent(ka), kb.powerSpent != null ? kb.powerSpent : Lab.legacyPowerSpent(kb)), earned: Math.max(ka.earned || 0, kb.earned || 0), fix: maxMap(ka.fix, kb.fix), deco: maxMap(ka.deco, kb.deco), up: maxMap(ka.up, kb.up), buys: maxMap(ka.buys, kb.buys), used: maxMap(ka.used, kb.used) };
+    m.bank = { powerSpent: Math.max(ka.powerSpent != null ? ka.powerSpent : Lab.legacyPowerSpent(ka), kb.powerSpent != null ? kb.powerSpent : Lab.legacyPowerSpent(kb)), earned: Math.max(ka.earned || 0, kb.earned || 0), fix: maxMap(ka.fix, kb.fix), deco: maxMap(ka.deco, kb.deco), up: maxMap(ka.up, kb.up), buys: maxMap(ka.buys, kb.buys), used: maxMap(ka.used, kb.used), cap2000: !!(ka.cap2000 || kb.cap2000) };
     capPowers(m.bank);
     if (STUDY && (a.study || b.study)) m.study = STUDY.merge(a.study, b.study);
     m.mastery = {}; Object.keys(Object.assign({}, a.mastery, b.mastery)).forEach(function (k) { m.mastery[k] = Math.max((a.mastery || {})[k] || 0, (b.mastery || {})[k] || 0); });
@@ -1187,22 +1187,24 @@
      apparatus, decorations and upgrades, and coin-only power-ups (no time or score penalty). */
   var LB = window.Lab;
   function bank() { return load().bank; }
-  /* accounts with unlimited coins (stored as SHA-256 of the sign-in email, so the emails aren't published) */
+  /* accounts that used to have unlimited coins (stored as SHA-256 of the sign-in email, so the emails aren't published).
+     Since Dec 2026 they get a one-time 2000 coins instead (bank.cap2000 marks it as done) and spend them like everyone else. */
   var UNLIMITED = ['74f09e55df57782ce4a6a654a16010f5da48ea0670111b7ce216a503fe6b6f18', '5e13ae7cdc4c91a85c77c64645c0bad0473ea2c3b22ccf8d8be89ec25a81c2aa', 'ad1978cfb4fef059c7f36cecaeb2c83b32d3fdf36d5cff817f4aba3409f4e34d'];
-  var unlimited = false, tester = false;
+  var tester = false;
   var TESTERS = ['74f09e55df57782ce4a6a654a16010f5da48ea0670111b7ce216a503fe6b6f18', 'ad1978cfb4fef059c7f36cecaeb2c83b32d3fdf36d5cff817f4aba3409f4e34d'];   // every mode unlocked, for testing
   function checkUnlimited(u) {
-    unlimited = false; tester = false;
+    tester = false;
     if (!u || !u.email || !window.crypto || !crypto.subtle || !window.TextEncoder) return;
     var em = u.email.trim().toLowerCase(), at = em.lastIndexOf('@'), local = em.slice(0, at), dom = em.slice(at + 1);
     if (dom === 'gmail.com' || dom === 'googlemail.com') { em = local.split('+')[0].replace(/\./g, '') + '@gmail.com'; }   // Gmail ignores dots and +tags
     crypto.subtle.digest('SHA-256', new TextEncoder().encode(em)).then(function (buf) {
       var hex = Array.from(new Uint8Array(buf)).map(function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
-      unlimited = UNLIMITED.indexOf(hex) >= 0; tester = TESTERS.indexOf(hex) >= 0;
-      if (unlimited || tester) { if (current === 'home') renderHome(); if (current === 'lab') renderLab(); }
+      var lim = UNLIMITED.indexOf(hex) >= 0; tester = TESTERS.indexOf(hex) >= 0;
+      if (lim) { var b = bank(); if (!b.cap2000) { b.earned = LB.priceOf(b) + 2000; b.cap2000 = true; save(); } }   // exactly 2000 coins left to spend, once
+      if (lim || tester) { if (current === 'home') renderHome(); if (current === 'lab') renderLab(); }
     }).catch(function () {});
   }
-  function coinsNow() { return unlimited ? Infinity : LB.coins(bank()); }
+  function coinsNow() { return LB.coins(bank()); }
   function coinHtml(n) { return '<span class="coin">' + ICON.coin + '<b>' + (n === Infinity ? '∞' : n) + '</b></span>'; }
   function earnCoins(score, mode) {
     if (mode === 'beginner') return 0;   // no coins from Beginner rounds
