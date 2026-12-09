@@ -21,7 +21,7 @@
 
   /* >>> The Google accounts that may open the research results. Keep this list the same as in firestore.rules. <<< */
   var ADMINS = ['bcxy1221@gmail.com'];
-  var POST_DAYS = 7, POST_ROUNDS = 20, DAY = 864e5;
+  var POST_DAYS = 7, POST_ROUNDS = 20, DAY = 864e5;   // check-up 1 opens 7 days (or 20 rounds) after starting; check-up 2 the same after check-up 1
 
   /* ---------- the two check-up forms (fixed, so every student gets exactly the same test) ----------
      k: cmp = which class is this compound · fg2c = which class has this functional group · c2fg = functional group of a class
@@ -96,6 +96,7 @@
     var t = st(); if (t.pre) t.rounds = (t.rounds || 0) + 1; else t.prior = (t.prior || 0) + 1;
     H.save(); upload();
   }
+  function preDue(t) { return !t.pre && (Date.now() - (t.firstAt || Date.now()) >= POST_DAYS * DAY || (t.prior || 0) >= POST_ROUNDS); }
   function postDue(t) { return t.pre && !t.post && (Date.now() - t.pre.at >= POST_DAYS * DAY || (t.rounds || 0) >= POST_ROUNDS); }
 
   /* ---------- the check-up itself ---------- */
@@ -104,7 +105,7 @@
     if (!H || asked || H.modalOpen() || H.current() !== 'home') return;
     var s = H.load(); if (!s.profile || !s.profile.username) return;
     var t = st();
-    if (!t.pre) { asked = true; intro('pre'); }
+    if (preDue(t)) { asked = true; intro('pre'); }
     else if (postDue(t)) { asked = true; intro('post'); }
   }
   function intro(which) {
@@ -189,7 +190,13 @@
   function renderProgress(box) {
     var t = st(), html = '';
     html += '<div class="card"><div class="card-head"><h3>' + H.ico('learn') + ' Check-up</h3></div>';
-    if (!t.pre) html += '<p>You have not done the check-up yet. It takes about 2 minutes.</p><div class="btns"><button class="btn" id="ck-start-pre">Start check-up</button></div>';
+    if (!t.pre) {
+      if (preDue(t)) html += '<p>Your first check-up is ready. It takes about 2 minutes.</p><div class="btns"><button class="btn" id="ck-start-pre">Start check-up</button></div>';
+      else {
+        var dl = Math.max(0, Math.ceil(((t.firstAt || Date.now()) + POST_DAYS * DAY - Date.now()) / DAY)), rl = Math.max(0, POST_ROUNDS - (t.prior || 0));
+        html += '<p class="small-note">Your first check-up opens in ' + dl + ' day' + (dl === 1 ? '' : 's') + ' or after ' + rl + ' more round' + (rl === 1 ? '' : 's') + ', whichever comes first.</p>';
+      }
+    }
     else {
       html += '<div class="ck-compare big"><span>Before<b>' + t.pre.score + '/' + t.pre.total + '</b><small>' + new Date(t.pre.at).toLocaleDateString() + '</small></span>' + H.ico('arrow') +
         '<span>After<b>' + (t.post ? t.post.score + '/' + t.post.total : '–') + '</b><small>' + (t.post ? new Date(t.post.at).toLocaleDateString() : 'not yet') + '</small></span></div>';
