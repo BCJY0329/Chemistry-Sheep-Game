@@ -147,8 +147,14 @@
       'Each C needs exactly 4 bonds. Check every C for the right number of H atoms.']);
     if (d.charged) return fill(res, 'wrong', ['Your structure has a charged atom. The answer is a neutral molecule.']);
 
-    if (q.t === 'condensed' || q.t === 'name') {
+    if (q.t === 'condensed' || q.t === 'name' || q.t === 'toskel' || q.t === 'toexp') {
       var want = info(q.smi);
+      if (q.t === 'toskel' && (st.style === 'condensed' || st.style === 'structural'))
+        return fill(res, 'wrong', ['You drew ' + (st.style === 'condensed' ? 'a condensed' : 'an expanded') + ' formula. The question wants the <b>skeletal</b> formula: lines only, where every corner and line end is a carbon.'],
+          'Draw the carbon chain as a zigzag. Do not write C or the H atoms on carbons – only O, N, halogens and the H on O or N.');
+      if (q.t === 'toexp' && (st.style === 'skeletal' || st.style === 'condensed'))
+        return fill(res, 'wrong', ['You drew ' + (st.style === 'skeletal' ? 'a skeletal' : 'a condensed') + ' formula. The question wants the <b>expanded</b> structural formula, with every atom written and every bond drawn, including every C–H bond.'],
+          'Write each C, then draw a line to each of its H atoms and to the atoms next to it.');
       if (q.t === 'condensed' && st.style === 'skeletal')
         return fill(res, 'wrong', ['You drew a skeletal formula. The question wants the <b>condensed</b> formula, with every C and H written out, like CH<sub>3</sub>CH<sub>2</sub>…'], 'Write each carbon with its H atoms in order along the chain. Put branches in brackets.');
       if (want.smiles === d.smiles) return fill(res, 'right');
@@ -156,7 +162,8 @@
       if (want.formula !== d.formula) {
         why = fmlDiff(want.count, d.count, fmt(want.formula), fmt(d.formula));
         if (q.t === 'name' && want.count.C !== d.count.C) why.push('Use the name: the stem and every branch tell you how many carbons.');
-        if (q.t === 'condensed' && want.count.C !== d.count.C) why.push('In a skeletal drawing every corner and every line end is a carbon.');
+        if ((q.t === 'condensed' || q.t === 'toexp') && want.count.C !== d.count.C) why.push('In a skeletal drawing every corner and every line end is a carbon.');
+        if (q.t === 'toskel' && want.count.C !== d.count.C) why.push('Count the carbons in the condensed formula: each C, including those in brackets like (CH<sub>3</sub>)<sub>2</sub>, is one corner or line end.');
       } else if (want.series.join() !== d.series.join()) {
         why.push('Your structure ' + isA(d.series) + ', but the answer ' + isA(want.series) + '.');
         why.push(GROUP_TIP[want.series[0]] || '');

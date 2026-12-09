@@ -97,7 +97,9 @@
 
   /* ---------- Draw It!: read the player's drawn structure into SMILES ----------
      Gemini only transcribes what is drawn (mistakes included); js/draw.js does the marking. */
-  var DRAW_MODELS = ['gemini-3.5-flash', 'gemini-3.5-flash-lite'];   // the stronger model reads handwriting better; the 2nd is a fallback
+  /* Draw It!: the quick model reads first (about 5–8 s). Only when that reading marks the answer wrong does the stronger model
+     (better with handwriting, about 15–20 s) take a careful second look – so right answers are fast and every "wrong" is double-checked. */
+  var DRAW_QUICK = 'gemini-3.5-flash-lite', DRAW_STRONG = 'gemini-3.5-flash', DRAW_MODELS = [DRAW_STRONG, DRAW_QUICK];
   var drawReady = null;
   function loadDraw() {
     if (drawReady) return drawReady;
@@ -123,9 +125,11 @@
         } }) }),
         seen: ai.Schema.string({ description: 'What the picture shows, in at most 8 simple words' })
       } });
-      return DRAW_MODELS.map(function (name) {
-        return ai.getGenerativeModel(aiInst, { model: name, generationConfig: { responseMimeType: 'application/json', responseSchema: schema, temperature: 0 } });
+      var byName = {};
+      DRAW_MODELS.forEach(function (name) {
+        byName[name] = ai.getGenerativeModel(aiInst, { model: name, generationConfig: { responseMimeType: 'application/json', responseSchema: schema, temperature: 0 } });
       });
+      return byName;
     }).catch(function (e) { drawReady = null; throw e; });
     return drawReady;
   }
@@ -134,7 +138,10 @@
     'For each chemical structure, list its atoms and its bonds EXACTLY as drawn. Never correct mistakes, never guess what the student meant, never add or remove atoms or bonds. ' +
     'Atoms: one entry for every C, O, N, F, Cl, Br and I atom. Do NOT make entries for H. Instead, h = how many H the student wrote or drew on that atom ' +
     '(CH3 → h 3, CH2 → h 2, OH → O with h 1, H drawn on bonds around a C → count them). If the student wrote just the letter C (or O, N) with no H at all, h = -1. ' +
-    'In skeletal (line) drawings every unlabelled corner and line end is a C with h = -1. ' +
+    'In skeletal (line) drawings every corner and every line end that has NO letter written at it is a C with h = -1. ' +
+    'A line that ends at a written atom or group (OH, O, NH2, N, Cl, Br, I, F, CN, CHO …) is bonded straight to that atom: there is NO extra carbon at that end. ' +
+    'For example, two lines in a zigzag ending at OH = 2 C and 1 O, not 3 C. An =O (or a double line to O) drawn at a corner is a C=O on that corner carbon. ' +
+    'Trace every line from one end to the other and decide what is at each end before you list the atoms. ' +
     'Split written groups into their atoms: CH3CH2OH = C(h3)–C(h2)–O(h1); CHO = C(h1) with a double bond to O(h -1); COOH = C(h -1) with =O and –O(h1); COO between two carbons = C with =O and –O– ; ' +
     'CONH2 = C with =O and –N(h2); CN at the end = C triple-bonded to N; COCl = C with =O and –Cl; a bracket group such as (CH3) or (OH) is a branch on the atom just before it. ' +
     'A benzene ring (including one drawn with a circle) = 6 C in a ring with alternating single and double bonds. ' +
@@ -148,7 +155,10 @@
   function readDrawing(file, opts) {
     var timer, careful = opts && opts.careful;
     var board = opts && opts.board, side = board ? (careful ? 1024 : 768) : (careful ? 1600 : 1024);
-    var work = Promise.all([loadDraw(), shrink(file, side)]).then(function (r) { return ask(r[0], 0, DRAW_PROMPT + (board ? BOARD : '') + (careful ? CAREFUL : ''), r[1], true, careful ? 30000 : 20000); })
+    var work = Promise.all([loadDraw(), shrink(file, side)]).then(function (r) {
+      var m = r[0], order = careful ? [DRAW_STRONG, DRAW_QUICK] : [DRAW_QUICK, DRAW_STRONG];   // quick first; the strong model double-checks "wrong" marks
+      return ask(order.map(function (n) { return m[n]; }), 0, DRAW_PROMPT + (board ? BOARD : '') + (careful ? CAREFUL : ''), r[1], true, careful ? 30000 : 12000);
+    })
       .then(function (resp) {
         var j = JSON.parse(resp.response.text());
         var s = (j.structures || []).map(function (x) { return { smiles: root.OrgoDraw ? OrgoDraw.graphSmiles(x.atoms, x.bonds) : '', style: String(x.style || '').toLowerCase() }; })

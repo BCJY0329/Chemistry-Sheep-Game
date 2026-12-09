@@ -20,7 +20,7 @@
   D.SERIES.forEach(function (s) { BY[s.id] = s; });
 
   /* >>> The Google accounts that may open the research results. Keep this list the same as in firestore.rules. <<< */
-  var ADMINS = ['YOUR_EMAIL@gmail.com'];
+  var ADMINS = ['bcxy1221@gmail.com'];
   var POST_DAYS = 7, POST_ROUNDS = 20, DAY = 864e5;
 
   /* ---------- the two check-up forms (fixed, so every student gets exactly the same test) ----------

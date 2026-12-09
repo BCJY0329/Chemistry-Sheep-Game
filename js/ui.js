@@ -39,6 +39,8 @@
   function svgI(d, sw) { return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="' + (sw || 2.2) + '" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + d + '</svg>'; }
   var ICON = {
     back: svgI('<path d="M15 5l-7 7 7 7"/>'), pause: svgI('<path d="M9 5v14M15 5v14"/>'),
+    arrow: svgI('<path d="M5 12h14M13 6l6 6-6 6"/>'), target: svgI('<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r=".6"/>'),
+    chart: svgI('<path d="M4 20V4M4 20h16"/><path d="M8 16v-5M12 16V8M16 16v-3"/>'), download: svgI('<path d="M12 4v11M7 10l5 5 5-5M5 20h14"/>'),
     undo: svgI('<path d="M9 14L4 9l5-5"/><path d="M4 9h10a6 6 0 0 1 0 12h-3"/>'),
     hint: svgI('<path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.6.5 1 1.2 1 2.1h5c0-.9.4-1.6 1-2.1A6 6 0 0 0 12 3z"/>'),
     shuffle: svgI('<path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/>'),
@@ -131,7 +133,9 @@
   /* ---------------- Account & cloud save ----------------
      Only progress is synced (never sound, weather location or other device settings).
      Merging keeps the best of both copies, so playing offline on two devices loses nothing important. */
-  var PL = window.Plush, C = window.OrgoCloud, SYNC_KEYS = ['wins', 'best', 'history', 'xp', 'streak', 'daily', 'mastery', 'snap', 'battle', 'bank'];
+  var PL = window.Plush, C = window.OrgoCloud, SYNC_KEYS = ['wins', 'best', 'history', 'xp', 'streak', 'daily', 'mastery', 'snap', 'battle', 'bank', 'study'];
+  var studyReady = false, STUDY = window.OrgoStudy;   // check-ups and answer records for the "is the app useful?" report (js/study.js)
+  function studyRec(src, sid, ok) { try { if (STUDY) STUDY.record(src, sid, ok); } catch (e) { /* never break the game */ } }
   function progressOf(s) { var o = {}; SYNC_KEYS.forEach(function (k) { o[k] = s[k]; }); return JSON.parse(JSON.stringify(o)); }
   function mergeProgress(a, b) {
     if (!b) return a; if (!a) return b;
@@ -158,6 +162,7 @@
     function maxMap(x, y) { var r = {}; Object.keys(Object.assign({}, x, y)).forEach(function (k) { r[k] = Math.max((x || {})[k] || 0, (y || {})[k] || 0); }); return r; }
     m.bank = { powerSpent: Math.max(ka.powerSpent != null ? ka.powerSpent : Lab.legacyPowerSpent(ka), kb.powerSpent != null ? kb.powerSpent : Lab.legacyPowerSpent(kb)), earned: Math.max(ka.earned || 0, kb.earned || 0), fix: maxMap(ka.fix, kb.fix), deco: maxMap(ka.deco, kb.deco), up: maxMap(ka.up, kb.up), buys: maxMap(ka.buys, kb.buys), used: maxMap(ka.used, kb.used) };
     capPowers(m.bank);
+    if (STUDY && (a.study || b.study)) m.study = STUDY.merge(a.study, b.study);
     m.mastery = {}; Object.keys(Object.assign({}, a.mastery, b.mastery)).forEach(function (k) { m.mastery[k] = Math.max((a.mastery || {})[k] || 0, (b.mastery || {})[k] || 0); });
     return m;
   }
@@ -491,13 +496,14 @@
     setTimeout(musicUpdate, 0);   // the right track for this page / round
     current = name;
     document.body.classList.toggle('in-game', name === 'game');
-    document.querySelectorAll('#tabbar [data-go]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-go') === (name === 'snap' || name === 'draw' || name === 'lab' ? 'home' : name)); });
+    document.querySelectorAll('#tabbar [data-go]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-go') === (name === 'snap' || name === 'draw' || name === 'lab' ? 'home' : name === 'progress' ? 'records' : name)); });
     var sc = $('#screen-' + name + ' .scroll'); if (sc) sc.scrollTop = 0;
     window.scrollTo(0, 0);
     if (name === 'home') renderHome();
     if (name === 'notes') renderNotes();
     if (name === 'tutorial') renderTutorial();
     if (name === 'records') renderRecords();
+    if (name === 'progress' && STUDY) STUDY.renderProgress($('#progress-body'));
     if (name === 'battle' && !BT) renderBattleLobby();
     if (name === 'lab') renderLab();
     if (name === 'snap') openSnap();
@@ -532,6 +538,7 @@
 
   /* ---------------- Home ---------------- */
   function renderHome() {
+    if (STUDY && studyReady) setTimeout(function () { STUDY.maybeAsk(); }, 700);   // the check-up pop-up (when it is due)
     var s = load(), r = rankInfo(s.xp), days = streakNow();
     var pct = r.next ? Math.round((s.xp - r.from) / (r.next - r.from) * 100) : 100;
     var who = C && C.user() ? firstName() : '';
@@ -733,6 +740,10 @@
       else reward = right + ' of ' + it.groups.length + ' right';
     } else reward = right + ' of ' + it.groups.length + ' right – check the circled groups';
     st.done++; st.points += points; load().xp += points; save();
+    var SNAP_CLASS = { hydroxyl: 'alcohol' };
+    sel.concat(it.groups).filter(function (g, i, a) { return a.indexOf(g) === i; }).forEach(function (g) {
+      studyRec('snap', SNAP_CLASS[g] || g, sel.indexOf(g) >= 0 && it.groups.indexOf(g) >= 0);
+    });
     snap.result = { points: points, reward: reward }; snap.stage = 'result';
     if (perfect) sfx.win(); else if (right) sfx.match(); else sfx.bad();
     renderSnap();
@@ -773,7 +784,7 @@
       '<div class="btns"><button class="btn" id="wb-mark">' + ico('check') + ' Mark my answer</button></div>' +
       '<div class="draw-row"><button class="btn small alt" id="wb-paper">Use paper instead</button>' + (draw.shown ? '' : '<button class="btn small alt" id="draw-show">Show answer</button>') +
         '<button class="btn small alt" id="draw-skip">Next question</button></div>' +
-      '<p class="draw-wait">' + ico('clock') + '<span><b>Marking takes about 10–30 seconds</b> (sometimes up to a minute). The AI reads your drawing slowly and checks it twice when it looks wrong, so the marking is more precise.</span></p>' +
+      '<p class="draw-wait">' + ico('clock') + '<span><b>Marking takes about 5–10 seconds.</b> If your answer looks wrong, a stronger AI double-checks your drawing first, which takes about 20–30 seconds more – so a misread drawing is not marked wrong straight away.</span></p>' +
       '<p class="small-note">Tip: draw big and neat, and write the letters clearly (C, H, O, N, Cl…). Your drawing is sent to Google\'s Gemini AI only to read it.</p></div>';
   }
   var WB_ICON = {
@@ -858,7 +869,9 @@
   var KIND_WORD = { chain: 'chain', positional: 'positional', functional: 'functional group' };
   function drawStore() { var s = load(); s.draw = s.draw || { done: 0, right: 0, coins: 0, recent: [] }; return s.draw; }
   function fmlHtml(f) { return D.fmt(String(f).replace(/(\d+)/g, '_{$1}')); }
-  function condHtml(t) { return String(t).replace(/</g, '&lt;').replace(/([A-Za-z)])(\d+)/g, '$1<sub>$2</sub>'); }
+  function condHtml(t) {   // long formulas may wrap only before a carbon (never inside Cl, Br or a group)
+    return String(t).replace(/</g, '&lt;').replace(/([A-Za-z)])(\d+)/g, '$1<sub>$2</sub>').replace(/(.)C(?!l)/g, '$1<wbr>C');
+  }
   function renderDrawCard() {
     var st = drawStore();
     $('#drawcard').innerHTML = '<div class="in"><div class="snap-ico draw-ico">' + ico('pencil') + '</div><div><div class="eyebrow">Draw It!</div><h3>Draw the structure</h3>' +
@@ -881,6 +894,10 @@
     if (q.t === 'formula') return '<h2>Draw the structural formula of ' + OrgoDraw.an(OrgoDraw.label(q.series)) + ' with the formula <span class="nowrap">' + fmlHtml(q.gf) + '</span>.</h2>' +
       '<p class="draw-any">' + anyNote(q) + '</p>';
     if (q.t === 'isomer') return '<h2>Draw a <b>' + KIND_WORD[q.kind] + ' isomer</b> of</h2><div class="draw-given">' + condHtml(q.given) + '</div>';
+    if (q.t === 'toskel') return '<h2>Draw the <b>skeletal</b> formula of this compound.</h2><div class="draw-given">' + condHtml(q.given) + '</div>' +
+      '<p class="draw-any">Skeletal: lines only – every corner and line end is a C. Write only the other atoms (O, N, Cl, Br…) and the H on them.</p>';
+    if (q.t === 'toexp') return '<h2>Draw the <b>expanded</b> structural formula of this compound.</h2><div class="mol-box draw-skel">' + q.svg + '<small>Skeletal formula</small></div>' +
+      '<p class="draw-any">Expanded: write every atom, including every H, and draw every bond.</p>';
     return '<h2>Draw the structure of</h2><div class="draw-given">' + q.name + '</div>';
   }
   function anyNote(q) {   // what the player is free to choose in a formula question
@@ -890,18 +907,18 @@
       'The ' + ({ alcohol: '–OH', haloalkane: 'halogen', amine: '–NH<sub>2</sub>' }[q.series] || 'group') + (/alcohol|haloalkane|amine/.test(q.series) ? ' can be on any carbon, and the' : ' is at the end of the chain, and the') + ' chain can be straight or branched.';
     return 'Any ' + OrgoDraw.label(q.series) + ' with this formula is right. ' + where;
   }
-  var DRAW_TYPE = { condensed: 'Skeletal → condensed', formula: 'Formula → structure', isomer: 'Isomers', name: 'Name → structure' };
+  var DRAW_TYPE = { condensed: 'Skeletal → condensed', toskel: 'Condensed → skeletal', toexp: 'Skeletal → expanded', formula: 'Formula → structure', isomer: 'Isomers', name: 'Name → structure' };
   function drawAnswerHtml(q) {
     if (q.t === 'condensed')   // the question asks for the condensed formula, so that is the answer
       return '<div class="draw-answer"><h3>Answer</h3><p>Condensed structural formula:</p><div class="draw-cond">' + condHtml(q.ans) + '</div></div>';
-    var head = q.t === 'name' ? '<p><b>' + q.name + '</b></p>'
+    var head = q.t === 'name' || q.t === 'toskel' || q.t === 'toexp' ? '<p><b>' + q.name + '</b></p>'
       : q.t === 'formula' ? '<p>Any ' + OrgoDraw.label(q.series) + ' with this formula is right. For example, <b>' + q.exName + '</b>:</p>'
       : '<p>Any ' + KIND_WORD[q.kind] + ' isomer is right. For example, <b>' + q.exName + '</b>:</p>';
     var why = q.t === 'formula' ? '<p>It is ' + OrgoDraw.an(OrgoDraw.label(q.series)) + ' that fits ' + fmlHtml(q.gf) + '. ' + OrgoDraw.GROUP_TIP[q.series] + '</p>'
       : q.t === 'isomer' ? '<p>It has the same formula as ' + condHtml(q.given) + ' (' + fmlHtml(q.formula) + '). ' + OrgoDraw.KIND_TIP[q.kind] + '</p>' : '';
     return '<div class="draw-answer"><h3>Answer</h3>' + head +
       '<div class="draw-forms"><div><small>Skeletal</small><div class="mol-box">' + q.askel + '</div></div>' +
-      '<div><small>Condensed</small><div class="draw-cond">' + condHtml(q.ans) + '</div></div>' +
+      (q.ans ? '<div><small>Condensed</small><div class="draw-cond">' + condHtml(q.ans) + '</div></div>' : '') +
       '<div><small>Expanded</small><div class="mol-box">' + q.aexp + '</div></div></div>' + why + '</div>';
   }
   function renderDraw() {
@@ -910,7 +927,7 @@
     var head = '<div class="eyebrow">Question ' + (st.done + 1) + ' · ' + DRAW_TYPE[q.t] + '</div>' + drawQuestionHtml(q);
     if (draw.stage === 'checking') {
       box.innerHTML = '<div class="card draw-q">' + head + '</div><div class="card snap-mission snap-checking"><img class="snap-photo" src="' + draw.photo + '" alt="Your answer">' +
-        '<div class="spinner" aria-hidden="true"></div><h2>Marking your answer…</h2><p>Reading your drawing</p><p class="small-note">This takes about 10–30 seconds – careful reading means more precise marking.</p><button class="btn small alt" id="draw-cancel">Cancel</button></div>';
+        '<div class="spinner" aria-hidden="true"></div><h2>Marking your answer…</h2><p>Reading your drawing</p><p class="small-note">Usually 5–10 seconds. A closer look takes a little longer.</p><button class="btn small alt" id="draw-cancel">Cancel</button></div>';
       $('#draw-cancel').addEventListener('click', function () { draw.stage = draw.res ? 'result' : drawBack(); draw.cancelled = true; renderDraw(); });
       return;
     }
@@ -949,7 +966,7 @@
         '<div class="snap-btns"><label class="btn alt">' + ico('camera') + ' Take photo<input type="file" accept="image/*" capture="environment" class="snap-file"></label>' +
         '<label class="btn alt">' + ico('upload') + ' Upload screenshot<input type="file" accept="image/*" class="snap-file"></label></div>' +
         '<div class="draw-row">' + (draw.shown ? '' : '<button class="btn small alt" id="draw-show">Show answer</button>') + '<button class="btn small alt" id="draw-skip">Next question</button></div>' +
-        '<p class="draw-wait">' + ico('clock') + '<span><b>Marking takes about 10–30 seconds</b> (sometimes up to a minute). The AI reads your drawing slowly and checks it twice when it looks wrong, so the marking is more precise.</span></p>' +
+        '<p class="draw-wait">' + ico('clock') + '<span><b>Marking takes about 5–10 seconds.</b> If your answer looks wrong, a stronger AI double-checks your drawing first, which takes about 20–30 seconds more – so a misread drawing is not marked wrong straight away.</span></p>' +
         '<p class="small-note">Your picture is sent to Google\'s Gemini AI only to read your drawing. Orgo-Go does not save your pictures.</p></div>';
     }
     box.innerHTML = html;
@@ -979,12 +996,12 @@
       var read = r[0];
       if (read.status !== 'ok') { draw.stage = drawBack(); renderDraw(); toast('Marking is busy or offline. Please try again.', 2600); return; }
       var res = DW.mark(want, read);
-      if (res.result === 'wrong') {   // before saying "wrong", take a second, more careful look in case the drawing was misread
+      if (res.result === 'wrong' || res.result === 'unclear') {   // before saying "wrong" (or "can't read it"), the stronger model takes a careful second look
         $('#draw-body .snap-checking p') && ($('#draw-body .snap-checking p').textContent = 'Taking a closer look…');
         return OrgoVision.readDrawing(f, { careful: true, board: draw.src === 'board' }).then(function (read2) {
           if (draw.q !== want || draw.cancelled) return;
           var res2 = read2.status === 'ok' ? DW.mark(want, read2) : null;
-          finish(res2 && res2.result === 'right' ? res2 : res);
+          finish(res2 && res2.result !== 'unclear' ? res2 : res);   // the stronger model's reading wins
         });
       }
       finish(res);
@@ -995,6 +1012,8 @@
     function finish(res) {
       draw.res = res; draw.stage = 'result';
       if (res.result !== 'unclear') {
+        var dsid = null; try { dsid = (DW.info(want.smi).series || [])[0] || null; } catch (e) { /* class unknown */ }
+        studyRec('draw', dsid, res.result === 'right');
         draw.tries++;
         var st = drawStore();
         if (res.result === 'right') {
@@ -1146,6 +1165,7 @@
     if (won) { b.wins++; b.points += BATTLE_WIN_PTS; load().xp += BATTLE_WIN_PTS; } else b.losses++;
     var bCoins = earnCoins(G ? G.score : 0, 'battle');
     if (won && mine && !mine.lost && !mine.oppLeft && G && G.status === 'won') queueRank('battle', G.score, mine.time, G.picks || 0, G.setsCleared * G.types.length);
+    if (STUDY) setTimeout(function () { STUDY.roundDone(); }, 0);
     var s = load(); s.history.push({ mode: 'battle', won: won, time: Math.round(mine ? mine.time : elapsed()), score: G ? G.score : 0, date: Date.now() });
     if (s.history.length > 50) s.history = s.history.slice(-50);
     save();
@@ -1766,6 +1786,7 @@
         b.addEventListener('click', function () {
           if (c.picked != null) return;
           var k = +b.getAttribute('data-k'), right = c.opts[k].id === s.id; c.picked = k;
+          studyRec('fc', s.id, right);
           box.querySelectorAll('.fc-opt').forEach(function (x, j) { x.disabled = true; if (c.opts[j].id === s.id) x.classList.add('right'); });
           if (!right) b.classList.add('wrong');
           (right ? sfx.match : sfx.bad)();
@@ -1885,6 +1906,7 @@
   function me2() { var u = C && C.user(), pf = load().profile || {}; return { uid: u ? u.uid : null, cls: (pf.className || '').toUpperCase(), name: pf.username || '' }; }
   function renderRecords() {
     var box = $('#records'); box.innerHTML = '';
+    if (STUDY) box.appendChild(el('<button class="card progress-link" data-go="progress">' + ico('chart') + '<span><b>My progress</b><small>Check-up scores and accuracy for each class of compound</small></span>' + ico('arrow') + '</button>'));
     box.appendChild(el('<div class="seg rk-cat" role="tablist">' + [['mine', 'My Records'], ['ind', 'Individual'], ['cls', 'Class']].map(function (c) {
       return '<button role="tab" class="' + (RK.cat === c[0] ? 'on' : '') + '" data-rkcat="' + c[0] + '">' + c[1] + '</button>'; }).join('') + '</div>'));
     if (RK.cat === 'mine') { renderMyRecords(box); return; }
@@ -2436,6 +2458,7 @@
       var right = i === q.answer;
       m.querySelectorAll('.q-opt').forEach(function (b, j) { b.disabled = true; if (j === q.answer) b.classList.add('right'); else if (j === i) b.classList.add('wrong'); });
       var r = E.answerQuestion(G, id, right);
+      studyRec('q', q.series || null, right);
       if (right) {
         sfx.match();
         setTimeout(function () {
@@ -2650,7 +2673,7 @@
   }
 
   /* ---------- Hint & shuffle ---------- */
-  function clearHint() { ui.hintId = null; clearTimeout(ui.hintTimer); var h = $('#board .tile.hinted'); if (h) h.classList.remove('hinted'); }
+  function clearHint() { ui.hintId = null; clearTimeout(ui.hintTimer); document.querySelectorAll('#board .tile.hinted, #board .tile.hint-target').forEach(function (h) { h.classList.remove('hinted', 'hint-target'); }); }
   $('#btn-hint').addEventListener('click', function () {
     if (!G || G.status !== 'playing') return;
     clearHint();
@@ -2659,7 +2682,13 @@
     sfx.hint(); ui.hintId = id; renderHud();
     var t = $('#board .tile[data-id="' + id + '"]');
     if (t) { t.classList.add('hinted'); t.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
-    ui.hintTimer = setTimeout(clearHint, 3500);
+    var info = G.hintInfo || {};
+    if (info.kind === 'take') toast(info.completes ? 'This card completes a set in your tray!' : 'This card goes with cards in your tray.', 2600);
+    else if (info.kind === 'dig') {
+      var tg = $('#board .tile[data-id="' + info.target + '"]'); if (tg) tg.classList.add('hint-target');
+      toast('The card you need is under this one – clear it first.', 3000);
+    }
+    ui.hintTimer = setTimeout(clearHint, info.kind === 'dig' ? 4500 : 3500);
   });
   $('#btn-shuffle').addEventListener('click', function () {
     if (!G || G.status !== 'playing' || G.shufflesLeft <= 0) return;
@@ -2784,6 +2813,7 @@
       var hadStreak = streakNow(); bumpStreak();
       if (streakNow() > hadStreak) extra += '<div class="badge-new">Streak: ' + streakNow() + ' day' + (streakNow() === 1 ? '' : 's') + '</div>';
       s.history.push({ mode: mode, won: won, time: Math.round(time), score: G.score, date: Date.now(), daily: ui.daily || undefined });
+      if (STUDY) setTimeout(function () { STUDY.roundDone(); }, 0);
       if (s.wins[mode] == null) s.wins[mode] = 0;
       if (s.history.length > 50) s.history = s.history.slice(-50);
       if (won) {
@@ -2851,6 +2881,11 @@
   // Firebase loads only for players who signed in before, or when someone presses "Sign in"
   if (C && load().cloud) C.init().catch(function () { /* offline: keep playing as before */ });
   var afterSplash = window.afterSplash || function (fn) { fn(); };   // opening pop-ups wait for the loading screen to finish
+  if (STUDY) {
+    STUDY.init({ load: load, save: save, openModal: openModal, closeModal: closeModal, modalOpen: modalOpen, toast: toast, show: show, ico: ico, sfx: sfx,
+      current: function () { return current; } });
+    afterSplash(function () { studyReady = true; setTimeout(function () { STUDY.maybeAsk(); }, 1200); });
+  }
   if (C && !(load().profile && load().profile.username) && !load().cloud) afterSplash(function () { setTimeout(openWelcome, 250); });
   else afterSplash(function () { setTimeout(offerSavedOnOpen, 250); });
   window.addEventListener('online', function () { refreshWeather(); });

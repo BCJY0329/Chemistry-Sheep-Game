@@ -186,5 +186,7 @@
 
   root.OrgoCloud = { submitRank: submitRank, seedRank: seedRank, fetchRanks: fetchRanks, RANK_MODES: RANK_MODES, findBattle: findBattle, watchBattle: watchBattle, updateBattle: updateBattle, finishBattle: finishBattle, cancelBattle: cancelBattle,
     init: init, onChange: onChange, signIn: signIn, signOut: signOut, pull: pull, push: push,
-    user: function () { return user; }, explain: explain };
+    user: function () { return user; }, explain: explain, config: CONFIG,
+    /* research results (study page): every participant record – the database only allows this for the admin accounts in firestore.rules */
+    studyAll: function () { return init().then(function () { return db.collection('study').get(); }).then(function (q) { return q.docs.map(function (d) { return d.data(); }); }); } };
 })(window);

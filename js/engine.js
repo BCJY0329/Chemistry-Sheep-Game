@@ -578,8 +578,46 @@
     return { ok: true, id: last };
   }
 
-  /* Hint: best free tile to pick next (heuristic). */
+  /* Hint (Dec 2026): first look for the missing cards of the set in the tray that is closest to complete –
+     anywhere on the board. If such a card is free, point at it; if it is buried, point at the free card on top of it
+     (state.hintInfo says which). Otherwise fall back to the old "best free card" heuristic. */
+  function coverChain(state, id) {   // every board tile that (directly or indirectly) sits on top of id
+    var seen = {}, out = [], stack = [id];
+    while (stack.length) {
+      var cur = stack.pop();
+      state.coveredBy[cur].forEach(function (j) { if (!seen[j] && state.tiles[j].where === 'board') { seen[j] = 1; out.push(j); stack.push(j); } });
+    }
+    return out;
+  }
   function findHint(state) {
+    state.hintInfo = null;
+    var have = {};   // series -> { type: true } in the tray
+    state.tray.forEach(function (id) { var c = state.tiles[id].card; cardKeys(c).forEach(function (k) { (have[k] = have[k] || {})[c.type] = true; }); });
+    var series = Object.keys(have).sort(function (x, y) { return Object.keys(have[y]).length - Object.keys(have[x]).length; });
+    var room = state.traySize - state.tray.length;
+    function helpsTray(t) { return cardKeys(t.card).some(function (k) { return have[k] && !have[k][t.card.type]; }); }
+    var bestDig = null;
+    for (var i = 0; i < series.length; i++) {
+      var k = series[i], n = Object.keys(have[k]).length;
+      if (bestDig && n < bestDig.n) break;   // a closer set already has a card to dig out
+      var need = state.tiles.filter(function (t) { return t.where === 'board' && t.card.type !== 'q' && !have[k][t.card.type] && cardKeys(t.card).indexOf(k) >= 0; });
+      var freeNeed = need.filter(function (t) { return isFree(state, t.id); });
+      if (freeNeed.length) { state.hintInfo = { kind: 'take', id: freeNeed[0].id, completes: n === state.types.length - 1 }; return freeNeed[0].id; }
+      need.forEach(function (t) {
+        var chain = coverChain(state, t.id), tops = chain.filter(function (j) { return isFree(state, j); });
+        if (!tops.length) return;
+        var top = tops.filter(function (j) { return helpsTray(state.tiles[j]); })[0];
+        if (top == null) { if (room <= 1) return; top = tops[0]; }   // nearly full tray: only dig through cards that fit the tray
+        if (!bestDig || chain.length < bestDig.depth) bestDig = { n: n, id: top, target: t.id, depth: chain.length };
+      });
+    }
+    if (bestDig) { state.hintInfo = { kind: 'dig', id: bestDig.id, target: bestDig.target }; return bestDig.id; }
+    var id = findHintFree(state);
+    if (id != null) state.hintInfo = { kind: 'free', id: id };
+    return id;
+  }
+  /* the old heuristic: the best free tile to pick next */
+  function findHintFree(state) {
     var trayTypes = {};
     state.tray.forEach(function (id) {
       var c = state.tiles[id].card;
