@@ -214,7 +214,8 @@ body.in-game .tabbar { display: none; }
 .tcard .tc-lbl { background: var(--tc); color: #fff; border-radius: 6px; padding: 1px 8px; font-size: 9.5px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; white-space: nowrap; }
 .tcard .tc-txt { flex: 1 1 auto; min-height: 0; width: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden; font-weight: 800; font-size: 15px; line-height: 1.12; }
 .tcard .tc-txt .tw { display: block; text-align: center; white-space: normal; overflow-wrap: normal; word-break: keep-all; }
-.tcard.static .tc-txt { flex: none; }
+.tcard.static .tc-txt { flex: 1 1 auto; text-align: center; padding: 0 6px; box-sizing: border-box; }
+.tcard.static .tc-txt.long { font-size: 0.82em; line-height: 1.08; }
 .tcard.armed { outline: 3px solid var(--gold); outline-offset: -1px; }
 .tcard.armed::after { content: "Tap again to undo"; position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center;
   background: rgba(216,182,93,.95); color: var(--forest); font-size: 11px; font-weight: 800; padding: 2px; }
@@ -994,4 +995,5 @@ body[data-screen="snap"] .home-fab, body[data-screen="draw"] .home-fab { display
 .st-table th { font: 800 .72rem var(--mono-font, monospace); text-transform: uppercase; letter-spacing: .05em; color: var(--botanical, #294C3C); }
 .st-table td small { display: block; opacity: .65; font-size: .78em; }
 .admin-card { border: 2px dashed var(--gold, #D8B65D); }
+.tut-row:has(> .tcard:nth-child(4)) { display: grid; grid-template-columns: repeat(2, 96px); justify-content: center; }
 .proto-tag { position: fixed; z-index: 200; bottom: calc(70px + env(safe-area-inset-bottom)); left: 50%; transform: translateX(-50%); background: rgba(168,88,26,.9); color: #fff; font-size: 10.5px; font-weight: 800; padding: 2px 10px; border-radius: 999px; pointer-events: none; white-space: nowrap; }
