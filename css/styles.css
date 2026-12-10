@@ -1101,3 +1101,48 @@ body[data-screen="snap"] .home-fab, body[data-screen="draw"] .home-fab { display
 .lp-pq { text-align: center; }
 .lp-pq-pic { display: flex; justify-content: center; }
 .lp-gift { margin-top: 8px; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 8px 10px; border-radius: 12px; background: var(--gold-lt, #F5EDCF); color: var(--gold-tx, #6E5A22); font-weight: 700; animation: pop .3s; }
+
+/* ---------- my profile, help centre, feedback centre (js/me.js) ---------- */
+#labid.tappable { cursor: pointer; }
+#labid.tappable:active { transform: translateY(1px); }
+.badge-ico img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.me-modal, .help-modal { text-align: left; }
+.me-modal h2, .help-modal h2 { text-align: center; }
+.me-pic { display: flex; justify-content: center; margin: 4px 0 8px; }
+.me-pic img, .me-noimg { width: 96px; height: 96px; border-radius: 50%; object-fit: cover; border: 4px solid var(--forest, #1F4035); background: var(--mint-lt, #ECF4EC); }
+.me-noimg { display: flex; align-items: center; justify-content: center; color: var(--forest, #1F4035); }
+.me-noimg .ico svg { width: 40px; height: 40px; }
+.me-pic-btns { display: flex; gap: 6px; justify-content: center; }
+.me-pic-btns label.btn { cursor: pointer; display: inline-flex; align-items: center; gap: 6px; }
+.me-pic-btns + .small-note { text-align: center; }
+.me-list .set-row > div { flex: 1; min-width: 0; }
+.me-wait { font-weight: 700; opacity: .7; font-size: .75rem; text-align: right; }
+.me-bday { display: flex; gap: 8px; justify-content: center; margin: 10px 0; }
+.me-bday select { font: 700 1rem var(--ui-font); padding: 8px 10px; border-radius: 10px; border: 2px solid var(--line, #CBD8C4); background: var(--cream, #FBFAEF); color: var(--ink, #1E3229); }
+.me-big { text-align: center; font: 800 1.6rem var(--ui-font); color: var(--forest, #1F4035); margin: 6px 0; }
+.help-h { margin: 14px 0 6px; font-size: .95rem; color: var(--forest, #1F4035); }
+.help-q { border: 2px solid var(--line, #CBD8C4); border-radius: 10px; margin: 6px 0; background: var(--cream, #FBFAEF); }
+.help-q summary { cursor: pointer; padding: 9px 12px; font-weight: 800; font-size: .9rem; list-style-position: inside; }
+.help-q[open] summary { border-bottom: 1px dashed var(--line, #CBD8C4); }
+.help-q p { margin: 0; padding: 9px 12px; font-size: .86rem; line-height: 1.45; }
+.fb-cats { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin: 8px 0; }
+.fb-cat { display: flex; align-items: center; gap: 6px; padding: 8px; border-radius: 10px; border: 2px solid var(--line, #CBD8C4); background: var(--cream, #FBFAEF); font-size: .8rem; font-weight: 700; cursor: pointer; }
+.fb-cat:has(input:checked) { border-color: var(--forest, #1F4035); background: var(--mint-lt, #ECF4EC); }
+#fb-text { width: 100%; box-sizing: border-box; font: .95rem var(--ui-font); padding: 10px; border-radius: 10px; border: 2px solid var(--line, #CBD8C4); background: #fff; color: var(--ink, #1E3229); resize: vertical; }
+.fb-count { text-align: right; font-size: .72rem; opacity: .6; }
+.fb-me { display: flex; gap: 6px; align-items: center; font-size: .82rem; margin-top: 6px; }
+.fb-list { display: grid; gap: 8px; max-height: 420px; overflow-y: auto; }
+.fb-item { padding: 8px 10px; border-radius: 10px; background: var(--mint-lt, #ECF4EC); }
+.fb-meta { font-size: .72rem; opacity: .75; }
+.fb-item p { margin: 4px 0 0; font-size: .88rem; white-space: pre-wrap; word-break: break-word; }
+/* sink + flood (js/labplay.js) */
+.lab-view.tap-on .li-water { opacity: 1; stroke-dasharray: 3 3; animation: liwater .3s linear infinite; }
+.lab-view .flood-wave { animation: floodw 3s linear infinite; } @keyframes floodw { to { transform: translateX(50px); } }
+.lab-view .flood-ripple { transform-box: fill-box; transform-origin: center; animation: floodr 2.4s ease-out infinite; } @keyframes floodr { from { transform: scale(.3); opacity: 1; } to { transform: scale(1.4); opacity: 0; } }
+.lp-flood { display: flex; align-items: center; gap: 10px; padding: 10px; border-radius: 12px; background: #dcefff; color: #1b4a6b; margin: 6px 0; }
+.lp-flood > div { flex: 1; display: flex; flex-direction: column; }
+.lp-flood small { opacity: .8; font-weight: 600; }
+.lp-flood .ico svg { width: 26px; height: 26px; }
+.lab-parts { margin: 0 0 12px; }
+.lab-parts button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; padding: 10px 4px; }
+.lab-parts button .ico svg, .lab-parts button svg { width: 18px; height: 18px; }

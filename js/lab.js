@@ -1,6 +1,6 @@
 /* =====================================================================
    ORGO-GO! – MY LAB
-   The player's own lab: it starts dusty and broken. Coins (4% of each
+   The player's own lab: it starts dusty and broken. Coins (5% of each
    round's score) pay to renovate it, then to buy apparatus, decorations
    and upgrades. Everything is drawn here as one SVG (viewBox 400 x 250).
    Exposes window.Lab = { RENO, DECO, UP, POWER, svg(state, sky), ... }.
@@ -49,7 +49,7 @@
   ];
   var OLD_POWER_PRICE = { scanner: 30, shield: 50, freeze: 70, peeker: 110, catalyst: 120 };
   function legacyPowerSpent(st) { var b = st.buys || {}, t = 0; Object.keys(OLD_POWER_PRICE).forEach(function (k) { t += (b[k] || 0) * OLD_POWER_PRICE[k]; }); return t; }
-  var COIN_RATE = 0.04;   // Beginner rounds earn no coins
+  var COIN_RATE = 0.05;   // Beginner rounds earn no coins
 
   /* ---------- drawing helpers ---------- */
   function R(x, y, w, h, f, ex) { return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="' + f + '"' + (ex || '') + '/>'; }
@@ -150,7 +150,7 @@
         else b += R(dx, 162, dw, 46, f.benches ? '#eef2f1' : '#b5b09e', S(f.benches ? '#a3adab' : '#6f6a58', 1.1)) + R(dx + dw / 2 - 6, 168, 12, 3, f.benches ? '#7d8b92' : '#6f6a58');
       }
       b += R(tapX - 14, 147, 28, 6, f.taps ? '#9fb3b8' : '#6d6957', ' rx="2"');
-      b += f.taps ? item('taps', L('M' + tapX + ' 147v-14q0-6 6-6h4v6', '#8fa3a8', 3) + '<path class="li-water" d="M' + (tapX + 10) + ' 134v12" stroke="#7fc6e8" stroke-width="2.4" stroke-linecap="round"/>') : L('M' + tapX + ' 147v-10l9 4', '#7a5a3a', 3) + C(tapX + 10, 146, 1.6, '#6fb6d8');
+      b += f.taps ? item('taps', R(tapX - 1, 118, 24, 30, 'transparent') + L('M' + tapX + ' 147v-14q0-6 6-6h4v6', '#8fa3a8', 3) + '<path class="li-water" d="M' + (tapX + 10) + ' 134v12" stroke="#7fc6e8" stroke-width="2.4" stroke-linecap="round"/>') : L('M' + tapX + ' 147v-10l9 4', '#7a5a3a', 3) + C(tapX + 10, 146, 1.6, '#6fb6d8');
       if (!f.benches) b += P('M' + (x + 18) + ' 148q10-4 20 0q-10 4-20 0z', '#6d6957', ' opacity=".6"') + R(x + w - 46, 138, 22, 9, '#d8c79a', S('#8e7c4a', 1) + ' transform="rotate(-8 ' + (x + w - 35) + ' 142)"') + L('M' + (x + 60) + ' 146l6-5l4 4', '#c9c2ae', 1.4);
       return b;
     }
@@ -170,7 +170,7 @@
       if (ok) return P('M' + (x - 13) + ' ' + y + 'h26l-4 4h-18z', '#3d5f63') + C(x, y - 2, 13, '#4f7c80', S('#2f5357', 1.2) + ' transform="scale(1 .35) translate(0 ' + ((y - 2) / 0.35 - (y - 2)) + ')"') + L('M' + (x - 9) + ' ' + (y + 3) + 'l-4 30M' + (x + 9) + ' ' + (y + 3) + 'l4 30M' + x + ' ' + (y + 3) + 'v30M' + (x - 11) + ' ' + (y + 20) + 'h22', '#55636a', 2.2);
       return L('M' + (x - 9) + ' ' + (y + 3) + 'l-4 30M' + (x + 9) + ' ' + (y + 3) + 'l4 30M' + (x - 11) + ' ' + (y + 20) + 'h22', '#6e6a5c', 2.2) + P('M' + (x - 12) + ' ' + y + 'h24', '#5a564a', S('#5a564a', 2));
     }
-    if (f.stools) s += stool(120, 206, true) + stool(200, 200, true) + stool(286, 208, true);
+    if (f.stools) s += item('stool1', stool(120, 206, true), pos) + item('stool2', stool(200, 200, true), pos) + item('stool3', stool(286, 208, true), pos);   // movable in Arrange mode
     else {
       s += stool(120, 206, false) + stool(200, 200, false);
       s += '<g transform="rotate(78 286 226)">' + stool(286, 208, true) + '</g>';
@@ -186,6 +186,10 @@
       [[62, 232, 10], [150, 238, -14], [238, 224, 20], [312, 244, 6], [96, 246, -4]].forEach(function (p) { s += '<rect x="' + p[0] + '" y="' + p[1] + '" width="16" height="11" fill="#f3efe2" stroke="#9b9580" stroke-width="1" transform="rotate(' + p[2] + ' ' + p[0] + ' ' + p[1] + ')"/>'; });
       s += C(180, 236, 6, '#e8e2cf', S('#9b9580', 1)) + C(270, 240, 5, '#e8e2cf', S('#9b9580', 1)) + P('M210 244l6-5l3 6zM222 246l4-6l5 5z', '#cfe6ea', S('#7f9aa0', 0.8)) + P('M40 228q10-4 18 2q-8 4-18-2z', '#6b5b45', ' opacity=".6"');
     }
+    /* flood: the tap was left running too long (labplay.js) */
+    if (flooded(st)) s += '<g class="lab-flood"><path d="M0 172q25-5 50 0t50 0t50 0t50 0t50 0t50 0t50 0t50 0V250H0z" fill="#5fb6e0" opacity=".55"/>' +
+      '<path class="flood-wave" d="M-50 178q25-5 50 0t50 0t50 0t50 0t50 0t50 0t50 0t50 0t50 0t50 0" fill="none" stroke="#e6f6ff" stroke-width="2" opacity=".8"/>' +
+      [[60, 205], [170, 228], [250, 198], [340, 232]].map(function (p) { return '<ellipse class="flood-ripple" cx="' + p[0] + '" cy="' + p[1] + '" rx="16" ry="4" fill="none" stroke="#e6f6ff" stroke-width="1.4"/>'; }).join('') + '</g>';
     if (opts.extra) s += opts.extra;   // e.g. the freed plushies walking around (drawn by labplay.js)
     /* sparkles when everything is renovated */
     if (opts.sparkle) s += '<path class="lab-spark" d="M60 30l2 5l5 2l-5 2l-2 5l-2-5l-5-2l5-2z" fill="#ffd54a"/><path class="lab-spark s2" d="M330 20l2 5l5 2l-5 2l-2 5l-2-5l-5-2l5-2z" fill="#ffd54a"/>';
@@ -195,6 +199,8 @@
   function fixedCount(st) { return RENO.filter(function (r) { return (st.fix || {})[r.id]; }).length; }
   function renovated(st) { return fixedCount(st) === RENO.length; }
   /* coins = earned − everything bought (works with max-merging across devices) */
+  var FLOOD_CLEAN = 50;
+  function flooded(st) { return (st.floods || 0) > (st.cleans || 0); }
   function priceOf(st) {
     var spent = 0, f = st.fix || {}, d = st.deco || {}, u = st.up || {}, b = st.buys || {};
     RENO.forEach(function (r) { if (f[r.id]) spent += r.cost; });
@@ -203,10 +209,11 @@
     // power-ups: what was actually paid (prices changed once, so older purchases keep their old price)
     if (st.powerSpent != null) spent += st.powerSpent;
     else POWER.forEach(function (p) { spent += (b[p.id] || 0) * (OLD_POWER_PRICE[p.id] || p.cost); });
+    spent += (st.cleans || 0) * FLOOD_CLEAN;   // cleaning up after leaving the tap running (labplay.js)
     return spent;
   }
   function coins(st) { return Math.max(0, Math.floor(st.earned || 0) - priceOf(st)); }
   function owned(st, id) { return Math.max(0, ((st.buys || {})[id] || 0) - ((st.used || {})[id] || 0)); }
 
-  root.Lab = { legacyPowerSpent: legacyPowerSpent, RENO: RENO, DECO: DECO, UP: UP, POWER: POWER, COIN_RATE: COIN_RATE, svg: svg, fixedCount: fixedCount, renovated: renovated, coins: coins, owned: owned, priceOf: priceOf };
+  root.Lab = { FLOOD_CLEAN: FLOOD_CLEAN, flooded: flooded, legacyPowerSpent: legacyPowerSpent, RENO: RENO, DECO: DECO, UP: UP, POWER: POWER, COIN_RATE: COIN_RATE, svg: svg, fixedCount: fixedCount, renovated: renovated, coins: coins, owned: owned, priceOf: priceOf };
 })(window);

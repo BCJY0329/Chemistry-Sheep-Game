@@ -188,5 +188,6 @@
     init: init, onChange: onChange, signIn: signIn, signOut: signOut, pull: pull, push: push,
     user: function () { return user; }, explain: explain, config: CONFIG,
     /* research results (study page): every participant record – the database only allows this for the admin accounts in firestore.rules */
-    studyAll: function () { return init().then(function () { return db.collection('study').get(); }).then(function (q) { return q.docs.map(function (d) { return d.data(); }); }); } };
+    studyAll: function () { return init().then(function () { return db.collection('study').get(); }).then(function (q) { return q.docs.map(function (d) { return d.data(); }); }); },
+    feedbackAll: function () { return init().then(function () { return db.collection('feedback').get(); }).then(function (q) { return q.docs.map(function (d) { return d.data(); }); }); } };
 })(window);

@@ -42,6 +42,24 @@ service cloud.firestore {
       allow create, update: if request.auth != null && request.auth.uid == id && okStudy(request.resource.data);
       allow delete: if false;
     }
+    // Feedback centre: anyone with the anonymous sign-in can send a message (create only); only the research accounts can read them.
+    match /feedback/{id} {
+      function fbAdmin() {
+        return request.auth != null && request.auth.token.email_verified == true
+          && request.auth.token.email in ['bcxy1221@gmail.com'];
+      }
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['cat', 'text', 'name', 'cls', 'ua', 'at', 'uid'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.cat in ['bug', 'idea', 'chem', 'other']
+        && request.resource.data.text is string && request.resource.data.text.size() >= 3 && request.resource.data.text.size() <= 1000
+        && request.resource.data.name is string && request.resource.data.name.size() <= 20
+        && request.resource.data.cls is string && request.resource.data.cls.size() <= 10
+        && request.resource.data.ua is string && request.resource.data.ua.size() <= 160
+        && request.resource.data.at is int;
+      allow read: if fbAdmin();
+      allow update, delete: if false;
+    }
     // Online rankings: anyone can read; each player only writes their own record, one finished round at a time.
     match /ranks/{id} {
       function ok(d) {

@@ -31,7 +31,7 @@
     });
     return loading;
   }
-  var DECO_IDS = ['plant', 'safety', 'clock', 'poster', 'beakers', 'model', 'burner', 'microscope', 'distill', 'chalkboard', 'magnifier', 'mirror'];
+  var DECO_IDS = ['plant', 'safety', 'clock', 'poster', 'beakers', 'model', 'burner', 'microscope', 'distill', 'chalkboard', 'magnifier', 'mirror', 'stool1', 'stool2', 'stool3'];
   var EXP = [
     { id: 'tests', item: 'beakers', name: 'Functional group tests', icon: 'tubes', desc: 'Add reagents to an unknown sample and work out its class of compound.' },
     { id: 'build', item: 'model', name: 'Build a molecule', icon: 'learn', desc: 'Join pieces to build the compound asked for.' },
@@ -93,8 +93,26 @@
   function pulse(g, cls, ms) { g.classList.remove(cls); void g.getBoundingClientRect(); g.classList.add(cls); setTimeout(function () { g.classList.remove(cls); }, ms || 1200); }
 
   /* ---------------------------------------------------------------- the lab view */
+  /* the sink: left running for FLOOD_MS it overflows and floods the lab (checked even after time away) */
+  var FLOOD_MS = 60000, WARN_MS = 40000, warned = false, floodTimer = null;
+  function floodCheck() {
+    var b = H.bank(), view = document.getElementById('lab-view');
+    if (!b.tapAt) return;
+    var t = Date.now() - b.tapAt;
+    if (t >= FLOOD_MS) {
+      b.tapAt = 0; b.floods = (b.floods || 0) + 1; H.save();
+      H.sfx.bad && H.sfx.bad();
+      H.rerender();
+      H.openModal('<div class="big-icon warm">' + H.ico('drop') + '</div><h2>Oh no – the lab flooded!</h2><p>The tap was left running and the sink overflowed. Cleaning up costs <b>' + root.Lab.FLOOD_CLEAN + ' coins</b> (in Lab activities).</p><p class="small-note">Always turn the tap off after you use it!</p>', [{ label: 'OK' }]);
+      return;
+    }
+    if (t >= WARN_MS && !warned && view) { warned = true; var g = view.querySelector('[data-li="taps"]'); if (g) bubble(view, g, 'The sink is about to overflow – turn the tap off!', 4000); }
+  }
   function attach(view) {
     view.classList.toggle('arranging', st.arranging);
+    view.classList.toggle('tap-on', !!H.bank().tapAt);
+    clearInterval(floodTimer); floodTimer = setInterval(function () { if (H.current() === 'lab') floodCheck(); }, 1000);
+    if (H.bank().tapAt && Date.now() - H.bank().tapAt >= FLOOD_MS) setTimeout(floodCheck, 300);
     view.classList.toggle('lights-off', st.lightsOff);
     var svg = view.querySelector('.lab-svg'); if (!svg) return;
     var bn = svg.querySelector('[data-li="burner"]'); if (bn) bn.classList.toggle('off', st.burnerOff);
@@ -147,7 +165,14 @@
     var sfx = H.sfx;
     if (id === 'light') { st.lightsOff = !st.lightsOff; view.classList.toggle('lights-off', st.lightsOff); sfx.undo && sfx.undo(); return; }
     if (id === 'window') { st.windowOpen = !st.windowOpen; g.classList.toggle('open', st.windowOpen); sfx.pick && sfx.pick(); return; }
-    if (id === 'taps') { pulse(g, 'run', 2600); sfx.pick && sfx.pick(); return; }
+    if (id === 'taps') {
+      var b = H.bank();
+      if (root.Lab.flooded(b)) { sfx.bad && sfx.bad(); bubble(view, g, 'The lab is flooded! Clean it up first (Lab activities).'); return; }
+      b.tapAt = b.tapAt ? 0 : Date.now(); warned = false; H.save(); sfx.pick && sfx.pick();
+      view.classList.toggle('tap-on', !!b.tapAt);
+      bubble(view, g, b.tapAt ? 'Tap on – remember to turn it off!' : 'Tap off.');
+      return;
+    }
     if (id === 'plant') { pulse(g, 'sway', 1400); sfx.pick && sfx.pick(); return; }
     if (id === 'clock') { pulse(g, 'spin', 1300); sfx.pick && sfx.pick(); var t = new Date(); bubble(view, g, 'It is ' + t.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + '.'); return; }
     if (id === 'burner') { st.burnerOff = !st.burnerOff; g.classList.toggle('off', st.burnerOff); sfx.hint && sfx.hint(); bubble(view, g, st.burnerOff ? 'Burner off.' : 'Burner on – mind the flame!'); return; }
@@ -158,12 +183,13 @@
 
   /* ---------------------------------------------------------------- the activities card (under the lab picture) */
   function card() {
-    var b = H.bank(), deco = b.deco || {}, renovated = H.renovated(), any = DECO_IDS.some(function (i) { return deco[i]; }), fr = freed().length;
+    var b = H.bank(), deco = b.deco || {}, renovated = H.renovated(), any = DECO_IDS.some(function (i) { return deco[i]; }) || !!(b.fix && b.fix.stools), fr = freed().length;
     var html = '<div class="card lp-card"><div class="card-head"><h3>' + H.ico('flask') + ' Lab activities</h3>' +
       (any ? '<button class="btn small ' + (st.arranging ? '' : 'alt') + '" data-lp="arrange">' + (st.arranging ? 'Done' : 'Arrange') + '</button>' : '') + '</div>';
-    if (st.arranging) html += '<p class="lp-note on">Drag your decorations and apparatus to move them. Tap <b>Done</b> when you finish.' +
+    if (st.arranging) html += '<p class="lp-note on">Drag your stools, decorations and apparatus to move them. Tap <b>Done</b> when you finish.' +
       (b.pos && Object.keys(b.pos).length ? ' <button class="lp-link" data-lp="reset">Put everything back</button>' : '') + '</p>';
     else html += '<p class="small-note">Tap things in your lab – lights, window, taps and anything you buy – to see what they do.</p>';
+    if (root.Lab.flooded(b)) html += '<div class="lp-flood">' + H.ico('drop') + '<div><b>Your lab is flooded!</b><small>The tap was left running. Clean up to dry the floor.</small></div><button class="btn small" data-lp="clean">Clean up · ' + root.Lab.FLOOD_CLEAN + ' coins</button></div>';
     html += '<div class="lp-list">' + EXP.map(function (x) {
       var have = deco[x.item], item = (H.decoName(x.item) || x.item);
       return '<div class="lp-row' + (have ? '' : ' locked') + '"><div class="lp-ic">' + H.ico(have ? x.icon : 'lock') + '</div><div class="lp-txt"><b>' + x.name + '</b><small>' +
@@ -180,6 +206,12 @@
     if (a === 'arrange') { st.arranging = !st.arranging; if (!st.arranging) H.toast('Layout saved'); rerender(); }
     else if (a === 'reset') { H.bank().pos = {}; H.save(); H.toast('Everything is back in its place'); rerender(); }
     else if (a === 'exp') open(b.getAttribute('data-exp'));
+    else if (a === 'clean') {
+      var bk = H.bank();
+      if (!root.Lab.flooded(bk)) return true;
+      if (root.Lab.coins(bk) < root.Lab.FLOOD_CLEAN) { H.sfx.bad(); H.toast('You need ' + root.Lab.FLOOD_CLEAN + ' coins to clean up – play a round to earn more!', 2600); return true; }
+      bk.cleans = (bk.cleans || 0) + 1; H.save(); H.sfx.match(); H.toast('All dry again! Remember to turn the tap off.'); rerender();
+    }
     return true;
   }
 

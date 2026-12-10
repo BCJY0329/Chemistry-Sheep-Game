@@ -245,6 +245,23 @@
       .then(function () { upBusy = false; }, function () { upBusy = false; });   // offline / not set up yet: it is sent next time
   }
 
+  /* Feedback centre (js/me.js): one anonymous document per message in "feedback" (create only; the research accounts read it) */
+  function sendFeedback(doc) {
+    return studyAuth().then(function (u) { doc.uid = u.uid; return sApp.firestore().collection('feedback').add(doc); });
+  }
+  var FB_LABEL = { bug: 'Bug', idea: 'Idea', chem: 'Chemistry mistake', other: 'Other' };
+  function feedbackCard(box) {
+    var C = root.OrgoCloud; if (!C || !C.feedbackAll) return;
+    var card = document.createElement('div'); card.className = 'card'; card.innerHTML = '<div class="card-head"><h3>Feedback</h3></div><p class="small-note">Loading…</p>';
+    box.appendChild(card);
+    C.feedbackAll().then(function (list) {
+      list.sort(function (a, b) { return (b.at || 0) - (a.at || 0); });
+      card.innerHTML = '<div class="card-head"><h3>Feedback (' + list.length + ')</h3></div>' + (list.length ? '<div class="fb-list">' + list.slice(0, 200).map(function (f) {
+        return '<div class="fb-item"><div class="fb-meta"><b>' + esc(FB_LABEL[f.cat] || f.cat || 'Other') + '</b> · ' + (f.at ? new Date(f.at).toLocaleString() : '') + (f.name ? ' · ' + esc(f.name) + (f.cls ? ' (' + esc(f.cls) + ')' : '') : ' · anonymous') + '</div><p>' + esc(f.text) + '</p></div>';
+      }).join('') + '</div>' : '<p>No feedback yet.</p>');
+    }, function (e) { card.innerHTML = '<div class="card-head"><h3>Feedback</h3></div><p class="small-note">Could not load feedback: ' + esc(C.explain ? C.explain(e) : e) + '. Check that the new firestore.rules (with the feedback section) are published.</p>'; });
+  }
+
   /* ---------- small SVG graphs (results page + My progress) ---------- */
   function esc(x) { return String(x).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
   function r1(v) { return Math.round(v * 10) / 10; }
@@ -448,6 +465,7 @@
         FORMS.A.map(function (it, i) { return '<tr><td>' + (i + 1) + '</td><td>' + KIND_LABEL[it.k] + '</td>' + FS.map(function (f) { var v = R.forms[f].items[i]; return '<td>' + (v[1] ? pct(v[0], v[1]) + '%' : '–') + '<small>' + BY[FORMS[f][i].s].name + '</small></td>'; }).join('') + '</tr>'; }).join('') +
         '</table></div><p class="small-note">% right for each question (scroll sideways to see all 5 sets). Every row is the same kind of question in all 5 sets, so the sets should be about equally hard.</p></div>';
       box.innerHTML = html;
+      feedbackCard(box);
       box.querySelector('#study-back').addEventListener('click', function () { renderProgress(box); });
       box.querySelector('#study-csv').addEventListener('click', function () { download(R.list); });
     }, function (e) {
@@ -499,6 +517,6 @@
 
   root.OrgoStudy = {
     init: function (helpers) { H = helpers; }, record: record, roundDone: roundDone, maybeAsk: maybeAsk, renderProgress: renderProgress,
-    merge: merge, FORMS: FORMS, analyse: analyse, toCsv: toCsv, pT: pT, ADMINS: ADMINS, push: push, MAX_CHECKS: MAX_CHECKS
+    merge: merge, FORMS: FORMS, analyse: analyse, toCsv: toCsv, pT: pT, ADMINS: ADMINS, push: push, MAX_CHECKS: MAX_CHECKS, sendFeedback: sendFeedback
   };
 })(window);

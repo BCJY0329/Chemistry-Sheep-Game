@@ -77,6 +77,7 @@
     peeker: svgI('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>'),
     home: svgI('<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>'),
     shop: svgI('<path d="M4 7h16l-1 13H5zM8 7a4 4 0 0 1 8 0"/>'),
+    drop: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5c3 4.2 6.5 8 6.5 11.7a6.5 6.5 0 0 1-13 0C5.5 10.5 9 6.7 12 2.5z" fill="#5FB6E0" stroke="currentColor" stroke-width="1.6"/><path d="M9 14.5a3 3 0 0 0 3 3" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/></svg>',
     flame: '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="flame" d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3 2-4 0 2 1 3 2 3 0-4-1-6 1-10z" fill="#F2A23B"/></svg>'
   };
   function ico(name) { return '<i class="ico">' + ICON[name] + '</i>'; }
@@ -133,7 +134,7 @@
   /* ---------------- Account & cloud save ----------------
      Only progress is synced (never sound, weather location or other device settings).
      Merging keeps the best of both copies, so playing offline on two devices loses nothing important. */
-  var PL = window.Plush, C = window.OrgoCloud, SYNC_KEYS = ['wins', 'best', 'history', 'xp', 'streak', 'daily', 'mastery', 'snap', 'battle', 'bank', 'study'];
+  var PL = window.Plush, C = window.OrgoCloud, SYNC_KEYS = ['wins', 'best', 'history', 'xp', 'streak', 'daily', 'mastery', 'snap', 'battle', 'bank', 'study', 'me'], ME = window.OrgoMe;
   var studyReady = false, STUDY = window.OrgoStudy;   // check-ups and answer records for the "is the app useful?" report (js/study.js)
   function studyRec(src, sid, ok) { try { if (STUDY) STUDY.record(src, sid, ok); } catch (e) { /* never break the game */ } }
   function progressOf(s) { var o = {}; SYNC_KEYS.forEach(function (k) { o[k] = s[k]; }); return JSON.parse(JSON.stringify(o)); }
@@ -160,9 +161,10 @@
       bankHints: Math.max(na.bankHints || 0, nb.bankHints || 0), bankShuffles: Math.max(na.bankShuffles || 0, nb.bankShuffles || 0), tutorial: !!(na.tutorial || nb.tutorial) };
     var ka = a.bank || {}, kb = b.bank || {};
     function maxMap(x, y) { var r = {}; Object.keys(Object.assign({}, x, y)).forEach(function (k) { r[k] = Math.max((x || {})[k] || 0, (y || {})[k] || 0); }); return r; }
-    m.bank = { powerSpent: Math.max(ka.powerSpent != null ? ka.powerSpent : Lab.legacyPowerSpent(ka), kb.powerSpent != null ? kb.powerSpent : Lab.legacyPowerSpent(kb)), earned: Math.max(ka.earned || 0, kb.earned || 0), fix: maxMap(ka.fix, kb.fix), deco: maxMap(ka.deco, kb.deco), up: maxMap(ka.up, kb.up), buys: maxMap(ka.buys, kb.buys), used: maxMap(ka.used, kb.used), cap2000: !!(ka.cap2000 || kb.cap2000), pos: ka.pos || kb.pos || {} };
+    m.bank = { powerSpent: Math.max(ka.powerSpent != null ? ka.powerSpent : Lab.legacyPowerSpent(ka), kb.powerSpent != null ? kb.powerSpent : Lab.legacyPowerSpent(kb)), earned: Math.max(ka.earned || 0, kb.earned || 0), fix: maxMap(ka.fix, kb.fix), deco: maxMap(ka.deco, kb.deco), up: maxMap(ka.up, kb.up), buys: maxMap(ka.buys, kb.buys), used: maxMap(ka.used, kb.used), cap2000: !!(ka.cap2000 || kb.cap2000), pos: ka.pos || kb.pos || {}, tapAt: ka.tapAt || 0, floods: Math.max(ka.floods || 0, kb.floods || 0), cleans: Math.max(ka.cleans || 0, kb.cleans || 0) };
     capPowers(m.bank);
     if (STUDY && (a.study || b.study)) m.study = STUDY.merge(a.study, b.study);
+    if (ME && (a.me || b.me)) m.me = ME.mergeMe(a.me, b.me);
     m.mastery = {}; Object.keys(Object.assign({}, a.mastery, b.mastery)).forEach(function (k) { m.mastery[k] = Math.max((a.mastery || {})[k] || 0, (b.mastery || {})[k] || 0); });
     return m;
   }
@@ -539,10 +541,15 @@
   /* ---------------- Home ---------------- */
   function renderHome() {
     if (STUDY && studyReady) setTimeout(function () { STUDY.maybeAsk(); }, 700);   // the check-up pop-up (when it is due)
+    if (ME && studyReady) setTimeout(function () { if (!modalOpen()) ME.checkBirthday(); }, 900);   // 300 coins on the player's birthday (once a year)
+    var lid = $('#labid');
+    if (ME && lid && !lid.meWired) { lid.meWired = true; lid.classList.add('tappable'); lid.setAttribute('role', 'button'); lid.setAttribute('tabindex', '0'); lid.setAttribute('aria-label', 'My profile');
+      lid.addEventListener('click', function () { if (load().profile && load().profile.username) ME.openProfile(); else askProfile(); });
+      lid.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); lid.click(); } }); }
     var s = load(), r = rankInfo(s.xp), days = streakNow();
     var pct = r.next ? Math.round((s.xp - r.from) / (r.next - r.from) * 100) : 100;
-    var who = C && C.user() ? firstName() : '';
-    $('#labid').innerHTML = '<div class="badge-ico">' + (C && C.user() && C.user().photoURL ? '<img src="' + C.user().photoURL + '" alt="" referrerpolicy="no-referrer">' : ico('flask')) + '</div>' +
+    var pfh = s.profile || {}, who = pfh.username || (C && C.user() ? firstName() : '');
+    $('#labid').innerHTML = '<div class="badge-ico">' + ((ME && ME.avatarHtml()) || (C && C.user() && C.user().photoURL ? '<img src="' + C.user().photoURL + '" alt="" referrerpolicy="no-referrer">' : ico('flask'))) + '</div>' +
       '<div class="mid"><div class="eyebrow">Lab ID · Level ' + r.level + (who ? ' · ' + who.replace(/</g, '') : ' · Guest') + '</div>' +
       '<h3>' + r.name + '</h3><div class="xpbar"><i style="width:' + pct + '%"></i></div>' +
       '<div class="xp-txt">' + (r.next ? s.xp + ' / ' + r.next + ' XP to ' + r.nextName : s.xp + ' XP · top rank!') + '</div></div>' +
@@ -1183,7 +1190,7 @@
   }
 
   /* ---------------- Coins, My Lab and power-ups ----------------
-     Every round (except Beginner) pays coins = 4% of its final score. Coins renovate the dusty lab (10 jobs), then buy
+     Every round (except Beginner) pays coins = 5% of its final score. Coins renovate the dusty lab (10 jobs), then buy
      apparatus, decorations and upgrades, and coin-only power-ups (no time or score penalty). */
   var LB = window.Lab, LP = window.LabPlay;   // LabPlay: taps, arranging, plushies and experiments in the lab (js/labplay.js)
   function bank() { return load().bank; }
@@ -1256,7 +1263,7 @@
   }
 
   /* --- the Lab screen --- */
-  var labTab = null;
+  var labTab = null, labPart = null;   // labPart: 'act' (Lab activities) or 'shop' (Lab shop) – one at a time, so no long scrolling
   function renderLab(flash) {
     var b = bank(), done = LB.renovated(b), n = LB.fixedCount(b);
     var view = $('#lab-view');
@@ -1300,8 +1307,10 @@
         else row(p.id, title, p.desc, p.cost, 'Have ' + have + ' / ' + POWER_MAX, 'power');
       });
     }
-    $('#lab-body').innerHTML = (LP ? LP.card() : '') + '<div class="card shop-card"><div class="card-head"><h3>' + ICON.shop + ' Lab shop</h3><span>' + coinHtml(coinsNow()) + '</span></div>' + html + '<div class="shop-list">' + rows.join('') + '</div>' +
-      '<p class="small-note">You earn coins after every round from Easy upwards (and Battle): 4% of your score. Beginner rounds don\'t earn coins.</p></div>';
+    if (!labPart) labPart = done && LP ? 'act' : 'shop';
+    var partBar = LP ? '<div class="seg lab-parts">' + [['act', ICON.flask + ' Lab activities'], ['shop', ICON.shop + ' Lab shop']].map(function (t) { return '<button class="' + (labPart === t[0] ? 'on' : '') + '" data-labpart="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' : '';
+    $('#lab-body').innerHTML = partBar + (LP && labPart === 'act' ? LP.card() : '') + (LP && labPart === 'act' ? '' : '<div class="card shop-card"><div class="card-head"><h3>' + ICON.shop + ' Lab shop</h3><span>' + coinHtml(coinsNow()) + '</span></div>' + html + '<div class="shop-list">' + rows.join('') + '</div>' +
+      '<p class="small-note">You earn coins after every round from Easy upwards (and Battle): 5% of your score. Beginner rounds don\'t earn coins.</p></div>');
   }
   function buyFix(id) {
     var r = LB.RENO.filter(function (x) { return x.id === id; })[0], b = bank();
@@ -1321,6 +1330,7 @@
     var sp = e.target.closest('.lab-spot'); if (sp) { buyFix(sp.getAttribute('data-fix')); return; }
     if (LP && e.target.closest('#lab-body [data-lp]')) { LP.onCardClick(e, function () { renderLab(); }); return; }
     var tb = e.target.closest('[data-labtab]'); if (tb) { labTab = tb.getAttribute('data-labtab'); renderLab(); return; }
+    var lpb = e.target.closest('[data-labpart]'); if (lpb) { labPart = lpb.getAttribute('data-labpart'); if (labPart === 'shop' && LP) LP.state.arranging = false; renderLab(); return; }
     var bu = e.target.closest('[data-buy]'); if (!bu) return;
     var kind = bu.getAttribute('data-buy'), id = bu.getAttribute('data-id'), b = bank();
     if (kind === 'fix') { buyFix(id); return; }
@@ -1432,7 +1442,10 @@
       '<div class="set-row">' + ico('sun') + '<div><b>Real weather in the window</b><small id="wx-desc">' + weatherDesc() + '</small></div><button class="switch' + (s.weather.on ? ' on' : '') + '" id="sw-wx" aria-label="Real weather"></button></div>' +
       (s.weather.on ? '<button class="btn small alt" id="wx-city">' + ico('pin') + ' Change location</button>' : '') +
       (inst ? '<button class="btn small" id="btn-install">Install app on this phone</button>' : '') +
+      (ME ? '<div class="set-row">' + ico('learn') + '<div><b>Help centre</b><small>How to play, sign-in problems, coins and the lab</small></div><button class="btn small alt" id="btn-help">Open</button></div>' +
+        '<div class="set-row">' + ico('pencil') + '<div><b>Feedback centre</b><small>Report a bug or share an idea</small></div><button class="btn small alt" id="btn-feedback">Open</button></div>' : '') +
       '</div>', [{ label: 'Done' }]);
+    if (ME) { $('#btn-help', m).addEventListener('click', function () { ME.openHelp(); }); $('#btn-feedback', m).addEventListener('click', function () { ME.openFeedback(); }); }
     $('#sw-sound', m).addEventListener('click', function () { s.muted = !s.muted; save(); this.classList.toggle('on', !s.muted); sfx.pick(); });
     $('#sw-music', m).addEventListener('click', function () { s.musicOff = !s.musicOff; save(); this.classList.toggle('on', !s.musicOff); musicUpdate(); });
     $('#sw-wx', m).addEventListener('click', function () {
@@ -2844,7 +2857,7 @@
     if (ui.newSpecimens.length) extra += '<div class="badge-unlock">Plushie shelf: ' + ui.newSpecimens.join(', ') + '</div>';
     var coinsWon = earnCoins(G.score, mode);
     extra = (mode === 'beginner' ? '<div class="coin-earned">No coins in Beginner <small>– win Easy rounds and up to earn coins for your lab</small></div>'
-      : '<div class="coin-earned">' + coinHtml('+' + coinsWon) + ' coins for your lab <small>(4% of ' + G.score + ' points)</small></div>') + extra;
+      : '<div class="coin-earned">' + coinHtml('+' + coinsWon) + ' coins for your lab <small>(5% of ' + G.score + ' points)</small></div>') + extra;
     var after = rankInfo(s.xp);
     if (after.level > before.level) extra += '<div class="badge-unlock">Promoted to ' + after.name + '!</div>';
     save();
@@ -2885,8 +2898,12 @@
   // Firebase loads only for players who signed in before, or when someone presses "Sign in"
   if (C && load().cloud) C.init().catch(function () { /* offline: keep playing as before */ });
   var afterSplash = window.afterSplash || function (fn) { fn(); };   // opening pop-ups wait for the loading screen to finish
-  if (LP) LP.init({ addCoins: function (n) { bank().earned += n; save(); renderLabChip(); if (current === 'lab') renderLab(); }, load: load, save: save, bank: bank, openModal: openModal, closeModal: closeModal, toast: toast, ico: ico, sfx: sfx, FG_NAME: FG_NAME,
+  if (LP) LP.init({ current: function () { return current; }, rerender: function () { if (current === 'lab') renderLab(); }, addCoins: function (n) { bank().earned += n; save(); renderLabChip(); if (current === 'lab') renderLab(); }, load: load, save: save, bank: bank, openModal: openModal, closeModal: closeModal, toast: toast, ico: ico, sfx: sfx, FG_NAME: FG_NAME,
     renovated: function () { return LB.renovated(bank()); }, decoName: function (id) { var d = LB.DECO.filter(function (x) { return x.id === id; })[0]; return d && d.name; } });
+  if (ME) ME.init({ load: load, save: save, openModal: openModal, toast: toast, ico: ico, sfx: sfx,
+    user: function () { return C && C.user(); },
+    addCoins: function (n) { bank().earned += n; save(); renderLabChip(); if (current === 'lab') renderLab(); },
+    changed: function () { save(); schedulePush(); if (current === 'home') renderHome(); } });
   if (STUDY) {
     STUDY.init({ load: load, save: save, openModal: openModal, closeModal: closeModal, modalOpen: modalOpen, toast: toast, show: show, ico: ico, sfx: sfx,
       current: function () { return current; } });
