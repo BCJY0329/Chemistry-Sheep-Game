@@ -1146,3 +1146,6 @@ body[data-screen="snap"] .home-fab, body[data-screen="draw"] .home-fab { display
 .lab-parts { margin: 0 0 12px; }
 .lab-parts button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 14px; padding: 10px 4px; }
 .lab-parts button .ico svg, .lab-parts button svg { width: 18px; height: 18px; }
+.share-qr { display: flex; flex-direction: column; align-items: center; margin: 14px 0 4px; padding: 12px; border-radius: 14px; background: var(--mint-lt, #ECF4EC); }
+.share-qr img { width: 168px; height: 168px; border-radius: 8px; background: #fff; padding: 6px; image-rendering: pixelated; }
+.share-qr p { margin: 8px 0 0; font-weight: 800; color: var(--forest, #1F4035); text-align: center; }
