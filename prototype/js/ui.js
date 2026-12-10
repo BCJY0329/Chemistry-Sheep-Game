@@ -771,7 +771,7 @@
   function loadDrawBank() {   // the question bank (with its pictures) is only downloaded when Draw It! is opened
     if (DQ.length) return Promise.resolve();
     if (!dqLoading) dqLoading = new Promise(function (res, rej) {
-      var sc = document.createElement('script'); sc.src = 'js/drawq.js?v=p29';
+      var sc = document.createElement('script'); sc.src = 'js/drawq.js?v=p29b';
       sc.onload = function () { DQ = window.DRAWQ.qs; DW.setBank(window.DRAWQ); res(); };
       sc.onerror = function () { dqLoading = null; sc.remove(); rej(new Error('bank')); };
       document.head.appendChild(sc);
@@ -1265,7 +1265,7 @@
   }
 
   /* --- the Lab screen --- */
-  var labTab = null;
+  var labTab = null, labPart = null;   // labPart: 'act' (Lab activities) or 'shop' (Lab shop) – one at a time, so no long scrolling
   function renderLab(flash) {
     var b = bank(), done = LB.renovated(b), n = LB.fixedCount(b);
     var view = $('#lab-view');
@@ -1309,8 +1309,10 @@
         else row(p.id, title, p.desc, p.cost, 'Have ' + have + ' / ' + POWER_MAX, 'power');
       });
     }
-    $('#lab-body').innerHTML = (LP ? LP.card() : '') + '<div class="card shop-card"><div class="card-head"><h3>' + ICON.shop + ' Lab shop</h3><span>' + coinHtml(coinsNow()) + '</span></div>' + html + '<div class="shop-list">' + rows.join('') + '</div>' +
-      '<p class="small-note">You earn coins after every round from Easy upwards (and Battle): 4% of your score. Beginner rounds don\'t earn coins.</p></div>';
+    if (!labPart) labPart = done && LP ? 'act' : 'shop';
+    var partBar = LP ? '<div class="seg lab-parts">' + [['act', ICON.flask + ' Lab activities'], ['shop', ICON.shop + ' Lab shop']].map(function (t) { return '<button class="' + (labPart === t[0] ? 'on' : '') + '" data-labpart="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' : '';
+    $('#lab-body').innerHTML = partBar + (LP && labPart === 'act' ? LP.card() : '') + (LP && labPart === 'act' ? '' : '<div class="card shop-card"><div class="card-head"><h3>' + ICON.shop + ' Lab shop</h3><span>' + coinHtml(coinsNow()) + '</span></div>' + html + '<div class="shop-list">' + rows.join('') + '</div>' +
+      '<p class="small-note">You earn coins after every round from Easy upwards (and Battle): 4% of your score. Beginner rounds don\'t earn coins.</p></div>');
   }
   function buyFix(id) {
     var r = LB.RENO.filter(function (x) { return x.id === id; })[0], b = bank();
@@ -1330,6 +1332,7 @@
     var sp = e.target.closest('.lab-spot'); if (sp) { buyFix(sp.getAttribute('data-fix')); return; }
     if (LP && e.target.closest('#lab-body [data-lp]')) { LP.onCardClick(e, function () { renderLab(); }); return; }
     var tb = e.target.closest('[data-labtab]'); if (tb) { labTab = tb.getAttribute('data-labtab'); renderLab(); return; }
+    var lpb = e.target.closest('[data-labpart]'); if (lpb) { labPart = lpb.getAttribute('data-labpart'); if (labPart === 'shop' && LP) LP.state.arranging = false; renderLab(); return; }
     var bu = e.target.closest('[data-buy]'); if (!bu) return;
     var kind = bu.getAttribute('data-buy'), id = bu.getAttribute('data-id'), b = bank();
     if (kind === 'fix') { buyFix(id); return; }
@@ -1649,7 +1652,7 @@
   function loadFlashPics() {
     if (window.FLASHPICS) return Promise.resolve();
     if (!FC.picsLoading) FC.picsLoading = new Promise(function (res, rej) {
-      var sc = document.createElement('script'); sc.src = 'js/flashpics.js?v=p29';
+      var sc = document.createElement('script'); sc.src = 'js/flashpics.js?v=p29b';
       sc.onload = function () { res(); }; sc.onerror = function () { FC.picsLoading = null; sc.remove(); rej(); };
       document.head.appendChild(sc);
     });

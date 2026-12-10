@@ -170,7 +170,7 @@
       if (ok) return P('M' + (x - 13) + ' ' + y + 'h26l-4 4h-18z', '#3d5f63') + C(x, y - 2, 13, '#4f7c80', S('#2f5357', 1.2) + ' transform="scale(1 .35) translate(0 ' + ((y - 2) / 0.35 - (y - 2)) + ')"') + L('M' + (x - 9) + ' ' + (y + 3) + 'l-4 30M' + (x + 9) + ' ' + (y + 3) + 'l4 30M' + x + ' ' + (y + 3) + 'v30M' + (x - 11) + ' ' + (y + 20) + 'h22', '#55636a', 2.2);
       return L('M' + (x - 9) + ' ' + (y + 3) + 'l-4 30M' + (x + 9) + ' ' + (y + 3) + 'l4 30M' + (x - 11) + ' ' + (y + 20) + 'h22', '#6e6a5c', 2.2) + P('M' + (x - 12) + ' ' + y + 'h24', '#5a564a', S('#5a564a', 2));
     }
-    if (f.stools) s += stool(120, 206, true) + stool(200, 200, true) + stool(286, 208, true);
+    if (f.stools) s += item('stool1', stool(120, 206, true), pos) + item('stool2', stool(200, 200, true), pos) + item('stool3', stool(286, 208, true), pos);   // movable in Arrange mode
     else {
       s += stool(120, 206, false) + stool(200, 200, false);
       s += '<g transform="rotate(78 286 226)">' + stool(286, 208, true) + '</g>';

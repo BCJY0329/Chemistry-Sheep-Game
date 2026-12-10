@@ -31,7 +31,7 @@
     });
     return loading;
   }
-  var DECO_IDS = ['plant', 'safety', 'clock', 'poster', 'beakers', 'model', 'burner', 'microscope', 'distill', 'chalkboard', 'magnifier', 'mirror'];
+  var DECO_IDS = ['plant', 'safety', 'clock', 'poster', 'beakers', 'model', 'burner', 'microscope', 'distill', 'chalkboard', 'magnifier', 'mirror', 'stool1', 'stool2', 'stool3'];
   var EXP = [
     { id: 'tests', item: 'beakers', name: 'Functional group tests', icon: 'tubes', desc: 'Add reagents to an unknown sample and work out its class of compound.' },
     { id: 'build', item: 'model', name: 'Build a molecule', icon: 'learn', desc: 'Join pieces to build the compound asked for.' },
@@ -183,10 +183,10 @@
 
   /* ---------------------------------------------------------------- the activities card (under the lab picture) */
   function card() {
-    var b = H.bank(), deco = b.deco || {}, renovated = H.renovated(), any = DECO_IDS.some(function (i) { return deco[i]; }), fr = freed().length;
+    var b = H.bank(), deco = b.deco || {}, renovated = H.renovated(), any = DECO_IDS.some(function (i) { return deco[i]; }) || !!(b.fix && b.fix.stools), fr = freed().length;
     var html = '<div class="card lp-card"><div class="card-head"><h3>' + H.ico('flask') + ' Lab activities</h3>' +
       (any ? '<button class="btn small ' + (st.arranging ? '' : 'alt') + '" data-lp="arrange">' + (st.arranging ? 'Done' : 'Arrange') + '</button>' : '') + '</div>';
-    if (st.arranging) html += '<p class="lp-note on">Drag your decorations and apparatus to move them. Tap <b>Done</b> when you finish.' +
+    if (st.arranging) html += '<p class="lp-note on">Drag your stools, decorations and apparatus to move them. Tap <b>Done</b> when you finish.' +
       (b.pos && Object.keys(b.pos).length ? ' <button class="lp-link" data-lp="reset">Put everything back</button>' : '') + '</p>';
     else html += '<p class="small-note">Tap things in your lab – lights, window, taps and anything you buy – to see what they do.</p>';
     if (root.Lab.flooded(b)) html += '<div class="lp-flood">' + H.ico('drop') + '<div><b>Your lab is flooded!</b><small>The tap was left running. Clean up to dry the floor.</small></div><button class="btn small" data-lp="clean">Clean up · ' + root.Lab.FLOOD_CLEAN + ' coins</button></div>';
