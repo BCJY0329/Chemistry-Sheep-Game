@@ -1,6 +1,6 @@
 /* =====================================================================
    ORGO-GO! – MY LAB
-   The player's own lab: it starts dusty and broken. Coins (4% of each
+   The player's own lab: it starts dusty and broken. Coins (5% of each
    round's score) pay to renovate it, then to buy apparatus, decorations
    and upgrades. Everything is drawn here as one SVG (viewBox 400 x 250).
    Exposes window.Lab = { RENO, DECO, UP, POWER, svg(state, sky), ... }.
@@ -49,7 +49,7 @@
   ];
   var OLD_POWER_PRICE = { scanner: 30, shield: 50, freeze: 70, peeker: 110, catalyst: 120 };
   function legacyPowerSpent(st) { var b = st.buys || {}, t = 0; Object.keys(OLD_POWER_PRICE).forEach(function (k) { t += (b[k] || 0) * OLD_POWER_PRICE[k]; }); return t; }
-  var COIN_RATE = 0.04;   // Beginner rounds earn no coins
+  var COIN_RATE = 0.05;   // Beginner rounds earn no coins
 
   /* ---------- drawing helpers ---------- */
   function R(x, y, w, h, f, ex) { return '<rect x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" fill="' + f + '"' + (ex || '') + '/>'; }

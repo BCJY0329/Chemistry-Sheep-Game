@@ -771,7 +771,7 @@
   function loadDrawBank() {   // the question bank (with its pictures) is only downloaded when Draw It! is opened
     if (DQ.length) return Promise.resolve();
     if (!dqLoading) dqLoading = new Promise(function (res, rej) {
-      var sc = document.createElement('script'); sc.src = 'js/drawq.js?v=p29b';
+      var sc = document.createElement('script'); sc.src = 'js/drawq.js?v=p29c';
       sc.onload = function () { DQ = window.DRAWQ.qs; DW.setBank(window.DRAWQ); res(); };
       sc.onerror = function () { dqLoading = null; sc.remove(); rej(new Error('bank')); };
       document.head.appendChild(sc);
@@ -1192,7 +1192,7 @@
   }
 
   /* ---------------- Coins, My Lab and power-ups ----------------
-     Every round (except Beginner) pays coins = 4% of its final score. Coins renovate the dusty lab (10 jobs), then buy
+     Every round (except Beginner) pays coins = 5% of its final score. Coins renovate the dusty lab (10 jobs), then buy
      apparatus, decorations and upgrades, and coin-only power-ups (no time or score penalty). */
   var LB = window.Lab, LP = window.LabPlay;   // LabPlay: taps, arranging, plushies and experiments in the lab (js/labplay.js)
   function bank() { return load().bank; }
@@ -1312,7 +1312,7 @@
     if (!labPart) labPart = done && LP ? 'act' : 'shop';
     var partBar = LP ? '<div class="seg lab-parts">' + [['act', ICON.flask + ' Lab activities'], ['shop', ICON.shop + ' Lab shop']].map(function (t) { return '<button class="' + (labPart === t[0] ? 'on' : '') + '" data-labpart="' + t[0] + '">' + t[1] + '</button>'; }).join('') + '</div>' : '';
     $('#lab-body').innerHTML = partBar + (LP && labPart === 'act' ? LP.card() : '') + (LP && labPart === 'act' ? '' : '<div class="card shop-card"><div class="card-head"><h3>' + ICON.shop + ' Lab shop</h3><span>' + coinHtml(coinsNow()) + '</span></div>' + html + '<div class="shop-list">' + rows.join('') + '</div>' +
-      '<p class="small-note">You earn coins after every round from Easy upwards (and Battle): 4% of your score. Beginner rounds don\'t earn coins.</p></div>');
+      '<p class="small-note">You earn coins after every round from Easy upwards (and Battle): 5% of your score. Beginner rounds don\'t earn coins.</p></div>');
   }
   function buyFix(id) {
     var r = LB.RENO.filter(function (x) { return x.id === id; })[0], b = bank();
@@ -1652,7 +1652,7 @@
   function loadFlashPics() {
     if (window.FLASHPICS) return Promise.resolve();
     if (!FC.picsLoading) FC.picsLoading = new Promise(function (res, rej) {
-      var sc = document.createElement('script'); sc.src = 'js/flashpics.js?v=p29b';
+      var sc = document.createElement('script'); sc.src = 'js/flashpics.js?v=p29c';
       sc.onload = function () { res(); }; sc.onerror = function () { FC.picsLoading = null; sc.remove(); rej(); };
       document.head.appendChild(sc);
     });
@@ -2859,7 +2859,7 @@
     if (ui.newSpecimens.length) extra += '<div class="badge-unlock">Plushie shelf: ' + ui.newSpecimens.join(', ') + '</div>';
     var coinsWon = earnCoins(G.score, mode);
     extra = (mode === 'beginner' ? '<div class="coin-earned">No coins in Beginner <small>– win Easy rounds and up to earn coins for your lab</small></div>'
-      : '<div class="coin-earned">' + coinHtml('+' + coinsWon) + ' coins for your lab <small>(4% of ' + G.score + ' points)</small></div>') + extra;
+      : '<div class="coin-earned">' + coinHtml('+' + coinsWon) + ' coins for your lab <small>(5% of ' + G.score + ' points)</small></div>') + extra;
     var after = rankInfo(s.xp);
     if (after.level > before.level) extra += '<div class="badge-unlock">Promoted to ' + after.name + '!</div>';
     save();
