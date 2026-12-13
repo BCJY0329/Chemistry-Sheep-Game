@@ -212,7 +212,8 @@
     spent += (st.cleans || 0) * FLOOD_CLEAN;   // cleaning up after leaving the tap running (labplay.js)
     return spent;
   }
-  function coins(st) { return Math.max(0, Math.floor(st.earned || 0) - priceOf(st)); }
+  function giftSum(st) { var g = st.gifts || {}, n = 0; Object.keys(g).forEach(function (k) { n += +g[k] || 0; }); return n; }   // coins given by the admin (bank.gifts)
+  function coins(st) { return Math.max(0, Math.floor(st.earned || 0) + giftSum(st) - priceOf(st)); }
   function owned(st, id) { return Math.max(0, ((st.buys || {})[id] || 0) - ((st.used || {})[id] || 0)); }
 
   root.Lab = { FLOOD_CLEAN: FLOOD_CLEAN, flooded: flooded, legacyPowerSpent: legacyPowerSpent, RENO: RENO, DECO: DECO, UP: UP, POWER: POWER, COIN_RATE: COIN_RATE, svg: svg, fixedCount: fixedCount, renovated: renovated, coins: coins, owned: owned, priceOf: priceOf };

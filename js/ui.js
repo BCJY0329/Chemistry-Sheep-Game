@@ -161,7 +161,7 @@
       bankHints: Math.max(na.bankHints || 0, nb.bankHints || 0), bankShuffles: Math.max(na.bankShuffles || 0, nb.bankShuffles || 0), tutorial: !!(na.tutorial || nb.tutorial) };
     var ka = a.bank || {}, kb = b.bank || {};
     function maxMap(x, y) { var r = {}; Object.keys(Object.assign({}, x, y)).forEach(function (k) { r[k] = Math.max((x || {})[k] || 0, (y || {})[k] || 0); }); return r; }
-    m.bank = { powerSpent: Math.max(ka.powerSpent != null ? ka.powerSpent : Lab.legacyPowerSpent(ka), kb.powerSpent != null ? kb.powerSpent : Lab.legacyPowerSpent(kb)), earned: Math.max(ka.earned || 0, kb.earned || 0), fix: maxMap(ka.fix, kb.fix), deco: maxMap(ka.deco, kb.deco), up: maxMap(ka.up, kb.up), buys: maxMap(ka.buys, kb.buys), used: maxMap(ka.used, kb.used), cap2000: !!(ka.cap2000 || kb.cap2000), pos: ka.pos || kb.pos || {}, tapAt: ka.tapAt || 0, floods: Math.max(ka.floods || 0, kb.floods || 0), cleans: Math.max(ka.cleans || 0, kb.cleans || 0) };
+    m.bank = { powerSpent: Math.max(ka.powerSpent != null ? ka.powerSpent : Lab.legacyPowerSpent(ka), kb.powerSpent != null ? kb.powerSpent : Lab.legacyPowerSpent(kb)), earned: Math.max(ka.earned || 0, kb.earned || 0), fix: maxMap(ka.fix, kb.fix), deco: maxMap(ka.deco, kb.deco), up: maxMap(ka.up, kb.up), buys: maxMap(ka.buys, kb.buys), used: maxMap(ka.used, kb.used), cap2000: !!(ka.cap2000 || kb.cap2000), gifts: maxMap(ka.gifts, kb.gifts), pos: ka.pos || kb.pos || {}, tapAt: ka.tapAt || 0, floods: Math.max(ka.floods || 0, kb.floods || 0), cleans: Math.max(ka.cleans || 0, kb.cleans || 0) };
     capPowers(m.bank);
     if (STUDY && (a.study || b.study)) m.study = STUDY.merge(a.study, b.study);
     if (ME && (a.me || b.me)) m.me = ME.mergeMe(a.me, b.me);
@@ -1199,6 +1199,9 @@
   var UNLIMITED = ['74f09e55df57782ce4a6a654a16010f5da48ea0670111b7ce216a503fe6b6f18', '5e13ae7cdc4c91a85c77c64645c0bad0473ea2c3b22ccf8d8be89ec25a81c2aa', 'ad1978cfb4fef059c7f36cecaeb2c83b32d3fdf36d5cff817f4aba3409f4e34d'];
   var tester = false;
   var TESTERS = ['74f09e55df57782ce4a6a654a16010f5da48ea0670111b7ce216a503fe6b6f18', 'ad1978cfb4fef059c7f36cecaeb2c83b32d3fdf36d5cff817f4aba3409f4e34d'];   // every mode unlocked, for testing
+  /* One-time coin gifts for one account each (SHA-256 of the normalised email, so no email is in the code).
+     Kept in bank.gifts and added on top of earned coins, so syncing between devices never loses or repeats them. */
+  var GIFTS = [{ h: '3445d4038af9bf97f6ee7b2aa44b2fd375c48d667bb47c465f9d1a2bc76bcce7', id: 'gift-2026-12-13', coins: 3000 }];
   function checkUnlimited(u) {
     tester = false;
     if (!u || !u.email || !window.crypto || !crypto.subtle || !window.TextEncoder) return;
@@ -1207,6 +1210,9 @@
     crypto.subtle.digest('SHA-256', new TextEncoder().encode(em)).then(function (buf) {
       var hex = Array.from(new Uint8Array(buf)).map(function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
       var lim = UNLIMITED.indexOf(hex) >= 0; tester = TESTERS.indexOf(hex) >= 0;
+      var gift = 0;
+      GIFTS.forEach(function (g) { if (g.h !== hex) return; var gb = bank(); gb.gifts = gb.gifts || {}; if (!gb.gifts[g.id]) { gb.gifts[g.id] = g.coins; gift += g.coins; } });
+      if (gift) { save(); toast('You received ' + gift + ' coins for your lab!', 3200); if (current === 'home') renderHome(); if (current === 'lab') renderLab(); }
       if (lim) { var b = bank(); if (!b.cap2000) { b.earned = LB.priceOf(b) + 2000; b.cap2000 = true; save(); } }   // exactly 2000 coins left to spend, once
       if (lim || tester) { if (current === 'home') renderHome(); if (current === 'lab') renderLab(); }
     }).catch(function () {});
