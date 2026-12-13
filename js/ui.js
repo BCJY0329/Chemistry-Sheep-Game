@@ -1202,7 +1202,8 @@
   /* One-time coin gifts for one account each (SHA-256 of the normalised email, so no email is in the code).
      Kept in bank.gifts and added on top of earned coins, so syncing between devices never loses or repeats them. */
   var GIFTS = [{ h: '3445d4038af9bf97f6ee7b2aa44b2fd375c48d667bb47c465f9d1a2bc76bcce7', id: 'gift-2026-12-13', coins: 3000 },
-                { h: '3445d4038af9bf97f6ee7b2aa44b2fd375c48d667bb47c465f9d1a2bc76bcce7', id: 'gift-2026-12-13b', coins: 650 }];
+                { h: '3445d4038af9bf97f6ee7b2aa44b2fd375c48d667bb47c465f9d1a2bc76bcce7', id: 'gift-2026-12-13b', coins: 650 },
+                { h: '3445d4038af9bf97f6ee7b2aa44b2fd375c48d667bb47c465f9d1a2bc76bcce7', id: 'gift-2026-12-13c', coins: 500 }];
   function checkUnlimited(u) {
     tester = false;
     if (!u || !u.email || !window.crypto || !crypto.subtle || !window.TextEncoder) return;
