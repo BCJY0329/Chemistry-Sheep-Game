@@ -228,9 +228,54 @@
     ['Alkanes are described as saturated because they:', 'have only C–C single bonds', ['contain a C=C bond', 'dissolve fully in water', 'contain oxygen']],
     ['Which homologous series is unsaturated?', 'Alkene', ['Alkane', 'Alcohol', 'Haloalkane']]
   ];
+  /* why each wrong option of a fact question is wrong (same order as FACTS) */
+  var FACT_WRONG = [
+    { 'CH_3': 'CH_3 is a methyl group, not the repeating unit. Each member adds one CH_2 (1 C and 2 H).',
+      'CH': 'The next member always has 1 more C and 2 more H, which is CH_2, not CH.',
+      'C_2H_4': 'C_2H_4 is two CH_2 units: that is the difference between members two steps apart, not the next one.' },
+    { 'molecular formula': 'Each member has a different molecular formula, because each one has one more CH_2 than the one before.',
+      'boiling point': 'Boiling points are not the same: they rise as the carbon chain gets longer.',
+      'molar mass': 'Molar mass goes up by 14 g mol⁻¹ (one CH_2) from one member to the next.' },
+    { 'decreases': 'Longer chains have stronger intermolecular forces, so the boiling point goes up, not down.',
+      'stays the same': 'Each extra CH_2 makes the intermolecular forces stronger, so the boiling point changes – it rises.',
+      'drops to zero': 'The boiling point does not drop – it rises as the chain gets longer.' },
+    { 'boiling points': 'Boiling points change steadily along the series (they rise with chain length). It is the chemical properties that stay similar.',
+      'molar masses': 'Molar mass goes up by 14 g mol⁻¹ at each step, so the masses are different.',
+      'molecular formulae': 'Each member has a different molecular formula (one more CH_2 each time).' },
+    { 'carbonyl group': 'The carbonyl group is C=O, found in aldehydes and ketones.',
+      'carboxyl group': 'The carboxyl group is –COOH, found in carboxylic acids.',
+      'amino group': 'The amino group is –NH_2, found in amines.' },
+    { 'carboxyl group': 'Carboxyl is –COOH (C=O and –OH on the same carbon), found in carboxylic acids.',
+      'hydroxyl group': 'Hydroxyl is –OH, found in alcohols. It has no C=O.',
+      'ester group': 'The ester group is –COO– (a C=O joined to another O), found in esters.' },
+    { 'carbonyl group': 'Carbonyl is only the C=O part. –COOH also has an –OH on the same carbon, so it is carboxyl.',
+      'hydroxyl group': 'Hydroxyl is only the –OH part. With a C=O on the same carbon, the whole –COOH is carboxyl.',
+      'ester group': 'The ester group is –COO– with a carbon on the second O, not an H.' },
+    { 'amide group': 'The amide group is –CONH_2: its N is joined to a C=O. In amines the N has no C=O next to it.',
+      'nitrile group': 'The nitrile group is –C≡N, with no H on the N.',
+      'hydroxyl group': 'Hydroxyl is –OH: it has oxygen, not nitrogen.' },
+    { 'a hydrogen atom': 'H atoms on carbon are not drawn at all in skeletal structures – they are understood to be there.',
+      'an oxygen atom': 'O, N and halogen atoms are always written as letters in a skeletal structure.',
+      'a double bond': 'A double bond is drawn as two parallel lines, not as a corner.' },
+    { 'Condensed structural formula': 'A condensed formula groups atoms, e.g. CH_3CH_2OH, so most bonds are not drawn.',
+      'Skeletal structure': 'A skeletal structure hides the C atoms and the H atoms on them.',
+      'Molecular formula': 'A molecular formula only counts atoms, e.g. C_2H_6O. It shows no bonds.' },
+    { 'Skeletal structure': 'A skeletal structure uses lines to show how the carbons are joined.',
+      'Expanded structural formula': 'An expanded formula draws every atom and every bond, not just the counts.',
+      'Condensed structural formula': 'A condensed formula shows the atoms in order along the chain, e.g. CH_3CH_2CH_2CH_3.' },
+    { 'homologues': 'Homologues are members of the same series. They differ by CH_2, so their molecular formulae are different.',
+      'isotopes': 'Isotopes are atoms of the same element with different numbers of neutrons – not compounds.',
+      'allotropes': 'Allotropes are different forms of the same element, e.g. diamond and graphite.' },
+    { 'contain a C=C bond': 'A C=C bond makes a compound unsaturated. Alkanes have no C=C bond.',
+      'dissolve fully in water': 'Saturated is about the bonds, not solubility. Alkanes do not dissolve in water.',
+      'contain oxygen': 'Alkanes contain only C and H. Saturated means only C–C single bonds.' },
+    { 'Alkane': 'Alkanes have only C–C single bonds, so they are saturated.',
+      'Alcohol': 'Alcohols such as ethanol have only single bonds, so they are saturated.',
+      'Haloalkane': 'Haloalkanes such as chloroethane have only single bonds (C–C and C–X), so they are saturated.' }
+  ];
   function factQuestion(rng) {
     var i = rnd(rng, FACTS.length), f = FACTS[i];
-    return make(f[0], f[1], f[2], rng, { fmtOptions: true, why: function () { return { right: FACT_WHY[i], wrong: '' }; } });
+    return make(f[0], f[1], f[2], rng, { fmtOptions: true, why: function (opt) { return { right: FACT_WHY[i], wrong: (FACT_WRONG[i] || {})[opt] || '' }; } });
   }
 
   /* A random question. `avoid` = list of recent question texts to skip. */
