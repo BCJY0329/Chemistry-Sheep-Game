@@ -1108,7 +1108,7 @@
       '<div class="btns"><button class="btn" id="wb-mark">' + ico('check') + ' Mark my answer</button></div>' +
       '<div class="draw-row"><button class="btn small alt" id="wb-paper">Use paper instead</button>' + (draw.shown ? '' : '<button class="btn small alt" id="draw-show">Show answer</button>') +
         '<button class="btn small alt" id="draw-skip">Next question</button></div>' +
-      '<p class="draw-wait">' + ico('clock') + '<span><b>Marking takes about 5–10 seconds.</b> If your answer looks wrong, a stronger AI double-checks your drawing first, which takes about 20–30 seconds more – so a misread drawing is not marked wrong straight away.</span></p>' +
+      '<p class="draw-wait">' + ico('clock') + '<span><b>Reading your drawing takes about 5–10 seconds.</b> You then check what we read before it is marked – if we misread it, tap “That\'s not what I drew”.</span></p>' +
       '<p class="small-note">Tip: draw big and neat, and write the letters clearly (C, H, O, N, Cl…). Your drawing is sent to Google\'s Gemini AI only to read it.</p></div>';
   }
   var WB_ICON = {
@@ -1206,6 +1206,26 @@
   function drawGuided() { return !!drawStore().guided; }
   function drawNext() {
     var st = drawStore(), bank = drawGuided() ? DQ.filter(function (q) { return DW.GUIDE_TYPES[q.t]; }) : DQ;
+    if (draw.q && draw.watched && drawGuided()) {   // watched a demo: a similar question comes back 2 questions later
+      var sid = function (q) { try { return (DW.info(q.smi).series || []).join(); } catch (e) { return ''; } };
+      var me = draw.q, sim = bank.filter(function (q) { return q.id !== me.id && q.t === me.t && sid(q) === sid(me); });
+      st.redo = st.redo || []; st.redo.push({ id: (sim.length ? sim[Math.floor(Math.random() * sim.length)] : me).id, wait: 2 });
+    }
+    draw.watched = false; draw.redo = false;
+    if (drawGuided() && st.redo && st.redo.length) {
+      st.redo.forEach(function (r) { r.wait--; });
+      var due = st.redo.filter(function (r) { return r.wait < 0; })[0];
+      if (due) {
+        st.redo.splice(st.redo.indexOf(due), 1);
+        var rq = DQ.filter(function (q) { return q.id === due.id; })[0];
+        if (rq) {
+          draw.q = rq; draw.redo = true; save();
+          if (draw.photo) URL.revokeObjectURL(draw.photo);
+          draw.photo = null; draw.stage = 'question'; draw.res = null; draw.shown = false; draw.paid = false; draw.tries = 0; draw.step = 0; draw.gres = null;
+          WB.strokes = []; WB.tool = 'pen'; renderDraw(); return;
+        }
+      }
+    }
     var pool = bank.filter(function (q) { return st.recent.indexOf(q.id) < 0; });
     if (!pool.length) { st.recent = []; pool = bank; }
     draw.q = pool[Math.floor(Math.random() * pool.length)];
@@ -1218,8 +1238,42 @@
   function guideHtml(G) {   // PROTOTYPE: Guided mode step list
     return '<ol class="g-steps">' + G.map(function (sp, i) {
       var st = i < draw.step ? 'done' : i === draw.step ? 'now' : 'next';
-      return '<li class="g-' + st + '"><div class="gs-head"><i>' + (st === 'done' ? '✓' : i + 1) + '</i><b>' + sp.title + '</b></div>' + (st === 'now' ? '<p>' + sp.html + '</p>' : '') + '</li>'; }).join('') + '</ol>';
+      return '<li class="g-' + st + '"><div class="gs-head"><i>' + (st === 'done' ? '✓' : i + 1) + '</i><b>' + sp.title + '</b></div>' + (st === 'now' ? '<p>' + sp.html + '</p>' +
+        '<button class="btn small alt g-show" id="g-show">▶ Show me this step</button>' : '') + '</li>'; }).join('') + '</ol>' +
+      '<div class="demo-card hidden" id="demo-card"></div>';
   }
+  /* PROTOTYPE: "Show me this step" – draws only the current step on a separate demo board, then it disappears and the student draws it */
+  function demoPlay(q, G) {
+    var sp = G[draw.step], box = $('#demo-card'); if (!box) return;
+    var phase = sp.key === 'skel' ? 'skel' : sp.key === 'fg' ? 'fg' : 'full', inner = '', n = 0, STEP = 0.5;
+    if (sp.key === 'final' && q.t === 'condensed') {
+      var chars = String(q.ans).match(/[A-Z][a-z]?|\d+|./g) || []; n = chars.length; STEP = 0.16;
+      inner = '<div class="demo-cond">' + chars.map(function (c, i) { return '<span class="dm-t" style="--d:' + i + '">' + (/^\d+$/.test(c) ? '<sub>' + c + '</sub>' : c) + '</span>'; }).join('') + '</div>';
+    } else if (sp.key === 'final' && q.t === 'toexp' && q.aexp) {
+      var k = 0; STEP = 0.22;
+      var texts = q.aexp.match(/<text[^>]*>[^<]*<\/text>/g) || [], lines = q.aexp.match(/<line[^>]*\/>/g) || [];
+      var head = q.aexp.slice(0, q.aexp.indexOf('<g')).replace('class="expanded"', 'class="expanded demo-svg"');
+      inner = head + '<g font-family="Nunito,Arial,sans-serif" font-size="16" font-weight="700" text-anchor="middle" dominant-baseline="central" fill="#1d2a30">' +
+        texts.map(function (t) { return t.replace('<text', '<text class="dm-t" style="--d:' + (k++) + '"'); }).join('') + '</g><g stroke="#1d2a30" stroke-width="1.8" stroke-linecap="round">' +
+        lines.map(function (l) { return l.replace('<line', '<line class="dm" pathLength="1" style="--d:' + (k++) + '"'); }).join('') + '</g></svg>';
+      n = k;
+    } else { var d = DW.demo(q.smi, phase); if (!d) return; inner = d.svg; n = d.n; }
+    draw.watched = true;
+    box.classList.remove('hidden'); box.style.setProperty('--step', STEP + 's');
+    box.innerHTML = '<div class="demo-top"><b>Watch: ' + sp.title + '</b><small>Demo board – it disappears when it finishes</small></div><div class="demo-stage">' + inner + '</div>';
+    clearTimeout(draw.demoT);
+    draw.demoT = setTimeout(function () {
+      if (!document.body.contains(box)) return;
+      box.classList.add('fade');
+      setTimeout(function () {
+        if (!document.body.contains(box)) return;
+        box.classList.remove('fade');
+        box.innerHTML = '<div class="demo-done"><b>Your turn!</b> Now draw this step yourself on your own board.<button class="btn small alt" id="g-again">▶ Watch again</button></div>';
+        $('#g-again').addEventListener('click', function () { sfx.pick(); demoPlay(q, G); });
+      }, 600);
+    }, (n * STEP + 2.5) * 1000);
+  }
+
   function drawQuestionHtml(q) {
     if (q.t === 'condensed') return '<h2>Draw the condensed structural formula of this compound.</h2><div class="mol-box draw-skel">' + q.svg + '<small>Skeletal formula</small></div>';
     if (q.t === 'formula') return '<h2>Draw the structural formula of ' + OrgoDraw.an(OrgoDraw.label(q.series)) + ' with the formula <span class="nowrap">' + fmlHtml(q.gf) + '</span>.</h2>' +
@@ -1256,7 +1310,8 @@
     var q = draw.q, box = $('#draw-body'), st = drawStore();
     if (!q) { drawNext(); return; }
     var G = drawGuided() && DW.GUIDE_TYPES[q.t] ? DW.guide(q) : null;
-    var head = '<div class="eyebrow">' + (G ? 'Guided · ' : 'Question ' + (st.done + 1) + ' · ') + DRAW_TYPE[q.t] + '</div>' + drawQuestionHtml(q) + (G ? guideHtml(G) : '');
+    var head = (G && draw.redo ? '<div class="redo-note">↻ Practice again – a question like one you watched a demo for. Try it on your own first!</div>' : '') +
+      '<div class="eyebrow">' + (G ? 'Guided · ' : 'Question ' + (st.done + 1) + ' · ') + DRAW_TYPE[q.t] + '</div>' + drawQuestionHtml(q) + (G ? guideHtml(G) : '');
     var tog = '<div class="seg draw-modes" id="draw-modes" role="tablist">' + [['normal', 'Normal'], ['guided', 'Guided']].map(function (m) {
       return '<button role="tab" data-dmode="' + m[0] + '" class="' + ((m[0] === 'guided') === drawGuided() ? 'on' : '') + '">' + m[1] + '</button>'; }).join('') + '</div>' +
       (drawGuided() ? '<p class="small-note draw-mode-note">Guided: step-by-step help. Practice only – no coins.</p>' : '');
@@ -1277,7 +1332,22 @@
       });
       return;
     }
-    if (draw.stage === 'gstep' && draw.gres && G) {
+    if ((draw.stage === 'confirm' || draw.stage === 'confirmNo') && draw.read) {
+      var rd = draw.read, ok = rd.readable && rd.structures.length;
+      var pics = ok ? rd.structures.map(function (x) { var inf = null; try { inf = DW.info(x.smiles); } catch (e) { /* bad */ }
+        return '<div class="mol-box">' + DW.svg(x.smiles, 240, 150) + (inf ? '<small>' + fmlHtml(inf.formula) + '</small>' : '') + '</div>'; }).join('') : '';
+      if (draw.stage === 'confirm' && ok) {
+        html += '<div class="card draw-confirm"><h2>' + (draw.second ? 'Second look: is this what you drew?' : 'Is this what you drew?') + '</h2>' +
+          '<div class="draw-read">' + (draw.photo ? '<img class="snap-photo small" src="' + draw.photo + '" alt="Your drawing">' : '') + '<div><small>We read your drawing as</small>' + pics + '</div></div>' +
+          (rd.structures.length > 1 ? '<p class="small-note">We found ' + rd.structures.length + ' structures. Send just one answer.</p>' : '') +
+          '<div class="btns"><button class="btn" id="confirm-yes">Yes, mark it</button><button class="btn alt" id="confirm-no">That\'s not what I drew</button></div></div>';
+      } else {
+        html += '<div class="card draw-confirm unclear"><h2>' + (ok ? 'Sorry about that!' : 'We could not read your drawing') + '</h2>' +
+          (draw.photo ? '<img class="snap-photo small" src="' + draw.photo + '" alt="Your drawing">' : '') +
+          '<p>' + (draw.second ? 'The stronger AI could not read it either. Draw it again a little bigger and neater, with clear letters.' : 'A stronger AI can take a closer look (about 20 seconds), or you can draw it again bigger and neater.') + '</p>' +
+          '<div class="btns">' + (draw.second ? '' : '<button class="btn" id="confirm-look">Look again (stronger AI)</button>') + '<button class="btn ' + (draw.second ? '' : 'alt') + '" id="confirm-redraw">Redraw</button></div></div>';
+      }
+    } else if (draw.stage === 'gstep' && draw.gres && G) {
       var gr = draw.gres, sp = G[draw.step], gm = gr.mine && gr.mine.smiles ? DW.svg(gr.mine.smiles, 240, 150) : '';
       if (gr.ok && sp.final) {
         html += '<div class="card draw-result right">' + bigIcon('check') + '<h2>Correct! All steps done</h2><p class="small-note">Guided practice – no coins. Try Normal mode to earn coins.</p>' +
@@ -1317,7 +1387,7 @@
         '<div class="snap-btns"><label class="btn alt">' + ico('camera') + ' Take photo<input type="file" accept="image/*" capture="environment" class="snap-file"></label>' +
         '<label class="btn alt">' + ico('upload') + ' Upload screenshot<input type="file" accept="image/*" class="snap-file"></label></div>' +
         '<div class="draw-row">' + (draw.shown ? '' : '<button class="btn small alt" id="draw-show">Show answer</button>') + '<button class="btn small alt" id="draw-skip">Next question</button></div>' +
-        '<p class="draw-wait">' + ico('clock') + '<span><b>Marking takes about 5–10 seconds.</b> If your answer looks wrong, a stronger AI double-checks your drawing first, which takes about 20–30 seconds more – so a misread drawing is not marked wrong straight away.</span></p>' +
+        '<p class="draw-wait">' + ico('clock') + '<span><b>Reading your drawing takes about 5–10 seconds.</b> You then check what we read before it is marked – if we misread it, tap “That\'s not what I drew”.</span></p>' +
         '<p class="small-note">Your picture is sent to Google\'s Gemini AI only to read your drawing. Orgo-Go does not save your pictures.</p></div>';
     }
     box.innerHTML = html;
@@ -1332,6 +1402,11 @@
       var g = t.getAttribute('data-dmode') === 'guided'; if (g === drawGuided()) return;
       drawStore().guided = g; save(); sfx.pick(); drawNext(); drawTop();
     });
+    if ((b = $('#g-show'))) b.addEventListener('click', function () { sfx.pick(); demoPlay(draw.q, DW.guide(draw.q)); });
+    if ((b = $('#confirm-yes'))) b.addEventListener('click', function () { sfx.pick(); if (draw.onYes) draw.onYes(); });
+    if ((b = $('#confirm-no'))) b.addEventListener('click', function () { sfx.pick(); draw.stage = 'confirmNo'; renderDraw(); });
+    if ((b = $('#confirm-look'))) b.addEventListener('click', function () { sfx.pick(); if (draw.onLook) draw.onLook(); });
+    if ((b = $('#confirm-redraw'))) b.addEventListener('click', function () { sfx.pick(); draw.stage = drawBack(); renderDraw(); });
     if ((b = $('#g-continue'))) b.addEventListener('click', function () { sfx.pick(); draw.step++; draw.gres = null; draw.stage = drawBack(); renderDraw(); });
     if ((b = $('#draw-board'))) b.addEventListener('click', function () { sfx.pick(); draw.stage = 'board'; renderDraw(); });
     if ((b = $('#draw-next'))) b.addEventListener('click', function () { sfx.pick(); drawNext(); drawTop(); });
@@ -1348,34 +1423,29 @@
     if (draw.photo) URL.revokeObjectURL(draw.photo);
     draw.photo = URL.createObjectURL(f); draw.stage = 'checking'; draw.cancelled = false; sfx.pick(); renderDraw(); drawTop();
     var want = draw.q, guided = drawGuided() && DW.GUIDE_TYPES[want.t], step = draw.step || 0;
-    Promise.all([OrgoVision.readDrawing(f, { board: draw.src === 'board' }), DW.load()]).then(function (r) {
-      if (draw.q !== want || draw.cancelled) return;
-      var read = r[0];
-      if (read.status !== 'ok') { draw.stage = drawBack(); renderDraw(); toast('Marking is busy or offline. Please try again.', 2600); return; }
-      if (guided) {   // Guided: check only the current step; a failed step gets the careful second look too
-        var g1 = DW.guideCheck(want, read, step);
-        if (g1.ok) return gfinish(g1);
-        $('#draw-body .snap-checking p') && ($('#draw-body .snap-checking p').textContent = 'Taking a closer look…');
-        return OrgoVision.readDrawing(f, { careful: true, board: draw.src === 'board' }).then(function (read2) {
-          if (draw.q !== want || draw.cancelled) return;
-          var g2 = read2.status === 'ok' ? DW.guideCheck(want, read2, step) : null;
-          gfinish(g2 && !g2.unclear ? g2 : g1);
-        });
-      }
-      var res = DW.mark(want, read);
-      if (res.result === 'wrong' || res.result === 'unclear') {   // before saying "wrong" (or "can't read it"), the stronger model takes a careful second look
-        $('#draw-body .snap-checking p') && ($('#draw-body .snap-checking p').textContent = 'Taking a closer look…');
-        return OrgoVision.readDrawing(f, { careful: true, board: draw.src === 'board' }).then(function (read2) {
-          if (draw.q !== want || draw.cancelled) return;
-          var res2 = read2.status === 'ok' ? DW.mark(want, read2) : null;
-          finish(res2 && res2.result !== 'unclear' ? res2 : res);   // the stronger model's reading wins
-        });
-      }
-      finish(res);
-    }, function () {
-      if (draw.q !== want || draw.cancelled) return;
-      draw.stage = drawBack(); renderDraw(); toast('Could not load the marker. Check your internet.', 2600);
-    });
+    draw.second = false;
+    function readNow(careful) {
+      return Promise.all([OrgoVision.readDrawing(f, { careful: careful, board: draw.src === 'board' }), DW.load()]).then(function (r) {
+        if (draw.q !== want || draw.cancelled) return;
+        var read = r[0];
+        if (read.status !== 'ok') { draw.stage = drawBack(); renderDraw(); toast('Marking is busy or offline. Please try again.', 2600); return; }
+        draw.read = read; draw.second = !!careful;
+        draw.stage = read.readable && read.structures.length ? 'confirm' : 'confirmNo';
+        sfx.pick(); renderDraw();
+      }, function () {
+        if (draw.q !== want || draw.cancelled) return;
+        draw.stage = drawBack(); renderDraw(); toast('Could not load the marker. Check your internet.', 2600);
+      });
+    }
+    draw.onYes = function () {   // the student agrees with the reading: mark it with RDKit straight away
+      if (guided) gfinish(DW.guideCheck(want, draw.read, step)); else finish(DW.mark(want, draw.read));
+    };
+    draw.onLook = function () {
+      draw.stage = 'checking'; renderDraw();
+      $('#draw-body .snap-checking p') && ($('#draw-body .snap-checking p').textContent = 'Taking a closer look with the stronger AI…');
+      readNow(true);
+    };
+    readNow(false);
     function gfinish(g) {
       draw.gres = g; draw.stage = 'gstep';
       var last = DW.guide(want)[step].final;

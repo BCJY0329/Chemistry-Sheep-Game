@@ -369,8 +369,57 @@
     return { ok: false, why: why, mine: d };
   }
 
+
+  /* ---------- PROTOTYPE: "Show me this step" demo drawing (skeletal), built from the answer's RDKit 2D coordinates ----------
+     phase 'skel': only the C–C bonds (as single lines); 'fg': skeleton shown still, the rest drawn; 'full': everything drawn.
+     Returns { svg, n } – elements with class "dm" and style --d (order) are animated by the page. */
+  function demo(smi, phase) {
+    var m = R.get_mol(smi); if (!m) return null;
+    var mb = m.get_molblock().split('\n'), j = JSON.parse(m.get_json()), mol = j.molecules[0], dz = j.defaults.atom.z, arom = {};
+    var qb = R.get_qmol('c1ccccc1'); try { var mm = JSON.parse(m.get_substruct_matches(qb)); (Array.isArray(mm) ? mm : []).forEach(function (x) { x.atoms.forEach(function (a) { arom[a] = 1; }); }); } catch (e) { /* none */ } qb.delete(); m.delete();
+    var na = +mb[3].slice(0, 3), nb = +mb[3].slice(3, 6), A = [], B = [];
+    for (var i = 0; i < na; i++) { var L = mb[4 + i]; A.push({ x: +L.slice(0, 10), y: -(+L.slice(10, 20)), el: L.slice(31, 34).trim(), h: (mol.atoms[i] && mol.atoms[i].impHs) || 0 }); }
+    for (i = 0; i < nb; i++) { var Lb = mb[4 + na + i]; B.push({ a: +Lb.slice(0, 3) - 1, b: +Lb.slice(3, 6) - 1, o: Math.min(3, +Lb.slice(6, 9) || 1) }); }
+    var bl = B.length ? B.reduce(function (s, b) { var p = A[b.a], q = A[b.b]; return s + Math.hypot(p.x - q.x, p.y - q.y); }, 0) / B.length : 1;
+    var S = 46 / bl, xs = A.map(function (a) { return a.x * S; }), ys = A.map(function (a) { return a.y * S; });
+    var x0 = Math.min.apply(null, xs) - 30, y0 = Math.min.apply(null, ys) - 30, W = Math.max.apply(null, xs) - x0 + 30, H = Math.max.apply(null, ys) - y0 + 30;
+    var P = A.map(function (a, k) { return { x: xs[k] - x0, y: ys[k] - y0 }; });
+    var isC = function (k) { return A[k].el === 'C'; };
+    // drawing order: walk the molecule from a chain end, so it is drawn like a person would
+    var nbr = A.map(function () { return []; }); B.forEach(function (b, k) { nbr[b.a].push(k); nbr[b.b].push(k); });
+    var start = 0; A.forEach(function (a, k) { if (isC(k) && nbr[k].filter(function (e) { var o = B[e].a === k ? B[e].b : B[e].a; return isC(o); }).length === 1 && !isC(start)) start = k; });
+    if (!isC(start)) A.forEach(function (a, k) { if (isC(k) && !isC(start)) start = k; });
+    var order = [], seenB = {}, seenA = {}, q = [start]; seenA[start] = 1;
+    while (q.length) { var v = q.shift(); nbr[v].forEach(function (e) { if (seenB[e]) return; seenB[e] = 1; order.push(e); var o = B[e].a === v ? B[e].b : B[e].a; if (!seenA[o]) { seenA[o] = 1; q.push(o); } }); }
+    B.forEach(function (b, k) { if (!seenB[k]) order.push(k); });
+    var label = function (k) { var a = A[k]; return a.el === 'C' ? '' : a.el + (a.h ? 'H' + (a.h > 1 ? '<tspan dy="4" font-size="12">' + a.h + '</tspan>' : '') : ''); };
+    var cut = function (k) { return isC(k) ? 0 : 8 + 4 * (A[k].el.length + (A[k].h ? 1 : 0) + (A[k].h > 1 ? 1 : 0)); };
+    var line = function (x1, y1, x2, y2, d, still) { return '<line class="' + (still ? 'dm-still' : 'dm') + '" style="--d:' + d + '" x1="' + x1.toFixed(1) + '" y1="' + y1.toFixed(1) + '" x2="' + x2.toFixed(1) + '" y2="' + y2.toFixed(1) + '" pathLength="1"/>'; };
+    var out = [], n = 0, labelled = {};
+    var cx = P.reduce(function (s, p) { return s + p.x; }, 0) / P.length, cy = P.reduce(function (s, p) { return s + p.y; }, 0) / P.length;
+    order.forEach(function (k) {
+      var b = B[k], p = P[b.a], r = P[b.b], dx = r.x - p.x, dy = r.y - p.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
+      var x1 = p.x + ux * cut(b.a), y1 = p.y + uy * cut(b.a), x2 = r.x - ux * cut(b.b), y2 = r.y - uy * cut(b.b);
+      var cc = isC(b.a) && isC(b.b), ring = arom[b.a] && arom[b.b];
+      if (phase === 'skel' && !cc) return;
+      var stillMain = phase === 'fg' && cc;
+      out.push(line(x1, y1, x2, y2, stillMain ? 0 : n, stillMain)); if (!stillMain) n++;
+      if ((phase !== 'skel' || ring) && b.o > 1) {
+        var stillX = phase === 'fg' && ring;   // extra lines of a double / triple bond, on the inside (towards the middle)
+        var nx = -uy, ny = ux, mx = (p.x + r.x) / 2, my = (p.y + r.y) / 2, ccx = cx, ccy = cy;
+        if (ring) { var ra = Object.keys(arom); ccx = ra.reduce(function (s2, a) { return s2 + P[a].x; }, 0) / ra.length; ccy = ra.reduce(function (s2, a) { return s2 + P[a].y; }, 0) / ra.length; }
+        if ((ccx - mx) * nx + (ccy - my) * ny < 0) { nx = -nx; ny = -ny; }
+        var offs = b.o === 3 ? [6, -6] : [6.5];
+        offs.forEach(function (o) { var sh = cc ? 6 : 0; out.push(line(x1 + nx * o + ux * sh, y1 + ny * o + uy * sh, x2 + nx * o - ux * sh, y2 + ny * o - uy * sh, stillX ? 0 : n, stillX)); if (!stillX) n++; });
+      }
+      [b.a, b.b].forEach(function (a) { if (!isC(a) && !labelled[a] && phase !== 'skel') { labelled[a] = 1; out.push('<text class="dm-t" style="--d:' + n + '" x="' + P[a].x.toFixed(1) + '" y="' + P[a].y.toFixed(1) + '">' + label(a) + '</text>'); n++; } });
+    });
+    A.forEach(function (a, k) { if (!isC(k) && !labelled[k] && phase !== 'skel') { out.push('<text class="dm-t" style="--d:' + n + '" x="' + P[k].x.toFixed(1) + '" y="' + P[k].y.toFixed(1) + '">' + label(k) + '</text>'); n++; } });
+    return { n: n, svg: '<svg class="demo-svg" viewBox="0 0 ' + W.toFixed(0) + ' ' + H.toFixed(0) + '" width="' + Math.min(320, W * 1.2).toFixed(0) + '">' + out.join('') + '</svg>' };
+  }
+
   var api = { graphSmiles: graphSmiles, load: loadRDKit, setRDKit: setRDKit, info: info, canon: canon, mark: mark, isomerKind: isomerKind, svg: svg,
-    label: label, an: an, guide: guide, guideCheck: guideCheck, GUIDE_TYPES: GUIDE_TYPES, KIND_TIP: KIND_TIP, GROUP_TIP: GROUP_TIP, setBank: function (b) { Q = b; PATT = null; } };
+    label: label, an: an, guide: guide, guideCheck: guideCheck, demo: demo, GUIDE_TYPES: GUIDE_TYPES, KIND_TIP: KIND_TIP, GROUP_TIP: GROUP_TIP, setBank: function (b) { Q = b; PATT = null; } };
   root.OrgoDraw = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
