@@ -762,8 +762,8 @@
     } else {
       /* PROTOTYPE: the result is split into pages (tabs + Next button), so nothing is hidden below the fold */
       var e = (it.ai ? it.ecoInfo : ECO[it.item]) || {};
-      var pages = [['answer', 'Answer'], e.tf || (e.fun && e.fun.length) ? ['fun', e.tf ? 'Quiz' : 'Fun fact'] : null, e.eco ? ['eco', 'How green?'] : null, e.compare ? ['compare', 'Compare'] : null, e.compare && e.compare.why && e.compare.why.length ? ['why', 'Why?'] : null, it.ai && it.extrasPending ? ['wait', 'More…'] : null].filter(Boolean);
-      if (snap.page === 'wait' && !it.extrasPending) snap.page = 'fun';
+      var pages = [['answer', 'Answer'], e.tf || (e.fun && e.fun.length) ? ['fun', e.tf ? 'Quiz' : 'Fun fact'] : null, e.eco ? ['eco', 'How green?'] : null, e.compare ? ['compare', 'Compare'] : null, e.compare && e.compare.why && e.compare.why.length ? ['why', 'Why?'] : null, it.ai && it.extrasPending ? ['wait', 'More…'] : null, it.ai && !it.extrasPending && !it.ecoInfo ? ['wait', 'How green?'] : null].filter(Boolean);
+      if (snap.page === 'wait' && !it.extrasPending && it.ecoInfo) snap.page = 'fun';
       var pi = 0; pages.forEach(function (p, i) { if (p[0] === snap.page) pi = i; }); snap.page = pages[pi][0];
       var body = '';
       if (snap.page === 'answer') {
@@ -803,7 +803,9 @@
           '<details class="eco-more"' + (rows ? '' : ' open') + '><summary>Tell me more</summary><p>' + esc(ee.text) + '</p></details>' +
           (it.ai ? '<p class="small-note">AI estimate – double-check with your lecturer.</p>' : '') + '</div>';
       } else if (snap.page === 'wait') {
-        body = '<div class="pg-wait"><div class="spinner" aria-hidden="true"></div><h3>Getting the quiz and eco info…</h3><p>Almost ready – this page fills in by itself.</p></div>';
+        body = it.extrasPending ? '<div class="pg-wait"><div class="spinner" aria-hidden="true"></div><h3>Getting the quiz and eco info…</h3><p>Almost ready – this page fills in by itself.</p></div>' :
+          '<div class="pg-wait"><h3>Couldn\'t load the eco info</h3><p>The AI didn\'t send the quiz, fun facts and how-green info this time.</p>' +
+          (it.extrasErr ? '<small class="ai-reason">Reason: ' + esc(it.extrasErr) + '</small>' : '') + '<div class="btns"><button class="btn" id="eco-retry">Try again</button></div></div>';
       } else if (snap.page === 'why') {
         body = '<div class="pg-why"><h3>' + esc(e.compare.title) + '</h3><ul>' + e.compare.why.map(function (w) { return '<li>' + (it.ai ? esc(w) : w) + '</li>'; }).join('') + '</ul></div>';
       } else {
@@ -822,6 +824,7 @@
     }
     box.innerHTML = snapTabs() + html + '</div>';
     bindSnapTabs();
+    var er = $('#eco-retry'); if (er) er.addEventListener('click', function () { sfx.pick(); if (snap.item && snap.item.loadExtras) { snap.item.loadExtras(); renderSnap(); } });
     if (!done) {
       $('#snap-chips').addEventListener('click', function (e) {
         var c = e.target.closest('.chip'); if (!c) return;
@@ -1038,11 +1041,18 @@
     var main = R ? freeMol(R, v.smiles) : null;
     var holder = main ? { ai: true, item: v.item || 'your item', compound: v.compound || 'Main compound', formula: main.formula, groups: main.groups, marks: main.marks, mol: main.mol,
       facts: {}, ecoInfo: null, extrasPending: true, role: v.role } : { item: v.item, compound: v.compound, role: v.role, ecoInfo: null, extrasPending: true };
-    OrgoVision.extras(v.item || '', v.compound || '', v.smiles || '').then(function (x) {
-      holder.extrasPending = false;
-      if (x && x.status === 'ok') holder.ecoInfo = freeExtras(x, v, main, R);
-      if (snap.item === holder || snap.free === holder) renderSnap();
-    });
+    var tries = 0;
+    holder.loadExtras = function () {   // quiz, fun facts, eco info and the comparison; tried twice by itself, then a Try again button
+      holder.extrasPending = true; holder.extrasErr = null; tries++;
+      OrgoVision.extras(v.item || '', v.compound || '', v.smiles || '').then(function (x) {
+        if (x && x.status === 'ok') { try { holder.ecoInfo = freeExtras(x, v, main, R); } catch (e) { x = { status: 'bad', reason: 'odd answer from the AI' }; } }
+        if (!holder.ecoInfo && tries < 2) { holder.loadExtras(); return; }
+        holder.extrasPending = false;
+        if (!holder.ecoInfo) holder.extrasErr = (x && x.reason) || 'no answer';
+        if (snap.item === holder || snap.free === holder) renderSnap();
+      });
+    };
+    holder.loadExtras();
     if (!main) { snap.free = holder; snap.stage = 'freeInfo'; sfx.match(); renderSnap(); return; }
     snap.item = holder; snap.verdict = null; snap.stage = 'quiz'; sfx.match(); renderSnap();
   }
