@@ -291,8 +291,86 @@
     return parts.map(write).join('.');
   }
 
+
+  /* ---------- PROTOTYPE: Guided mode (step-by-step coach). Every hint and check comes from the answer's structure (RDKit), no AI text. ---------- */
+  var GUIDE_TYPES = { name: 1, condensed: 1, toskel: 1, toexp: 1 };
+  function cstats(smi) {   // carbon graph: count, pieces, longest chain (no ring), ring
+    var m = R.get_mol(smi); if (!m) return null;
+    var j = JSON.parse(m.get_json()), mol = j.molecules[0], dz = j.defaults.atom.z; m.delete();
+    var C = [], at = {}, adj = {};
+    mol.atoms.forEach(function (a, i) { if ((a.z != null ? a.z : dz) === 6) { at[i] = C.length; C.push(i); adj[C.length - 1] = []; } });
+    var edges = 0;
+    (mol.bonds || []).forEach(function (b) { var x = at[b.atoms[0]], y = at[b.atoms[1]]; if (x != null && y != null) { adj[x].push(y); adj[y].push(x); edges++; } });
+    var n = C.length, comp = [], seen = {};
+    for (var i = 0; i < n; i++) if (!seen[i]) { var c = [], st = [i]; seen[i] = 1; while (st.length) { var v = st.pop(); c.push(v); adj[v].forEach(function (w) { if (!seen[w]) { seen[w] = 1; st.push(w); } }); } comp.push(c); }
+    var rings = edges - n + comp.length, longest = 0;
+    if (!rings && n <= 40) {   // longest path in a tree: farthest from a farthest node
+      var far = function (s) { var d = {}, q = [s], last = s; d[s] = 1; while (q.length) { var v = q.shift(); last = v; adj[v].forEach(function (w) { if (!d[w]) { d[w] = d[v] + 1; q.push(w); } }); } return [last, d[last]]; };
+      comp.forEach(function (c) { var a = far(c[0]); longest = Math.max(longest, far(a[0])[1]); });
+    }
+    return { n: n, pieces: comp.map(function (c) { return c.length; }).sort(function (a, b) { return b - a; }), rings: rings, longest: longest };
+  }
+  function guide(q) {
+    if (!GUIDE_TYPES[q.t]) return null;
+    var w = info(q.smi), c = cstats(q.smi), steps = [], t = [];
+    t.push('This compound has <b>' + c.n + ' carbon atom' + (c.n > 1 ? 's' : '') + '</b>.');
+    if (w.series.indexOf('arene') >= 0 || w.series.indexOf('phenol') >= 0) t.push('6 of them make a <b>benzene ring</b>' + (c.n > 6 ? '; the other ' + (c.n - 6) + ' ' + (c.n - 6 > 1 ? 'are' : 'is') + ' joined to the ring' : '') + '.');
+    else if (c.rings) t.push('The carbons make a <b>ring</b>' + (c.n > c.pieces[0] ? '' : '') + '.');
+    else if (c.pieces.length > 1) t.push('They are in <b>' + c.pieces.length + ' parts</b> (' + c.pieces.join(' C and ') + ' C), joined through an O or N atom. Draw the parts side by side for now.');
+    else {
+      var stem = STEM[c.longest], br = c.n - c.longest;
+      t.push('The longest carbon chain has <b>' + c.longest + ' C</b>' + (q.t === 'name' && stem && q.name.indexOf(stem) >= 0 ? ' (<b>' + stem + '-</b> in the name = ' + c.longest + ')' : '') + '.');
+      t.push(br ? 'The other <b>' + br + ' C</b> ' + (br > 1 ? 'are in branches' : 'is a branch') + (q.t === 'name' ? ' – the numbers in the name tell you which carbon they hang from' : '') + '.' : 'There are no branches: it is a straight chain.');
+    }
+    var arom = w.series.indexOf('arene') >= 0 || w.series.indexOf('phenol') >= 0;
+    t.push(arom ? 'Draw the benzene ring with its <b>3 C=C double bonds</b> (alternating), plus any other carbons. No other atoms yet.' : 'Draw <b>only the carbons</b> and the C–C bonds for now (a zigzag line is fine).');
+    steps.push({ key: 'skel', title: 'Carbon skeleton', html: t.join(' ') });
+    var fg = w.series.filter(function (x) { return x !== 'alkane' && x !== 'cycloalkane' && x !== 'arene'; });
+    if (fg.length) steps.push({ key: 'fg', title: fg.length > 1 ? 'Functional groups' : 'Functional group',
+      html: 'It is ' + listSeries(fg.map(function (x) { return an(label(x)); })) + '. ' +
+        fg.map(function (x) { return GROUP_TIP[x]; }).join(' ') + ' Add ' + (fg.length > 1 ? 'them' : 'it') + ' to your skeleton' +
+        (q.t === 'name' ? ' – the number in the name tells you which carbon it goes on.' : ' – look at the question to see which carbon it goes on.') });
+    var last = { name: ['Finish & check', 'Check every C has 4 bonds (in a skeletal drawing the H on carbons are not drawn). Then check your whole answer.'],
+      toskel: ['Write it as skeletal', 'Now make it <b>skeletal</b>: lines only, every corner and line end is a C. Write only O, N, halogens and the H on O or N.'],
+      condensed: ['Write it as condensed', 'Now write it as a <b>condensed</b> formula: each C with its H atoms in order, like CH<sub>3</sub>CH<sub>2</sub>…, with branches in brackets.'],
+      toexp: ['Write it as expanded', 'Now draw it <b>expanded</b>: write every C and every H, and draw every bond. Each C has exactly 4 bonds.'] }[q.t];
+    if (q.t !== 'name' || !fg.length) steps.push({ key: 'final', title: last[0], html: last[1] });
+    steps[steps.length - 1].final = true;
+    return steps;
+  }
+  function guideCheck(q, read, step) {   // answers { ok, why:[html] }; the final step uses the normal marking
+    var steps = guide(q), sp = steps[step];
+    var finalMark = function () { var r = mark(q, read); return { ok: r.result === 'right', unclear: r.result === 'unclear', why: r.why || [], tip: r.tip, mine: r.mine }; };
+    if (sp.final && sp.key !== 'fg') return finalMark();
+    if (!read || !read.readable || !read.structures || !read.structures.length) return { ok: false, unclear: true, why: ['We could not find a drawing. Draw a little bigger and neater.'] };
+    var smi = read.structures.map(function (x) { return x.smiles; }).join('.'), d = info(smi), w = info(q.smi);
+    if (!d) return { ok: false, why: ['Some atoms have too many bonds. Each C can have at most 4 bonds.'] };
+    var dc = cstats(smi), wc = cstats(q.smi), why = [];
+    if (sp.key === 'skel') {
+      if (d.skeleton === w.skeleton) return { ok: true, mine: d };
+      if (dc.n !== wc.n) why.push('You have <b>' + dc.n + ' C</b>, it needs <b>' + wc.n + ' C</b>.');
+      else if (wc.pieces.length > 1 && dc.pieces.join() !== wc.pieces.join()) why.push('The carbons should be in ' + wc.pieces.length + ' parts: ' + wc.pieces.join(' C and ') + ' C.');
+      else if (wc.rings !== dc.rings) why.push(wc.rings ? 'The carbons should make a ring.' : 'There should be no ring.');
+      else if (!wc.rings && dc.longest !== wc.longest) why.push('Your longest chain has ' + dc.longest + ' C, it should have <b>' + wc.longest + ' C</b>.');
+      else why.push('The number of carbons and the chain length are right, but a branch is on the wrong carbon.');
+      return { ok: false, why: why, mine: d };
+    }
+    // functional group step: the whole structure (any style) must now match
+    if (d.pieces > 1) return { ok: false, why: ['Join everything into one molecule now.'], mine: d };
+    if (d.smiles === w.smiles) return sp.final ? finalMark() : { ok: true, mine: d };
+    var fg = w.series.filter(function (x) { return x !== 'alkane' && x !== 'cycloalkane' && x !== 'arene'; }), mine = d.series.filter(function (x) { return x !== 'alkane' && x !== 'cycloalkane' && x !== 'arene'; });
+    if (fg.slice().sort().join() !== mine.slice().sort().join()) {
+      why.push(mine.length ? 'Your structure ' + isA(mine) + ', but it needs to be ' + listSeries(fg.map(function (x) { return an(label(x)); })) + '.' : 'Your structure has no functional group yet. It needs to be ' + listSeries(fg.map(function (x) { return an(label(x)); })) + '.');
+      fg.forEach(function (x) { if (mine.indexOf(x) < 0) why.push(GROUP_TIP[x]); });
+    } else if (d.skeleton !== w.skeleton) why.push('The group is right, but your carbon skeleton changed. Keep the skeleton from step 1.');
+    else if (['O', 'N', 'Cl', 'Br', 'F', 'I'].some(function (e) { return (d.count[e] || 0) !== (w.count[e] || 0); })) why.push('The group is right, but the number of O, N or halogen atoms is not. Check the group again.');
+    else if (d.formula !== w.formula && sp.final) return finalMark();
+    else why.push('The group is right, but it is on the wrong carbon' + (q.t === 'name' ? ' – check the number in the name.' : '.'));
+    return { ok: false, why: why, mine: d };
+  }
+
   var api = { graphSmiles: graphSmiles, load: loadRDKit, setRDKit: setRDKit, info: info, canon: canon, mark: mark, isomerKind: isomerKind, svg: svg,
-    label: label, an: an, KIND_TIP: KIND_TIP, GROUP_TIP: GROUP_TIP, setBank: function (b) { Q = b; PATT = null; } };
+    label: label, an: an, guide: guide, guideCheck: guideCheck, GUIDE_TYPES: GUIDE_TYPES, KIND_TIP: KIND_TIP, GROUP_TIP: GROUP_TIP, setBank: function (b) { Q = b; PATT = null; } };
   root.OrgoDraw = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

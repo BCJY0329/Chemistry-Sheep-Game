@@ -1203,15 +1203,22 @@
       '<button class="go" id="btn-draw">Play</button></div>';
     $('#btn-draw').addEventListener('click', function () { show('draw'); });
   }
+  function drawGuided() { return !!drawStore().guided; }
   function drawNext() {
-    var st = drawStore(), pool = DQ.filter(function (q) { return st.recent.indexOf(q.id) < 0; });
-    if (!pool.length) { st.recent = []; pool = DQ; }
+    var st = drawStore(), bank = drawGuided() ? DQ.filter(function (q) { return DW.GUIDE_TYPES[q.t]; }) : DQ;
+    var pool = bank.filter(function (q) { return st.recent.indexOf(q.id) < 0; });
+    if (!pool.length) { st.recent = []; pool = bank; }
     draw.q = pool[Math.floor(Math.random() * pool.length)];
     st.recent.push(draw.q.id); if (st.recent.length > 40) st.recent.shift(); save();
     if (draw.photo) URL.revokeObjectURL(draw.photo);
-    draw.photo = null; draw.stage = 'question'; draw.res = null; draw.shown = false; draw.paid = false; draw.tries = 0;
+    draw.photo = null; draw.stage = 'question'; draw.res = null; draw.shown = false; draw.paid = false; draw.tries = 0; draw.step = 0; draw.gres = null;
     WB.strokes = []; WB.tool = 'pen';
     renderDraw();
+  }
+  function guideHtml(G) {   // PROTOTYPE: Guided mode step list
+    return '<ol class="g-steps">' + G.map(function (sp, i) {
+      var st = i < draw.step ? 'done' : i === draw.step ? 'now' : 'next';
+      return '<li class="g-' + st + '"><div class="gs-head"><i>' + (st === 'done' ? '✓' : i + 1) + '</i><b>' + sp.title + '</b></div>' + (st === 'now' ? '<p>' + sp.html + '</p>' : '') + '</li>'; }).join('') + '</ol>';
   }
   function drawQuestionHtml(q) {
     if (q.t === 'condensed') return '<h2>Draw the condensed structural formula of this compound.</h2><div class="mol-box draw-skel">' + q.svg + '<small>Skeletal formula</small></div>';
@@ -1248,24 +1255,44 @@
   function renderDraw() {
     var q = draw.q, box = $('#draw-body'), st = drawStore();
     if (!q) { drawNext(); return; }
-    var head = '<div class="eyebrow">Question ' + (st.done + 1) + ' · ' + DRAW_TYPE[q.t] + '</div>' + drawQuestionHtml(q);
+    var G = drawGuided() && DW.GUIDE_TYPES[q.t] ? DW.guide(q) : null;
+    var head = '<div class="eyebrow">' + (G ? 'Guided · ' : 'Question ' + (st.done + 1) + ' · ') + DRAW_TYPE[q.t] + '</div>' + drawQuestionHtml(q) + (G ? guideHtml(G) : '');
+    var tog = '<div class="seg draw-modes" id="draw-modes" role="tablist">' + [['normal', 'Normal'], ['guided', 'Guided']].map(function (m) {
+      return '<button role="tab" data-dmode="' + m[0] + '" class="' + ((m[0] === 'guided') === drawGuided() ? 'on' : '') + '">' + m[1] + '</button>'; }).join('') + '</div>' +
+      (drawGuided() ? '<p class="small-note draw-mode-note">Guided: step-by-step help. Practice only – no coins.</p>' : '');
     if (draw.stage === 'checking') {
-      box.innerHTML = '<div class="card draw-q">' + head + '</div><div class="card snap-mission snap-checking"><img class="snap-photo" src="' + draw.photo + '" alt="Your answer">' +
+      box.innerHTML = tog + '<div class="card draw-q">' + head + '</div><div class="card snap-mission snap-checking"><img class="snap-photo" src="' + draw.photo + '" alt="Your answer">' +
         '<div class="spinner" aria-hidden="true"></div><h2>Marking your answer…</h2><p>Reading your drawing</p><p class="small-note">Usually 5–10 seconds. A closer look takes a little longer.</p><button class="btn small alt" id="draw-cancel">Cancel</button></div>';
       $('#draw-cancel').addEventListener('click', function () { draw.stage = draw.res ? 'result' : drawBack(); draw.cancelled = true; renderDraw(); });
       return;
     }
-    var html = '<div class="card draw-q">' + head + '</div>';
+    var html = tog + '<div class="card draw-q">' + head + '</div>';
     var r = draw.res;
     if (draw.stage === 'board') {
       box.innerHTML = html + wbHtml(); wbSetup(); drawButtons(box);
+      if (G) $('#wb-mark').innerHTML = ico('check') + ' Check step ' + (draw.step + 1);
       $('#wb-paper').addEventListener('click', function () { sfx.pick(); draw.stage = 'question'; renderDraw(); });
       $('#wb-mark').addEventListener('click', function () {
         wbExport().then(function (f) { if (!f) { toast('Draw your answer on the whiteboard first'); return; } draw.src = 'board'; drawCheck(f); });
       });
       return;
     }
-    if (draw.stage === 'result' && r) {
+    if (draw.stage === 'gstep' && draw.gres && G) {
+      var gr = draw.gres, sp = G[draw.step], gm = gr.mine && gr.mine.smiles ? DW.svg(gr.mine.smiles, 240, 150) : '';
+      if (gr.ok && sp.final) {
+        html += '<div class="card draw-result right">' + bigIcon('check') + '<h2>Correct! All steps done</h2><p class="small-note">Guided practice – no coins. Try Normal mode to earn coins.</p>' +
+          (draw.photo ? '<img class="snap-photo" src="' + draw.photo + '" alt="Your answer">' : '') + '<div class="btns"><button class="btn" id="draw-next">Next question</button></div></div>';
+      } else if (gr.ok) {
+        html += '<div class="card draw-result right">' + bigIcon('check') + '<h2>Step ' + (draw.step + 1) + ' done!</h2><p>Next: <b>' + G[draw.step + 1].title + '</b></p>' +
+          '<div class="btns"><button class="btn" id="g-continue">Continue to step ' + (draw.step + 2) + '</button></div></div>';
+      } else {
+        html += '<div class="card draw-result ' + (gr.unclear ? 'unclear' : 'wrong') + '"><h2>' + (gr.unclear ? 'We could not read that' : 'Not yet – step ' + (draw.step + 1)) + '</h2>' +
+          (gm ? '<div class="draw-read">' + (draw.photo ? '<img class="snap-photo small" src="' + draw.photo + '" alt="Your answer">' : '') + '<div><small>We read your drawing as</small><div class="mol-box">' + gm + '</div></div></div>' : '') +
+          '<div class="q-why">' + gr.why.map(function (w) { return '<p>' + w + '</p>'; }).join('') + (gr.tip ? '<p><b>Tip:</b> ' + gr.tip + '</p>' : '') + '</div>' +
+          (draw.shown ? drawAnswerHtml(q) : '') +
+          '<div class="btns"><button class="btn" id="draw-retry">Try again</button>' + (draw.shown ? '' : '<button class="btn alt" id="draw-show">Show answer</button>') + '<button class="btn alt" id="draw-skip">Next question</button></div></div>';
+      }
+    } else if (draw.stage === 'result' && r) {
       if (r.result === 'right') {
         html += '<div class="card draw-result right">' + bigIcon('check') + '<h2>Correct!</h2>' +
           (draw.paid ? '<div class="coin-earned">' + coinHtml('+' + DRAW_COINS) + ' coins for your lab</div>' : '<p class="small-note">No coins this time because the answer was shown.</p>') +
@@ -1300,6 +1327,12 @@
   function drawBack() { return draw.src === 'board' ? 'board' : 'question'; }   // where "Try again" and errors go back to
   function drawButtons(box) {
     var b;
+    if ((b = $('#draw-modes'))) b.addEventListener('click', function (e) {
+      var t = e.target.closest('[data-dmode]'); if (!t) return;
+      var g = t.getAttribute('data-dmode') === 'guided'; if (g === drawGuided()) return;
+      drawStore().guided = g; save(); sfx.pick(); drawNext(); drawTop();
+    });
+    if ((b = $('#g-continue'))) b.addEventListener('click', function () { sfx.pick(); draw.step++; draw.gres = null; draw.stage = drawBack(); renderDraw(); });
     if ((b = $('#draw-board'))) b.addEventListener('click', function () { sfx.pick(); draw.stage = 'board'; renderDraw(); });
     if ((b = $('#draw-next'))) b.addEventListener('click', function () { sfx.pick(); drawNext(); drawTop(); });
     if ((b = $('#draw-skip'))) b.addEventListener('click', function () { sfx.pick(); drawNext(); drawTop(); });
@@ -1314,11 +1347,21 @@
     if (!window.OrgoVision || !OrgoVision.available()) { toast('Marking needs the internet. Connect and try again.'); return; }
     if (draw.photo) URL.revokeObjectURL(draw.photo);
     draw.photo = URL.createObjectURL(f); draw.stage = 'checking'; draw.cancelled = false; sfx.pick(); renderDraw(); drawTop();
-    var want = draw.q;
+    var want = draw.q, guided = drawGuided() && DW.GUIDE_TYPES[want.t], step = draw.step || 0;
     Promise.all([OrgoVision.readDrawing(f, { board: draw.src === 'board' }), DW.load()]).then(function (r) {
       if (draw.q !== want || draw.cancelled) return;
       var read = r[0];
       if (read.status !== 'ok') { draw.stage = drawBack(); renderDraw(); toast('Marking is busy or offline. Please try again.', 2600); return; }
+      if (guided) {   // Guided: check only the current step; a failed step gets the careful second look too
+        var g1 = DW.guideCheck(want, read, step);
+        if (g1.ok) return gfinish(g1);
+        $('#draw-body .snap-checking p') && ($('#draw-body .snap-checking p').textContent = 'Taking a closer look…');
+        return OrgoVision.readDrawing(f, { careful: true, board: draw.src === 'board' }).then(function (read2) {
+          if (draw.q !== want || draw.cancelled) return;
+          var g2 = read2.status === 'ok' ? DW.guideCheck(want, read2, step) : null;
+          gfinish(g2 && !g2.unclear ? g2 : g1);
+        });
+      }
       var res = DW.mark(want, read);
       if (res.result === 'wrong' || res.result === 'unclear') {   // before saying "wrong" (or "can't read it"), the stronger model takes a careful second look
         $('#draw-body .snap-checking p') && ($('#draw-body .snap-checking p').textContent = 'Taking a closer look…');
@@ -1333,6 +1376,13 @@
       if (draw.q !== want || draw.cancelled) return;
       draw.stage = drawBack(); renderDraw(); toast('Could not load the marker. Check your internet.', 2600);
     });
+    function gfinish(g) {
+      draw.gres = g; draw.stage = 'gstep';
+      var last = DW.guide(want)[step].final;
+      if (last && !g.unclear) { var dsid = null; try { dsid = (DW.info(want.smi).series || [])[0] || null; } catch (e) { /* class unknown */ } studyRec('draw', dsid, g.ok); }
+      if (g.ok) { if (last) sfx.win(); else sfx.match(); } else sfx.bad();
+      save(); renderDraw();
+    }
     function finish(res) {
       draw.res = res; draw.stage = 'result';
       if (res.result !== 'unclear') {
@@ -3549,6 +3599,6 @@
     document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', function () { if (current === 'game' && G) { renderBoard(); renderTray(); } });
   }
   // expose for debugging / automated tests
-  window.ChemSheep = { music: function () { return { key: mus.key, playing: !!(mus.cur && mus.cur.src && !mus.cur.stopped), ctx: mus.ctx ? mus.ctx.state : 'none' }; }, battle: function () { return BT; }, bot: function () { return BOT; }, snapState: function () { return snap; }, freeResult: function (v) { OrgoDraw.load().then(function (R) { freeResult(v, R); }); }, snapRender: function () { renderSnap(); }, render: function () { render(); }, merge: mergeProgress, syncNow: syncNow, start: startGame, tutStart: function () { tutStart(); }, offerTutorial: function () { return offerTutorial(); }, state: function () { return G; }, show: show, elapsed: elapsed, store: load, daily: dailyInfo, ui: ui,
+  window.ChemSheep = { drawState: function () { return draw; }, drawRender: function () { renderDraw(); }, music: function () { return { key: mus.key, playing: !!(mus.cur && mus.cur.src && !mus.cur.stopped), ctx: mus.ctx ? mus.ctx.state : 'none' }; }, battle: function () { return BT; }, bot: function () { return BOT; }, snapState: function () { return snap; }, freeResult: function (v) { OrgoDraw.load().then(function (R) { freeResult(v, R); }); }, snapRender: function () { renderSnap(); }, render: function () { render(); }, merge: mergeProgress, syncNow: syncNow, start: startGame, tutStart: function () { tutStart(); }, offerTutorial: function () { return offerTutorial(); }, state: function () { return G; }, show: show, elapsed: elapsed, store: load, daily: dailyInfo, ui: ui,
                        reload: function () { store = null; return load(); } };
 })();
