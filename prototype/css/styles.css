@@ -1396,3 +1396,9 @@ body[data-screen="snap"] .home-fab, body[data-screen="draw"] .home-fab { display
 .hc-orig .daily .in { padding: 12px; }
 @media (min-width: 700px) { .hc-orig > .card { width: calc((100% - 36px) / 4); } }
 @media (min-width: 700px) { .hc-dots { display: none; } }
+
+/* PROTOTYPE: Battle – choose Online match or Play with bot */
+.bt-pick { margin: 0 0 12px; }
+.bt-pick button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.bt-pick svg { width: 22px; height: 22px; }
+.snap-none { margin: -4px 0 8px; }

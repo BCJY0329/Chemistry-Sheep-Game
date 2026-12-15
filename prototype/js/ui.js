@@ -658,9 +658,13 @@
      compound inside it, then tick its functional groups for bonus marks and bonus hints/shuffles.
      Photos stay on this device: they are only shown on the card and never uploaded or saved. */
   var SNAP = (window.CHEM_EXTRA || {}).snap || [];
-  var SNAP_CHIPS = [['alkane', 'Alkane (no functional group)', '–'], ['hydroxyl', 'Hydroxyl', '–OH'], ['phenol', 'Phenol', '[phenol]'], ['carboxylic', 'Carboxylic acid', '–COOH'], ['ester', 'Ester', '–COO–'], ['ether', 'Ether', 'C–O–C'],
-    ['aldehyde', 'Aldehyde', '–CHO'], ['ketone', 'Ketone', 'C=O'], ['alkene', 'Alkene', 'C=C'], ['alkyne', 'Alkyne', 'C≡C'], ['arene', 'Arene', '[ring]'],
-    ['amine', 'Amine', '–NH_2'], ['amide', 'Amide', '–CONH–'], ['haloalkane', 'Haloalkane', 'C–X'], ['nitrile', 'Nitrile', '–C≡N'], ['acylchloride', 'Acyl chloride', '–COCl']];
+  /* PROTOTYPE: chips show the functional group name (as in the Notes) + the group. No alkane chip: alkanes have no functional group. */
+  var SNAP_CHIPS = [['hydroxyl', 'Hydroxyl group', '–OH'], ['phenol', 'Phenol group', '[phenol]'], ['carboxylic', 'Carboxyl group', '–COOH'], ['ester', 'Carboalkoxy group', '–COO–'], ['ether', 'Alkoxy group', 'C–O–C'],
+    ['aldehyde', 'Carbonyl group', '–CHO'], ['ketone', 'Carbonyl group', 'C=O'], ['alkene', 'Carbon–carbon double bond', 'C=C'], ['alkyne', 'Carbon–carbon triple bond', 'C≡C'], ['arene', 'Benzene ring / phenyl group', '[ring]'],
+    ['amine', 'Amino group', '–NH_2'], ['amide', 'Carboxamide group', '–CONH–'], ['haloalkane', 'Halogen', 'C–X'], ['nitrile', 'Cyano group', '–C≡N'], ['acylchloride', 'Acyl chloride group', '–COCl']];
+  var FG_CHIP_NAME = { alkene: 'Carbon–carbon double bond', alkyne: 'Carbon–carbon triple bond', alcohol: 'Hydroxyl group', carboxylic: 'Carboxyl group', ester: 'Carboalkoxy group',
+    haloalkane: 'Halogen', aldehyde: 'Carbonyl group', ketone: 'Carbonyl group', ether: 'Alkoxy group', acylchloride: 'Acyl chloride group', amide: 'Carboxamide group',
+    amine: 'Amino group', nitrile: 'Cyano group', anhydride: 'Anhydride group', arene: 'Benzene ring / phenyl group', phenol: 'Phenol group' };
   var SNAP_NAME = {}; SNAP_CHIPS.forEach(function (c) { SNAP_NAME[c[0]] = c[1]; });
   var SNAP_PTS = { right: 20, wrong: 10, perfect: 20 }, SNAP_BANK_MAX = { hints: 3, shuffles: 2 };
   var snap = { item: null, photo: null, picked: {}, stage: 'mission' };
@@ -752,7 +756,7 @@
         '<div><small>Main organic compound</small><h2>' + it.compound + '</h2><div class="disc-formula">' + D.fmt(it.formula.replace(/(\d+)/g, '_{$1}')) + '</div></div></div>' +
         (it.ai && it.role ? '<p class="disc-role">' + esc(it.role) + '</p>' : '') +
         '<div class="mol-box">' + MV.svg(it.mol, { width: 340, height: big ? 220 : 170, maxBond: big ? 30 : 44, marks: marks, title: it.compound + ' structure' }) + '<small>2D structural formula</small></div>' +
-        '<h3 class="snap-q">Which functional groups are in this structure? Tick all.</h3><div class="chips" id="snap-chips">' +
+        '<h3 class="snap-q">Which functional groups are in this structure? Tick all.</h3><p class="small-note snap-none">No functional group? Tick nothing and press Submit.</p><div class="chips" id="snap-chips">' +
         SNAP_CHIPS.map(function (c) { return '<button class="chip' + (snap.picked[c[0]] ? ' on' : '') + '" data-g="' + c[0] + '"><b>' + c[1] + '</b><small>' + D.fmt(c[2]) + '</small></button>'; }).join('') + '</div>' +
         '<div class="btns"><button class="btn" id="snap-submit">Submit</button></div>';
     } else {
@@ -769,7 +773,7 @@
           '<div class="chips compact">' + rel.map(function (c) {
             var inIt = it.groups.indexOf(c[0]) >= 0, p = !!snap.picked[c[0]], cls = inIt && p ? 'right' : inIt ? 'missed' : 'bad';
             return '<div class="chip ' + cls + '"><b>' + c[1] + '</b><small>' + (cls === 'right' ? '✓ right' : cls === 'missed' ? 'missed' : 'not here') + '</small></div>'; }).join('') + '</div>' +
-          '<ul class="boss-legend">' + it.groups.map(function (g, gi) { return '<li><i style="background:' + MARK_COLORS[gi % MARK_COLORS.length] + '"></i><div><b>' + SNAP_NAME[g] + '</b> – ' + D.fmt((it.facts || {})[g] || FC_WHY[g === 'hydroxyl' ? 'alcohol' : g] || '') + '</div></li>'; }).join('') + '</ul>';
+          '<ul class="boss-legend">' + (it.groups.length ? '' : '<li><div><b>No functional group</b> – only C–C single bonds' + (snap.picked && Object.keys(snap.picked).some(function (k) { return snap.picked[k]; }) ? '' : ' ✓') + '</div></li>') + it.groups.map(function (g, gi) { return '<li><i style="background:' + MARK_COLORS[gi % MARK_COLORS.length] + '"></i><div><b>' + SNAP_NAME[g] + '</b> – ' + D.fmt((it.facts || {})[g] || FC_WHY[g === 'hydroxyl' ? 'alcohol' : g] || '') + '</div></li>'; }).join('') + '</ul>';
       } else if (snap.page === 'fun') {
         var tf = e.tf, facts = Array.isArray(e.fun) ? e.fun : [e.fun];
         if (tf) {
@@ -844,7 +848,8 @@
   }
   function snapSubmit() {
     var it = snap.item, sel = Object.keys(snap.picked).filter(function (g) { return snap.picked[g]; });
-    if (!sel.length) { toast('Tick at least one functional group'); return; }
+    it.groups = it.groups.filter(function (g) { return g !== 'alkane'; });   // alkane is not a functional group
+    if (!sel.length && it.groups.length) { toast('Tick at least one functional group'); return; }
     var right = sel.filter(function (g) { return it.groups.indexOf(g) >= 0; }).length, wrong = sel.length - right;
     var perfect = right === it.groups.length && !wrong;
     var points = Math.max(0, right * SNAP_PTS.right - wrong * SNAP_PTS.wrong + (perfect ? SNAP_PTS.perfect : 0));
@@ -957,7 +962,7 @@
       // functional groups, with the same rules as the mission items
       var allC = atoms.every(function (a) { return a.el === 'C'; }) && B.every(function (b) { return b[2] === 1; });
       var groups = [], marks = {};
-      if (allC) groups = ['alkane'];
+      if (allC) groups = [];   // alkane: no functional group
       else {
         var ohRing = {};
         var qo = R.get_qmol('[OX2H]c'); arr(m.get_substruct_matches(qo)).forEach(function (x) { ohRing[x.atoms[1]] = 1; }); qo.delete();
@@ -1352,17 +1357,24 @@
   function battleStore() { var s = load(); s.battle = s.battle || { wins: 0, losses: 0, points: 0 }; return s.battle; }
   function renderBattleLobby() {   // the Battle tab
     var b = battleStore(), lv = load().botLevel || 'normal';
-    $('#battle-body').innerHTML = '<div class="card bt-wait bt-choice">' + bigIcon('swords') + '<h2>Race another student</h2>' +
+    var tab = load().battleTab === 'bot' ? 'bot' : 'online';
+    $('#battle-body').innerHTML = '<div class="seg bt-pick" id="bt-pick" role="tablist">' + [['online', ico('swords') + ' Online match'], ['bot', BOT_FACE + ' Play with bot']].map(function (x) {
+        return '<button role="tab" data-bt="' + x[0] + '" class="' + (tab === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>' +
+      '<div class="card bt-wait bt-choice bt-online' + (tab === 'online' ? '' : ' hidden') + '">' + bigIcon('swords') + '<h2>Race another student</h2>' +
       '<p>You and your opponent get the same board of 7 classes. Fastest to clear it wins <b>+' + BATTLE_WIN_PTS + ' points</b>. A full tray or leaving loses.</p>' +
       '<div class="result-grid"><div><small>Won</small><b>' + b.wins + '</b></div><div><small>Lost</small><b>' + b.losses + '</b></div><div><small>Battle points</small><b>' + b.points + '</b></div><div><small>Needs</small><b>Online · signed in</b></div></div>' +
       '<div class="btns"><button class="btn" id="btn-battle">Find an opponent</button></div></div>' +
-      '<div class="card bt-wait bt-choice bt-bot">' + '<div class="bot-face" aria-hidden="true">' + BOT_FACE + '</div><h2>Race a bot</h2>' +
+      '<div class="card bt-wait bt-choice bt-bot' + (tab === 'bot' ? '' : ' hidden') + '">' + '<div class="bot-face" aria-hidden="true">' + BOT_FACE + '</div><h2>Race a bot</h2>' +
       '<p>No one online? Battle a lab bot on the same kind of board. Works offline, any time. Bot battles are practice: they don\'t count for the Battle ranking.</p>' +
       '<div class="seg bot-seg" id="bot-seg">' + Object.keys(BOTS).map(function (k) { return '<button data-bot="' + k + '" class="' + (k === lv ? 'on' : '') + '">' + BOTS[k].label + '</button>'; }).join('') + '</div>' +
       '<p class="bot-note" id="bot-note"></p>' +
       '<div class="result-grid"><div><small>Bot wins</small><b>' + (b.botWins || 0) + '</b></div><div><small>Bot losses</small><b>' + (b.botLosses || 0) + '</b></div></div>' +
       '<div class="btns"><button class="btn" id="btn-bot">Battle the bot</button></div></div>';
     $('#btn-battle').addEventListener('click', openBattle);
+    $('#bt-pick').addEventListener('click', function (e) {
+      var t = e.target.closest('[data-bt]'); if (!t) return;
+      load().battleTab = t.getAttribute('data-bt'); save(); sfx.pick(); renderBattleLobby();
+    });
     function note(k) { var x = BOTS[k]; $('#bot-note').innerHTML = '<b>' + x.name + '</b> · ' + x.desc; }
     note(lv);
     $('#bot-seg').addEventListener('click', function (e) {
@@ -3180,7 +3192,7 @@
       '<div class="mol-box boss-mol">' + MV.svg(b.mol, { width: 340, height: big ? 196 : 170, maxBond: big ? 28 : 42, title: 'Boss molecule' }) + '</div>' +
       '<div class="boss-stat"><span id="boss-time">0:00</span><span>Ticked <b id="boss-picked">0/' + need + '</b></span><span>Tries left <b id="boss-tries">' + MAX_TRIES + '/' + MAX_TRIES + '</b></span><span>Bonus <b id="boss-bonus">+' + base + '</b></span></div>' +
       '<div class="chips" id="boss-chips">' + Q.BOSS_GROUPS.map(function (g) {
-        var sr = Q.SERIES[g]; return '<button class="chip" data-g="' + g + '"><b>' + sr.name + '</b><small>' + D.fmt(sr.fg) + '</small></button>'; }).join('') + '</div>' +
+        var sr = Q.SERIES[g]; return '<button class="chip" data-g="' + g + '"><b>' + (FG_CHIP_NAME[g] || sr.name) + '</b><small>' + D.fmt(sr.fg) + '</small></button>'; }).join('') + '</div>' +
       '<p class="q-feedback hidden" id="boss-msg"></p>', [
       { label: 'Submit', keepOpen: true, onClick: submit },
       { label: 'Give up (round lost)', cls: 'alt', keepOpen: true, onClick: giveUp }
@@ -3203,7 +3215,8 @@
       var sel = Object.keys(picked).filter(function (g) { return picked[g]; });
       var wrong = sel.filter(function (g) { return b.groups.indexOf(g) < 0; }), missing = b.groups.filter(function (g) { return sel.indexOf(g) < 0; });
       var msg = $('#boss-msg');
-      if (!sel.length) { toast('Tick at least one functional group'); return; }
+      it.groups = it.groups.filter(function (g) { return g !== 'alkane'; });   // alkane is not a functional group
+    if (!sel.length && it.groups.length) { toast('Tick at least one functional group'); return; }
       if (!wrong.length && !missing.length) { win(); return; }
       wrongs++; sfx.bad();
       $('#boss-tries').textContent = (MAX_TRIES - wrongs) + '/' + MAX_TRIES;
@@ -3430,6 +3443,7 @@
     }
     xp = G.setsCleared * 10 + (won ? WIN_XP[mode] : 0) + (won && ui.daily ? 25 : 0) + G.qRight * 5 + (ui.boss && ui.boss.bonus != null ? 20 : 0);
     if (ui.boss && ui.boss.bonus != null) extra = '<div class="badge-new">Boss beaten: ' + ui.boss.name + ' · +' + ui.boss.bonus + '</div>' + extra;
+    if (mode === 'beginner') xp = 0;   // PROTOTYPE: Beginner rounds give no XP, so the lab role (rank) does not rise from Beginner
     s.xp += xp;
     if (mode !== 'practice') {
       var hadStreak = streakNow(); bumpStreak();
