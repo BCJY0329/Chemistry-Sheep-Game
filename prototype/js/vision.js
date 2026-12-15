@@ -182,7 +182,7 @@
       var app = m[0].getApp('orgo-vision'), ai = m[1], S = ai.Schema;
       var aiInst = ai.getAI(app, { backend: new ai.GoogleAIBackend() });
       var schema = S.object({ properties: {
-        found: S.boolean({ description: 'true if the photo shows a real item that contains an organic (carbon-based) compound' }),
+        found: S.boolean({ description: 'true for almost every everyday object; false only for purely inorganic objects (metal, glass, ceramic, stone, water, salt) or an unclear photo' }),
         item: S.string({ description: 'What the item is, in at most 6 simple words, e.g. "Bottle of soy sauce"' }),
         known: S.string({ description: 'If the item is one of the listed known items, copy its name exactly; otherwise an empty string' }),
         compound: S.string({ description: 'Common name of the single main organic compound in the item' }),
@@ -213,7 +213,10 @@
     var prompt = 'You help students in a school organic chemistry game (Malaysian matriculation, SK025). The student photographed an everyday item. ' +
       'Identify the item and its single MAIN organic compound – the one that gives the item its job, taste, smell or material. ' +
       'For plastics and fibres give the monomer (building block). Give an accurate SMILES. Prefer well-known, simple compounds. ' +
-      'If the photo shows something with no organic compound (e.g. a metal spoon, glass, a rock, water) or nothing clear, set found = false. ' +
+      'Almost every everyday object contains an organic compound, so set found = true whenever you can name the object. For objects made of several materials ' +
+      '(a phone, pen, chair, bag, keyboard, toy, cup, shoe, book), choose the main organic material you can see: plastics and rubber (give the monomer, e.g. styrene, propene, ethene, ' +
+      'buta-1,3-diene, BHET for PET), fabrics (cotton = cellulose: give glucose; polyester = BHET; nylon = caprolactam), wood and paper (cellulose: give glucose), ink, paint, food, skin products. ' +
+      'Set found = false ONLY if the object is entirely inorganic (pure metal, glass, ceramic, stone, sand, plain water, table salt) or the photo is too blurry or dark to tell what it is. ' +
       'Known items (use exactly one of these names in "known" if the photo matches it, otherwise ""): ' + knownItems.join('; ') + '. ' +
       'Fun facts and eco text must be true and simple. eco_level: low = natural / readily biodegradable / low toxicity; medium = some pollution or persistence concerns; ' +
       'high = made from crude oil and does not biodegrade, or clearly harmful to the environment. ' +

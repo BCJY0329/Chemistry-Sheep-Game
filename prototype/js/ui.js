@@ -1005,7 +1005,7 @@
   }
   function freeResult(v, R) {
     if (!v || v.status !== 'ok') { snap.stage = 'free'; snap.free = { msg: 'Couldn\'t reach the AI just now (offline or busy). Try again in a moment.' }; sfx.bad(); renderSnap(); return; }
-    if (!v.found) { snap.stage = 'free'; snap.free = { msg: 'Hmm, that looks like <b>' + esc(v.seen || 'something') + '</b>. I couldn\'t find an organic compound in it – try food, cosmetics, medicine, plastics or a cleaning product.' }; sfx.bad(); renderSnap(); return; }
+    if (!v.found) { snap.stage = 'free'; snap.free = { msg: 'Hmm, that looks like <b>' + esc(v.seen || 'something') + '</b>. I couldn\'t find an organic compound in it (metal, glass, stone and water have none). Try something else – or take a clearer, closer photo.' }; sfx.bad(); renderSnap(); return; }
     var known = SNAP.filter(function (x) { return x.item === v.known; })[0];
     snap.picked = {}; snap.result = null;
     if (known) {   // one of our checked mission items: use its verified card
