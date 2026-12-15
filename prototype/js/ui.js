@@ -594,11 +594,24 @@
     lab: '<svg viewBox="0 0 120 90"><rect x="8" y="56" width="104" height="10" rx="3" fill="#1F4035"/><rect x="14" y="66" width="40" height="20" fill="#FBFAEF" stroke="#1F4035" stroke-width="3"/><rect x="66" y="66" width="40" height="20" fill="#FBFAEF" stroke="#1F4035" stroke-width="3"/>' +
       '<path d="M26 56V36h10v20M22 36h18" fill="#B7D0B2" stroke="#1F4035" stroke-width="3"/><path d="M62 24h12v10l12 22H50l12-22z" fill="#DCD1E8" stroke="#1F4035" stroke-width="3" stroke-linejoin="round"/><rect x="90" y="30" width="12" height="26" rx="3" fill="#EAC8B8" stroke="#1F4035" stroke-width="3"/></svg>'
   };
-  function homeLayout(d) {   // PROTOTYPE: old card design; Lab ID first, then Orgo-Snap! and Draw It!
-    var stack = $('#home-stack');
-    $('#layout-pick').classList.add('hidden'); $('#home-feature').innerHTML = '';
-    ['labid', 'sec-more', 'sec-today', 'sec-play', 'sec-collection', 'layout-pick', 'home-feature'].forEach(function (id) { stack.appendChild($('#' + id)); });
-    $('#more-head').textContent = 'Discover';
+  function homeLayout(d) {   // PROTOTYPE: Lab ID on top, then the carousel (Orgo-Snap!, Draw It!, Today's Experiment, My Lab), then Play
+    var stack = $('#home-stack'), feat = $('#home-feature'), sn = snapStore(), dr = drawStore();
+    $('#layout-pick').classList.add('hidden');
+    stack.classList.remove('lay-tiles', 'lay-current'); stack.classList.add('lay-carousel');
+    var cards = [
+      ['snap', 'Orgo-Snap!', 'Find the chemistry in anything', sn.done + (sn.freeDone || 0) ? (sn.done + (sn.freeDone || 0)) + ' snapped' : 'Snap anything', 'Play', function () { show('snap'); }],
+      ['draw', 'Draw It!', 'Draw the structure, get it marked', dr.done ? dr.right + '/' + dr.done + ' right' : DRAW_COINS + ' coins each', 'Play', function () { show('draw'); }],
+      ['daily', "Today's Experiment", d.type.name, d.done ? 'Done today' : '+' + DAILY_BONUS + ' bonus pts', d.done ? 'Replay' : 'Start', function () { startGame(d.opts.mode, d.opts); }],
+      ['lab', 'My Lab', 'Renovate & decorate', coinsNow() + ' coins', 'Open', function () { show('lab'); }]];
+    feat.innerHTML = '<div class="hc-row" id="hc-row">' + cards.map(function (c, i) {
+      return '<div class="hc-card hc-' + c[0] + '" data-i="' + i + '"><div class="hc-top"><small>' + c[1] + '</small><b>' + c[2] + '</b></div><div class="hc-art">' + HC_ART[c[0]] + '</div>' +
+        '<div class="hc-foot"><span>' + c[3] + '</span><button class="hc-btn">' + c[4] + '</button></div></div>'; }).join('') + '</div>' +
+      '<div class="hc-dots" id="hc-dots">' + cards.map(function (_, i) { return '<i class="' + (i ? '' : 'on') + '"></i>'; }).join('') + '</div>';
+    feat.querySelectorAll('.hc-card').forEach(function (cd) { cd.addEventListener('click', function () { sfx.pick(); cards[+cd.getAttribute('data-i')][5](); }); });
+    var row = $('#hc-row');
+    row.addEventListener('scroll', function () { var i = Math.round(row.scrollLeft / (row.scrollWidth - row.clientWidth || 1) * (cards.length - 1)); feat.querySelectorAll('#hc-dots i').forEach(function (x, k) { x.classList.toggle('on', k === i); }); }, { passive: true });
+    ['labid', 'home-feature', 'sec-play', 'sec-collection', 'sec-today', 'sec-more', 'layout-pick'].forEach(function (id) { stack.appendChild($('#' + id)); });
+    $('#sec-today').classList.add('hidden'); $('#sec-more').classList.add('hidden');
   }
   function renderModeSeg() {
     var s = load(), sel = isUnlocked(s.lastMode) ? s.lastMode : 'beginner';
