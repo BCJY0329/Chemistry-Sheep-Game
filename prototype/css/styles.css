@@ -1376,3 +1376,5 @@ body[data-screen="snap"] .home-fab, body[data-screen="draw"] .home-fab { display
 .green-reward b { color: var(--forest); } .green-reward p { margin: 2px 0 0; font-size: 14px; }
 
 .green-reward { margin: 0 0 8px; padding: 6px 12px; } .gr-plant svg { width: 46px; height: 58px; } .gr-title { font-size: 15px; font-weight: 600; }
+
+.ai-reason { display: block; margin-top: 6px; font: 600 11.5px var(--mono-font); color: var(--muted); word-break: break-word; }

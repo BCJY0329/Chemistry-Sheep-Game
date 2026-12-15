@@ -203,7 +203,7 @@
         eco_harm: S.string({ description: 'Harm to wildlife and the environment: low, medium or high' }),
         seen: S.string({ description: 'What the photo mainly shows, in at most 6 simple words' })
       } });
-      return ['gemini-3.5-flash', 'gemini-3.5-flash-lite'].map(function (name) {
+      return ['gemini-3.5-flash-lite', 'gemini-3.5-flash'].map(function (name) {   // fast model first (like the photo check); the bigger one is the fallback
         return ai.getGenerativeModel(aiInst, { model: name, generationConfig: { responseMimeType: 'application/json', responseSchema: schema, temperature: 0.2 } });
       });
     }).catch(function (e) { freeReady = null; throw e; });
@@ -222,11 +222,13 @@
       'high = made from crude oil and does not biodegrade, or clearly harmful to the environment. ' +
       'For the alternative, pick a real product a student might compare it with (e.g. a different sunscreen filter, paper vs plastic) and explain the difference.';
     var timer;
-    var work = Promise.all([loadFree(), shrink(file, 768)]).then(function (r) { return ask(r[0], 0, prompt, r[1], true, 25000); })
-      .then(function (resp) { var j = JSON.parse(resp.response.text()); j.status = 'ok'; return j; });
-    var limit = new Promise(function (_, rej) { timer = setTimeout(function () { rej(new Error('timeout')); }, 50000); });
+    var work = Promise.all([loadFree(), shrink(file, 768)]).then(function (r) { return ask(r[0], 0, prompt, r[1], true, 30000); })
+      .then(function (resp) {
+        var t = String(resp.response.text() || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '');
+        var j = JSON.parse(t); j.status = 'ok'; return j; });
+    var limit = new Promise(function (_, rej) { timer = setTimeout(function () { rej(new Error('timeout (no answer in 60 s)')); }, 60000); });
     return Promise.race([work, limit]).then(function (r) { clearTimeout(timer); return r; })
-      .catch(function (e) { clearTimeout(timer); return { status: 'unavailable', reason: String(e && (e.code || e.message) || e) }; });
+      .catch(function (e) { clearTimeout(timer); try { console.warn('[Snap anything]', e); } catch (x) {} return { status: 'unavailable', reason: String(e && ((e.code ? e.code + ': ' : '') + (e.message || '')) || e).slice(0, 160) }; });
   }
 
   root.OrgoVision = { identify: identify, check: check, readDrawing: readDrawing, warm: warm, available: function () { return location.protocol !== 'file:' && navigator.onLine !== false; } };
