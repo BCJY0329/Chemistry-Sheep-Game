@@ -195,6 +195,12 @@
         alt_compound: S.string(), alt_smiles: S.string(),
         alt_eco_level: S.string({ description: 'low, medium or high' }),
         alt_why: S.array({ items: S.string(), description: '2 or 3 short reasons why the two products use different compounds (environment, how well it works, cost, safety)' }),
+        tf_statement: S.string({ description: 'A short true-or-false statement about the compound for a quiz (can be true or false)' }),
+        tf_answer: S.boolean({ description: 'Whether tf_statement is true' }),
+        tf_explain: S.string({ description: 'One or two sentences explaining the answer' }),
+        eco_from: S.string({ description: 'Where the compound mainly comes from: plant, ferment (made by microbes), oil (crude oil), lab (made in a factory) or animal' }),
+        eco_decay: S.string({ description: 'How long the compound (or plastic) takes to break down in nature: days, months, years or centuries' }),
+        eco_harm: S.string({ description: 'Harm to wildlife and the environment: low, medium or high' }),
         seen: S.string({ description: 'What the photo mainly shows, in at most 6 simple words' })
       } });
       return ['gemini-3.5-flash', 'gemini-3.5-flash-lite'].map(function (name) {

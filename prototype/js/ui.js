@@ -161,7 +161,7 @@
       bankHints: Math.max(na.bankHints || 0, nb.bankHints || 0), bankShuffles: Math.max(na.bankShuffles || 0, nb.bankShuffles || 0), tutorial: !!(na.tutorial || nb.tutorial) };
     var ka = a.bank || {}, kb = b.bank || {};
     function maxMap(x, y) { var r = {}; Object.keys(Object.assign({}, x, y)).forEach(function (k) { r[k] = Math.max((x || {})[k] || 0, (y || {})[k] || 0); }); return r; }
-    m.bank = { powerSpent: Math.max(ka.powerSpent != null ? ka.powerSpent : Lab.legacyPowerSpent(ka), kb.powerSpent != null ? kb.powerSpent : Lab.legacyPowerSpent(kb)), earned: Math.max(ka.earned || 0, kb.earned || 0), fix: maxMap(ka.fix, kb.fix), deco: maxMap(ka.deco, kb.deco), up: maxMap(ka.up, kb.up), buys: maxMap(ka.buys, kb.buys), used: maxMap(ka.used, kb.used), cap2000: !!(ka.cap2000 || kb.cap2000), gifts: maxMap(ka.gifts, kb.gifts), pos: ka.pos || kb.pos || {}, tapAt: ka.tapAt || 0, floods: Math.max(ka.floods || 0, kb.floods || 0), cleans: Math.max(ka.cleans || 0, kb.cleans || 0) };
+    m.bank = { powerSpent: Math.max(ka.powerSpent != null ? ka.powerSpent : Lab.legacyPowerSpent(ka), kb.powerSpent != null ? kb.powerSpent : Lab.legacyPowerSpent(kb)), earned: Math.max(ka.earned || 0, kb.earned || 0), fix: maxMap(ka.fix, kb.fix), deco: maxMap(ka.deco, kb.deco), up: maxMap(ka.up, kb.up), buys: maxMap(ka.buys, kb.buys), used: maxMap(ka.used, kb.used), cap2000: !!(ka.cap2000 || kb.cap2000), gifts: maxMap(ka.gifts, kb.gifts), pos: ka.pos || kb.pos || {}, tapAt: ka.tapAt || 0, floods: Math.max(ka.floods || 0, kb.floods || 0), cleans: Math.max(ka.cleans || 0, kb.cleans || 0), green: Math.max(ka.green || 0, kb.green || 0) };
     capPowers(m.bank);
     if (STUDY && (a.study || b.study)) m.study = STUDY.merge(a.study, b.study);
     if (ME && (a.me || b.me)) m.me = ME.mergeMe(a.me, b.me);
@@ -594,37 +594,11 @@
     lab: '<svg viewBox="0 0 120 90"><rect x="8" y="56" width="104" height="10" rx="3" fill="#1F4035"/><rect x="14" y="66" width="40" height="20" fill="#FBFAEF" stroke="#1F4035" stroke-width="3"/><rect x="66" y="66" width="40" height="20" fill="#FBFAEF" stroke="#1F4035" stroke-width="3"/>' +
       '<path d="M26 56V36h10v20M22 36h18" fill="#B7D0B2" stroke="#1F4035" stroke-width="3"/><path d="M62 24h12v10l12 22H50l12-22z" fill="#DCD1E8" stroke="#1F4035" stroke-width="3" stroke-linejoin="round"/><rect x="90" y="30" width="12" height="26" rx="3" fill="#EAC8B8" stroke="#1F4035" stroke-width="3"/></svg>'
   };
-  function homeLayout(d) {
-    var s = load(), lay = s.homeLayout || 'carousel', stack = $('#home-stack');
-    $('#layout-pick').innerHTML = '<span>Prototype · home layout</span><div class="seg">' + [['carousel', 'A · Carousel'], ['tiles', 'B · Two tiles'], ['current', 'Now']].map(function (x) {
-      return '<button data-lay="' + x[0] + '" class="' + (lay === x[0] ? 'on' : '') + '">' + x[1] + '</button>'; }).join('') + '</div>';
-    if (!stack.layWired) { stack.layWired = true; $('#layout-pick').addEventListener('click', function (e) { var b = e.target.closest('[data-lay]'); if (!b) return; load().homeLayout = b.getAttribute('data-lay'); save(); sfx.pick(); renderHome(); }); }
-    var feat = $('#home-feature'), sn = snapStore(), dr = drawStore(), bt = battleStore();
-    stack.classList.remove('lay-carousel', 'lay-tiles', 'lay-current'); stack.classList.add('lay-' + lay);
-    $('#more-head').textContent = lay === 'tiles' ? 'Discover' : 'More ways to learn';
-    var order;
-    if (lay === 'carousel') {
-      var cards = [
-        ['snap', 'Orgo-Snap!', 'Find the chemistry in anything', sn.done + (sn.freeDone || 0) ? (sn.done + (sn.freeDone || 0)) + ' snapped' : 'Snap anything', 'Play', function () { show('snap'); }],
-        ['draw', 'Draw It!', 'Draw the structure, get it marked', dr.done ? dr.right + '/' + dr.done + ' right' : DRAW_COINS + ' coins each', 'Play', function () { show('draw'); }],
-        ['daily', "Today's Experiment", d.type.name, d.done ? 'Done today' : '+' + DAILY_BONUS + ' bonus pts', d.done ? 'Replay' : 'Start', function () { startGame(d.opts.mode, d.opts); }],
-        ['lab', 'My Lab', 'Renovate & decorate', coinsNow() + ' coins', 'Open', function () { show('lab'); }]];
-      feat.innerHTML = '<div class="hc-row" id="hc-row">' + cards.map(function (c, i) {
-        return '<div class="hc-card hc-' + c[0] + '" data-i="' + i + '"><div class="hc-top"><small>' + c[1] + '</small><b>' + c[2] + '</b></div><div class="hc-art">' + HC_ART[c[0]] + '</div>' +
-          '<div class="hc-foot"><span>' + c[3] + '</span><button class="hc-btn">' + c[4] + '</button></div></div>'; }).join('') + '</div>' +
-        '<div class="hc-dots" id="hc-dots">' + cards.map(function (_, i) { return '<i class="' + (i ? '' : 'on') + '"></i>'; }).join('') + '</div>';
-      feat.querySelectorAll('.hc-card').forEach(function (cd) { cd.addEventListener('click', function () { sfx.pick(); cards[+cd.getAttribute('data-i')][5](); }); });
-      var row = $('#hc-row');
-      row.addEventListener('scroll', function () { var i = Math.round(row.scrollLeft / (row.scrollWidth - row.clientWidth || 1) * (cards.length - 1)); feat.querySelectorAll('#hc-dots i').forEach(function (x, k) { x.classList.toggle('on', k === i); }); }, { passive: true });
-      order = ['layout-pick', 'labid', 'home-feature', 'sec-play', 'sec-collection', 'sec-today', 'sec-more'];
-    } else if (lay === 'tiles') {
-      feat.innerHTML = '';
-      order = ['layout-pick', 'labid', 'sec-more', 'sec-play', 'sec-today', 'sec-collection', 'home-feature'];
-      $('#snapcard').insertAdjacentHTML('afterbegin', '<div class="tile-art">' + HC_ART.snap + '</div>');
-      $('#drawcard').insertAdjacentHTML('afterbegin', '<div class="tile-art">' + HC_ART.draw + '</div>');
-    } else { feat.innerHTML = ''; order = ['layout-pick', 'home-feature', 'labid', 'sec-today', 'sec-play', 'sec-more', 'sec-collection']; }
-    order.forEach(function (id) { stack.appendChild($('#' + id)); });
-    $('#sec-today').classList.toggle('hidden', lay === 'carousel'); $('#sec-more').classList.toggle('hidden', lay === 'carousel');
+  function homeLayout(d) {   // PROTOTYPE: old card design; Lab ID first, then Orgo-Snap! and Draw It!
+    var stack = $('#home-stack');
+    $('#layout-pick').classList.add('hidden'); $('#home-feature').innerHTML = '';
+    ['labid', 'sec-more', 'sec-today', 'sec-play', 'sec-collection', 'layout-pick', 'home-feature'].forEach(function (id) { stack.appendChild($('#' + id)); });
+    $('#more-head').textContent = 'Discover';
   }
   function renderModeSeg() {
     var s = load(), sel = isUnlocked(s.lastMode) ? s.lastMode : 'beginner';
@@ -771,7 +745,7 @@
     } else {
       /* PROTOTYPE: the result is split into pages (tabs + Next button), so nothing is hidden below the fold */
       var e = it.ai ? it.ecoInfo : ECO[it.item] || {};
-      var pages = [['answer', 'Answer'], e.fun && e.fun.length ? ['fun', 'Fun fact'] : null, e.eco ? ['eco', 'How green?'] : null, e.compare ? ['compare', 'Compare'] : null, e.compare && e.compare.why && e.compare.why.length ? ['why', 'Why?'] : null].filter(Boolean);
+      var pages = [['answer', 'Answer'], e.tf || (e.fun && e.fun.length) ? ['fun', e.tf ? 'Quiz' : 'Fun fact'] : null, e.eco ? ['eco', 'How green?'] : null, e.compare ? ['compare', 'Compare'] : null, e.compare && e.compare.why && e.compare.why.length ? ['why', 'Why?'] : null].filter(Boolean);
       var pi = 0; pages.forEach(function (p, i) { if (p[0] === snap.page) pi = i; }); snap.page = pages[pi][0];
       var body = '';
       if (snap.page === 'answer') {
@@ -783,18 +757,41 @@
             return '<div class="chip ' + cls + '"><b>' + c[1] + '</b><small>' + (cls === 'right' ? '✓ right' : cls === 'missed' ? 'missed' : 'not here') + '</small></div>'; }).join('') + '</div>' +
           '<ul class="boss-legend">' + it.groups.map(function (g, gi) { return '<li><i style="background:' + MARK_COLORS[gi % MARK_COLORS.length] + '"></i><div><b>' + SNAP_NAME[g] + '</b> – ' + D.fmt((it.facts || {})[g] || FC_WHY[g === 'hydroxyl' ? 'alcohol' : g] || '') + '</div></li>'; }).join('') + '</ul>';
       } else if (snap.page === 'fun') {
-        body = '<div class="pg-fun"><div class="pg-fun-ico">' + ico('star') + '</div><h3>Did you know?</h3>' +
-          (Array.isArray(e.fun) ? e.fun : [e.fun]).map(function (f) { return '<p>' + esc(f) + '</p>'; }).join('') +
-          (it.ai && it.role ? '<p class="pg-role"><b>In ' + esc(it.item.toLowerCase()) + ':</b> ' + esc(it.role) + '</p>' : '') + '</div>';
+        var tf = e.tf, facts = Array.isArray(e.fun) ? e.fun : [e.fun];
+        if (tf) {
+          var ans = snap.tfAns, got = ans != null && ans === tf.a;
+          body = '<div class="pg-tf' + (ans != null ? ' done ' + (got ? 'ok' : 'no') : '') + '"><div class="tf-tag">True or false?</div><p class="tf-q">' + esc(tf.q) + '</p>' +
+            (ans == null ? '<div class="tf-btns"><button class="tf-b t" data-tf="1">' + ico('check') + ' True</button><button class="tf-b f" data-tf="0">✕ False</button></div>' :
+            '<div class="tf-reveal"><div class="tf-verdict">' + (got ? '🎉 Correct!' : 'Not quite!') + ' It\'s <b>' + (tf.a ? 'TRUE' : 'FALSE') + '</b></div><p>' + esc(tf.why || facts[0] || '') + '</p></div>') + '</div>' +
+            (ans != null && it.ai && it.role ? '<p class="pg-role"><b>In ' + esc(it.item.toLowerCase()) + ':</b> ' + esc(it.role) + '</p>' : '');
+        } else {
+          body = '<div class="pg-fun"><div class="pg-fun-ico">' + ico('star') + '</div><h3>Did you know?</h3>' + facts.map(function (f) { return '<p>' + esc(f) + '</p>'; }).join('') + '</div>';
+        }
       } else if (snap.page === 'eco') {
-        var L = ['low', 'medium', 'high'], k = Math.max(0, L.indexOf(e.eco.level));
-        body = '<div class="pg-eco eco-' + e.eco.level + '"><h3>How green is ' + esc(it.compound.replace(/\s*\(.*\)$/, '')) + '?</h3>' +
+        var L = ['low', 'medium', 'high'], k = Math.max(0, L.indexOf(e.eco.level)), ee = e.eco;
+        var FROM = { plant: ['🌿', 'Plants', 'g'], ferment: ['🦠', 'Microbes (fermentation)', 'g'], animal: ['🐄', 'Animals', 'g'], lab: ['🏭', 'Made in a factory', 'a'], oil: ['🛢️', 'Crude oil', 'r'] };
+        var DECAY = { days: ['Days to weeks', 1, 'g'], months: ['Months', 2, 'a'], years: ['Years to decades', 3, 'r'], centuries: ['Hundreds of years', 4, 'r'] };
+        var HARM = { low: ['Low', 1, 'g'], medium: ['Some', 2, 'a'], high: ['High', 3, 'r'] };
+        var rows = '';
+        if (ee.from) rows += '<div class="ep-row"><div class="ep-ico">' + FROM[ee.from][0] + '</div><div class="ep-t"><small>Made from</small><b class="c-' + FROM[ee.from][2] + '">' + FROM[ee.from][1] + '</b></div></div>';
+        if (ee.decay) rows += '<div class="ep-row"><div class="ep-ico">⏳</div><div class="ep-t"><small>Breaks down in nature in</small><b class="c-' + DECAY[ee.decay][2] + '">' + DECAY[ee.decay][0] + '</b>' +
+          '<div class="ep-bar">' + [1, 2, 3, 4].map(function (i) { return '<i class="' + (i <= DECAY[ee.decay][1] ? 'on c-' + DECAY[ee.decay][2] : '') + '"></i>'; }).join('') + '</div><div class="ep-scale"><span>days</span><span>centuries</span></div></div></div>';
+        if (ee.harm) rows += '<div class="ep-row"><div class="ep-ico">🐟</div><div class="ep-t"><small>Harm to wildlife</small><b class="c-' + HARM[ee.harm][2] + '">' + HARM[ee.harm][0] + '</b>' +
+          '<div class="ep-bar three">' + [1, 2, 3].map(function (i) { return '<i class="' + (i <= HARM[ee.harm][1] ? 'on c-' + HARM[ee.harm][2] : '') + '"></i>'; }).join('') + '</div></div></div>';
+        body = '<div class="pg-eco eco-' + ee.level + '"><h3>How green is ' + esc(it.compound.replace(/\s*\(.*\)$/, '')) + '?</h3>' +
           '<div class="eco-meter">' + L.map(function (l, i) { return '<div class="em-seg em-' + l + (i === k ? ' on' : '') + '"><span>' + ECO_LV[l][0] + '</span></div>'; }).join('') + '</div>' +
           '<div class="eco-pin" style="left:' + (k * 33.33 + 16.67) + '%">▲</div>' +
-          '<p>' + esc(e.eco.text) + '</p>' + (it.ai ? '<p class="small-note">AI estimate – double-check with your lecturer.</p>' : '') + '</div>';
+          (rows ? '<div class="eco-profile">' + rows + '</div>' : '') +
+          '<details class="eco-more"' + (rows ? '' : ' open') + '><summary>Tell me more</summary><p>' + esc(ee.text) + '</p></details>' +
+          (it.ai ? '<p class="small-note">AI estimate – double-check with your lecturer.</p>' : '') + '</div>';
       } else if (snap.page === 'why') {
         body = '<div class="pg-why"><h3>' + esc(e.compare.title) + '</h3><ul>' + e.compare.why.map(function (w) { return '<li>' + (it.ai ? esc(w) : w) + '</li>'; }).join('') + '</ul></div>';
-      } else body = compareHtml({ title: e.compare.title, a: e.compare.a, b: e.compare.b }, it.ai);
+      } else {
+        var c = e.compare, lvA = ['low', 'medium', 'high'].indexOf(c.a.eco), lvB = ['low', 'medium', 'high'].indexOf(c.b.eco);
+        var greener = lvA === lvB ? null : lvA < lvB ? 'a' : 'b', gp = snap.greenPick;
+        body = (gp && greener ? greenReward(gp === greener, greener) : '<div class="green-q">' + (greener ? '<b>Which one is greener?</b> Tap A or B.' : 'These two have about the same impact.') + '</div>') +
+          compareHtml({ title: c.title, a: c.a, b: c.b }, it.ai, { pick: greener && !gp, greener: greener, picked: gp });
+      }
       var last = pi === pages.length - 1, nextLbl = last ? (snap.mode === 'free' ? 'Snap something else' : 'Next mission') : 'Next: ' + pages[pi + 1][1] + ' →';
       html = '<div class="card discovery result-pager"><div class="rp-head">' + (snap.photo ? '<img class="snap-photo tiny" src="' + snap.photo + '" alt="">' : '') +
         '<div><div class="eyebrow">' + esc(it.item) + '</div><b>' + it.compound + '</b> <span class="disc-formula">' + D.fmt(it.formula.replace(/(\d+)/g, '_{$1}')) + '</span></div></div>' +
@@ -817,6 +814,15 @@
       var nb = $('#rp-next'), bb = $('#rp-back'), ci = snap.pages.indexOf(snap.page);
       if (nb) nb.addEventListener('click', function () { go(snap.pages[ci + 1]); });
       if (bb) bb.addEventListener('click', function () { go(snap.pages[ci - 1]); });
+      box.querySelectorAll('[data-tf]').forEach(function (b) { b.addEventListener('click', function () {
+        var e2 = it.ai ? it.ecoInfo : ECO[it.item], a2 = b.getAttribute('data-tf') === '1';
+        snap.tfAns = a2; if (a2 === e2.tf.a) sfx.match(); else sfx.bad(); renderSnap(); }); });
+      box.querySelectorAll('[data-gp]').forEach(function (b) { b.addEventListener('click', function () {
+        var e2 = it.ai ? it.ecoInfo : ECO[it.item], c2 = e2.compare, L2 = ['low', 'medium', 'high'];
+        var gr = L2.indexOf(c2.a.eco) < L2.indexOf(c2.b.eco) ? 'a' : 'b', pk = b.getAttribute('data-gp');
+        snap.greenPick = pk;
+        if (pk === gr) { var bk = bank(); bk.green = (bk.green || 0) + 1; bk.earned += GREEN_COINS; save(); sfx.win(); } else sfx.bad();
+        renderSnap(); }); });
     }
     if (done && $('#snap-next')) $('#snap-next').addEventListener('click', function () { sfx.pick(); snap.page = 'answer'; if (snap.mode === 'free') { snap.stage = 'free'; snap.free = null; if (snap.photo) URL.revokeObjectURL(snap.photo); snap.photo = null; renderSnap(); } else snapNext(); window.scrollTo(0, 0); $('#screen-snap .scroll').scrollTop = 0; });
   }
@@ -841,7 +847,7 @@
     sel.concat(it.groups).filter(function (g, i, a) { return a.indexOf(g) === i; }).forEach(function (g) {
       studyRec('snap', SNAP_CLASS[g] || g, sel.indexOf(g) >= 0 && it.groups.indexOf(g) >= 0);
     });
-    snap.result = { points: points, reward: reward }; snap.stage = 'result'; snap.page = 'answer';
+    snap.result = { points: points, reward: reward }; snap.stage = 'result'; snap.page = 'answer'; snap.tfAns = null; snap.greenPick = null;
     if (perfect) sfx.win(); else if (right) sfx.match(); else sfx.bad();
     renderSnap();
   }
@@ -881,14 +887,24 @@
     if (it.ai) html += '<p class="small-note">Fun facts, sustainability and the comparison were written by AI for this photo – double-check important facts with your lecturer.</p>';
     return html;
   }
-  function compareHtml(c, ai) {
+  var GREEN_COINS = 5;
+  function greenReward(ok, greener) {
+    var g = bank().green || 0, stg = LB.greenStage(g), nxt = LB.GREEN_STAGES.filter(function (t) { return t > g; })[0];
+    return '<div class="green-reward' + (ok ? ' ok' : '') + '"><div class="gr-plant">' + LB.plantSvg(Math.max(1, stg)) + '</div><div>' +
+      '<div class="gr-title">' + (ok ? '🎉 Yes! ' : 'Not this time – ') + 'Product <b>' + greener.toUpperCase() + '</b> is greener.</div>' +
+      (ok ? '<b>+1 green point · +' + GREEN_COINS + ' coins</b><p>Your lab plant ' + (stg ? 'is now: <b>' + LB.GREEN_NAMES[stg] + '</b>' : 'is growing') + '.' : '<b>No green point this time</b><p>Your lab plant: <b>' + (LB.GREEN_NAMES[stg] || 'not planted yet') + '</b>.') +
+      (nxt ? ' ' + (nxt - g) + ' more to grow.' : ' Fully grown!') + '</p></div></div>';
+  }
+  function compareHtml(c, ai, o) {
+    o = o || {};
     function side(x, k) {
-      var big = x.mol && x.mol.a.length > 14;
-      return '<div class="cmp-side"><div class="cmp-tag">' + k + '</div><b class="cmp-prod">' + esc(x.product) + '</b>' +
+      var big = x.mol && x.mol.a.length > 14, kk = k.toLowerCase();
+      var cls = o.pick ? ' pickable' : o.greener ? (kk === o.greener ? ' winner' : ' loser') + (kk === o.picked ? ' chosen' : '') : '';
+      return '<div class="cmp-side' + cls + '"' + (o.pick ? ' data-gp="' + kk + '" role="button" tabindex="0"' : '') + '>' + (o.greener && kk === o.greener && !o.pick ? '<div class="cmp-win">🌿 Greener</div>' : '') + '<div class="cmp-tag">' + k + '</div><b class="cmp-prod">' + esc(x.product) + '</b>' +
         '<div class="cmp-comp">' + esc(x.compound) + (x.formula ? ' · <span>' + D.fmt(x.formula.replace(/(\d+)/g, '_{$1}')) + '</span>' : '') + '</div>' +
         (x.mol ? '<div class="cmp-mol">' + MV.svg(x.mol, { width: 220, height: big ? 150 : 120, maxBond: big ? 22 : 30, title: x.compound }) + '</div>' : '') +
         (x.groups && x.groups.length ? '<div class="cmp-groups">' + x.groups.map(function (g) { return '<span>' + SNAP_NAME[g] + '</span>'; }).join('') + '</div>' : '') +
-        ecoBadge(x.eco, ai) + '</div>';
+        (o.pick ? '<div class="cmp-tap">Tap to choose</div>' : ecoBadge(x.eco, ai)) + '</div>';
     }
     return '<div class="compare-card"><div class="eyebrow">Compare</div><h3>' + esc(c.title) + '</h3><div class="cmp-row">' + side(c.a, 'A') + '<div class="cmp-vs">VS</div>' + side(c.b, 'B') + '</div>' +
       (c.why && c.why.length ? '<h4>Why the difference?</h4><ul class="cmp-why">' + c.why.map(function (w) { return '<li>' + (ai ? esc(w) : w) + '</li>'; }).join('') + '</ul>' : '') + '</div>';
@@ -995,7 +1011,10 @@
     if (known) {   // one of our checked mission items: use its verified card
       snap.item = known; snap.verdict = { status: 'match' }; snap.stage = 'quiz'; sfx.match(); renderSnap(); return;
     }
-    var info = { fun: (v.fun || []).slice(0, 2), eco: { level: lv(v.eco_level), text: v.eco_text || '' } };
+    var pick = function (x, list) { x = String(x || '').toLowerCase(); return list.indexOf(x) >= 0 ? x : null; };
+    var info = { fun: (v.fun || []).slice(0, 2), eco: { level: lv(v.eco_level), text: v.eco_text || '', from: pick(v.eco_from, ['plant', 'ferment', 'oil', 'lab', 'animal']),
+      decay: pick(v.eco_decay, ['days', 'months', 'years', 'centuries']), harm: pick(v.eco_harm, ['low', 'medium', 'high']) } };
+    if (v.tf_statement && typeof v.tf_answer === 'boolean') info.tf = { q: v.tf_statement, a: v.tf_answer, why: v.tf_explain || '' };
     var main = R ? freeMol(R, v.smiles) : null;
     if (v.alt_product && v.alt_compound && R) {
       var alt = freeMol(R, v.alt_smiles);
