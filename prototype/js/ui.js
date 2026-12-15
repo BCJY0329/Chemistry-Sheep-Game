@@ -1319,6 +1319,8 @@
       box.innerHTML = tog + '<div class="card draw-q">' + head + '</div><div class="card snap-mission snap-checking"><img class="snap-photo" src="' + draw.photo + '" alt="Your answer">' +
         '<div class="spinner" aria-hidden="true"></div><h2>Marking your answer…</h2><p>Reading your drawing</p><p class="small-note">Usually 5–10 seconds. A closer look takes a little longer.</p><button class="btn small alt" id="draw-cancel">Cancel</button></div>';
       $('#draw-cancel').addEventListener('click', function () { draw.stage = draw.res ? 'result' : drawBack(); draw.cancelled = true; renderDraw(); });
+      var t0 = Date.now(), tk = $('#draw-body .snap-checking h2');
+      clearInterval(draw.tick); draw.tick = setInterval(function () { if (draw.stage !== 'checking' || !document.body.contains(tk)) { clearInterval(draw.tick); return; } tk.textContent = 'Reading your drawing… ' + Math.floor((Date.now() - t0) / 1000) + ' s'; }, 500);
       return;
     }
     var html = tog + '<div class="card draw-q">' + head + '</div>';
@@ -1340,6 +1342,7 @@
         html += '<div class="card draw-confirm"><h2>' + (draw.second ? 'Second look: is this what you drew?' : 'Is this what you drew?') + '</h2>' +
           '<div class="draw-read">' + (draw.photo ? '<img class="snap-photo small" src="' + draw.photo + '" alt="Your drawing">' : '') + '<div><small>We read your drawing as</small>' + pics + '</div></div>' +
           (rd.structures.length > 1 ? '<p class="small-note">We found ' + rd.structures.length + ' structures. Send just one answer.</p>' : '') +
+          (rd.timing ? '<p class="small-note timing">⏱ Read in ' + (rd.timing.total / 1000).toFixed(1) + ' s (setup ' + (rd.timing.setup / 1000).toFixed(1) + ' s) · ' + esc(rd.timing.model) + '</p>' : '') +
           '<div class="btns"><button class="btn" id="confirm-yes">Yes, mark it</button><button class="btn alt" id="confirm-no">That\'s not what I drew</button></div></div>';
       } else {
         html += '<div class="card draw-confirm unclear"><h2>' + (ok ? 'Sorry about that!' : 'We could not read your drawing') + '</h2>' +

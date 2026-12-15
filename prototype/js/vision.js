@@ -125,10 +125,12 @@
         } }) }),
         seen: ai.Schema.string({ description: 'What the picture shows, in at most 8 simple words' })
       } });
-      var byName = {};
-      DRAW_MODELS.forEach(function (name) {
-        byName[name] = ai.getGenerativeModel(aiInst, { model: name, generationConfig: { responseMimeType: 'application/json', responseSchema: schema, temperature: 0 } });
-      });
+      var byName = {}, TL = ai.ThinkingLevel || {};
+      var mk = function (name, level) { var gc = { responseMimeType: 'application/json', responseSchema: schema, temperature: 0, thinkingConfig: { thinkingLevel: TL[level] || level } };
+        var mdl = ai.getGenerativeModel(aiInst, { model: name, generationConfig: gc }); mdl._name = name; return mdl; };
+      // PROTOTYPE speed: the quick read uses minimal thinking on both models (flash's default is MEDIUM, which is slow); "Look again" lets flash think a little (LOW)
+      DRAW_MODELS.forEach(function (name) { byName[name] = mk(name, 'MINIMAL'); });
+      byName.careful = mk(DRAW_STRONG, 'LOW');
       return byName;
     }).catch(function (e) { drawReady = null; throw e; });
     return drawReady;
@@ -155,15 +157,19 @@
   function readDrawing(file, opts) {
     var timer, careful = opts && opts.careful;
     var board = opts && opts.board, side = board ? (careful ? 1024 : 768) : (careful ? 1600 : 1024);
+    var t0 = Date.now(), tSetup = 0, used = '';
     var work = Promise.all([loadDraw(), shrink(file, side)]).then(function (r) {
-      var m = r[0], order = careful ? [DRAW_STRONG, DRAW_QUICK] : [DRAW_QUICK, DRAW_STRONG];   // quick first; the strong model double-checks "wrong" marks
-      return ask(order.map(function (n) { return m[n]; }), 0, DRAW_PROMPT + (board ? BOARD : '') + (careful ? CAREFUL : ''), r[1], true, careful ? 30000 : 12000);
+      var m = r[0], list = careful ? [m.careful, m[DRAW_QUICK]] : [m[DRAW_QUICK], m[DRAW_STRONG]];   // quick first; "Look again" uses the stronger model
+      tSetup = Date.now() - t0;
+      var tracked = list.map(function (mdl) { return { generateContent: function (x) { used = mdl._name + (mdl === m.careful ? ' (low)' : ' (minimal)'); return mdl.generateContent(x); } }; });
+      return ask(tracked, 0, DRAW_PROMPT + (board ? BOARD : '') + (careful ? CAREFUL : ''), r[1], true, careful ? 30000 : 12000);
     })
       .then(function (resp) {
         var j = JSON.parse(resp.response.text());
         var s = (j.structures || []).map(function (x) { return { smiles: root.OrgoDraw ? OrgoDraw.graphSmiles(x.atoms, x.bonds) : '', style: String(x.style || '').toLowerCase() }; })
           .filter(function (x) { return x.smiles; });
-        return { status: 'ok', readable: !!j.readable && s.length > 0, structures: s, seen: String(j.seen || '').slice(0, 80) };
+        return { status: 'ok', readable: !!j.readable && s.length > 0, structures: s, seen: String(j.seen || '').slice(0, 80),
+          timing: { total: Date.now() - t0, setup: tSetup, model: used } };
       });
     var limit = new Promise(function (_, rej) { timer = setTimeout(function () { rej(new Error('timeout')); }, careful ? 60000 : 45000); });
     return Promise.race([work, limit])
