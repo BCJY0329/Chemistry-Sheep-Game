@@ -1378,3 +1378,5 @@ body[data-screen="snap"] .home-fab, body[data-screen="draw"] .home-fab { display
 .green-reward { margin: 0 0 8px; padding: 6px 12px; } .gr-plant svg { width: 46px; height: 58px; } .gr-title { font-size: 15px; font-weight: 600; }
 
 .ai-reason { display: block; margin-top: 6px; font: 600 11.5px var(--mono-font); color: var(--muted); word-break: break-word; }
+
+.pg-wait { text-align: center; padding: 40px 10px; } .pg-wait h3 { margin: 12px 0 4px; } .pg-wait p { color: var(--muted); }

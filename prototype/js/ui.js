@@ -744,8 +744,9 @@
         '<div class="btns"><button class="btn" id="snap-submit">Submit</button></div>';
     } else {
       /* PROTOTYPE: the result is split into pages (tabs + Next button), so nothing is hidden below the fold */
-      var e = it.ai ? it.ecoInfo : ECO[it.item] || {};
-      var pages = [['answer', 'Answer'], e.tf || (e.fun && e.fun.length) ? ['fun', e.tf ? 'Quiz' : 'Fun fact'] : null, e.eco ? ['eco', 'How green?'] : null, e.compare ? ['compare', 'Compare'] : null, e.compare && e.compare.why && e.compare.why.length ? ['why', 'Why?'] : null].filter(Boolean);
+      var e = (it.ai ? it.ecoInfo : ECO[it.item]) || {};
+      var pages = [['answer', 'Answer'], e.tf || (e.fun && e.fun.length) ? ['fun', e.tf ? 'Quiz' : 'Fun fact'] : null, e.eco ? ['eco', 'How green?'] : null, e.compare ? ['compare', 'Compare'] : null, e.compare && e.compare.why && e.compare.why.length ? ['why', 'Why?'] : null, it.ai && it.extrasPending ? ['wait', 'More…'] : null].filter(Boolean);
+      if (snap.page === 'wait' && !it.extrasPending) snap.page = 'fun';
       var pi = 0; pages.forEach(function (p, i) { if (p[0] === snap.page) pi = i; }); snap.page = pages[pi][0];
       var body = '';
       if (snap.page === 'answer') {
@@ -784,6 +785,8 @@
           (rows ? '<div class="eco-profile">' + rows + '</div>' : '') +
           '<details class="eco-more"' + (rows ? '' : ' open') + '><summary>Tell me more</summary><p>' + esc(ee.text) + '</p></details>' +
           (it.ai ? '<p class="small-note">AI estimate – double-check with your lecturer.</p>' : '') + '</div>';
+      } else if (snap.page === 'wait') {
+        body = '<div class="pg-wait"><div class="spinner" aria-hidden="true"></div><h3>Getting the quiz and eco info…</h3><p>Almost ready – this page fills in by itself.</p></div>';
       } else if (snap.page === 'why') {
         body = '<div class="pg-why"><h3>' + esc(e.compare.title) + '</h3><ul>' + e.compare.why.map(function (w) { return '<li>' + (it.ai ? esc(w) : w) + '</li>'; }).join('') + '</ul></div>';
       } else {
@@ -878,7 +881,7 @@
   var ECO_WARN = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></svg>';
   function ecoBlock(it) {
     var e = it.ai ? it.ecoInfo : ECO[it.item];
-    if (!e) return '';
+    if (!e || !e.eco) return '';
     var html = '';
     if (e.fun && e.fun.length) html += '<div class="fun-fact"><div class="ff-head">' + ico('star') + ' Fun fact' + (it.ai && e.fun.length > 1 ? 's' : '') + '</div>' +
       (Array.isArray(e.fun) ? e.fun : [e.fun]).map(function (f) { return '<p>' + esc(f) + '</p>'; }).join('') + '</div>';
@@ -964,7 +967,7 @@
     var box = $('#snap-body'), st = snapStore(), f = snap.free;
     if (snap.stage === 'freeChecking') {
       box.innerHTML = snapTabs() + '<div class="card snap-mission snap-checking"><img class="snap-photo" src="' + snap.photo + '" alt="Your photo">' +
-        '<div class="spinner" aria-hidden="true"></div><h2>Finding the chemistry…</h2><p>Working out what this is and its main organic compound. This takes about 10 seconds.</p>' +
+        '<div class="spinner" aria-hidden="true"></div><h2>Finding the chemistry…</h2><p>Working out what this is and its main organic compound. Usually a few seconds.</p>' +
         '<button class="btn small alt" id="snap-cancel">Cancel</button></div>';
       bindSnapTabs();
       $('#snap-cancel').addEventListener('click', function () { snap.stage = 'free'; snap.free = null; renderSnap(); });
@@ -973,13 +976,15 @@
     if (snap.stage === 'freeInfo') {   // AI found the item, but its SMILES did not pass RDKit: show the facts only, no quiz
       box.innerHTML = snapTabs() + '<div class="card discovery"><div class="eyebrow">Discovery card · ' + esc(f.item) + '</div><span class="verified off">AI identified · structure could not be checked, so no quiz this time</span>' +
         '<div class="disc-top">' + (snap.photo ? '<img class="snap-photo" src="' + snap.photo + '" alt="">' : '') + '<div><small>Main organic compound</small><h2>' + esc(f.compound) + '</h2></div></div>' +
-        (f.role ? '<p>' + esc(f.role) + '</p>' : '') + ecoBlock({ ai: true, ecoInfo: f.ecoInfo }) +
+        (f.role ? '<p>' + esc(f.role) + '</p>' : '') + (f.extrasPending ? '<p class="small-note">Getting fun facts and eco info…</p>' : ecoBlock({ ai: true, ecoInfo: f.ecoInfo })) +
         '<div class="btns"><button class="btn" id="snap-again">Snap something else</button></div></div>';
       bindSnapTabs();
       $('#snap-again').addEventListener('click', function () { snap.stage = 'free'; snap.free = null; renderSnap(); });
       return;
     }
     var msg = f && f.msg ? '<div class="q-feedback snap-nomatch">' + (snap.photo ? '<img class="snap-photo small" src="' + snap.photo + '" alt="">' : '') + '<div>' + f.msg + '</div></div>' : '';
+    if (window.OrgoVision && OrgoVision.warmFree) OrgoVision.warmFree();
+    if (window.OrgoDraw) OrgoDraw.load().catch(function () {});
     box.innerHTML = snapTabs() + '<div class="card snap-mission free-mission"><div class="eyebrow">Snap anything · ' + (st.freeDone || 0) + ' found</div><h2>What\'s in it?</h2>' + msg +
       '<p>Take a photo of <b>anything</b> around you – food, drinks, cosmetics, medicine, plastics, cleaning products – and discover its main organic compound, fun facts and how green it is.</p>' +
       '<div class="snap-btns"><label class="btn">' + ico('camera') + ' Take photo<input type="file" accept="image/*" capture="environment" class="snap-file"></label>' +
@@ -1012,21 +1017,29 @@
     if (known) {   // one of our checked mission items: use its verified card
       snap.item = known; snap.verdict = { status: 'match' }; snap.stage = 'quiz'; sfx.match(); renderSnap(); return;
     }
-    var pick = function (x, list) { x = String(x || '').toLowerCase(); return list.indexOf(x) >= 0 ? x : null; };
-    var info = { fun: (v.fun || []).slice(0, 2), eco: { level: lv(v.eco_level), text: v.eco_text || '', from: pick(v.eco_from, ['plant', 'ferment', 'oil', 'lab', 'animal']),
-      decay: pick(v.eco_decay, ['days', 'months', 'years', 'centuries']), harm: pick(v.eco_harm, ['low', 'medium', 'high']) } };
-    if (v.tf_statement && typeof v.tf_answer === 'boolean') info.tf = { q: v.tf_statement, a: v.tf_answer, why: v.tf_explain || '' };
     var main = R ? freeMol(R, v.smiles) : null;
-    if (v.alt_product && v.alt_compound && R) {
-      var alt = freeMol(R, v.alt_smiles);
-      if (alt && main) info.compare = { title: (v.item || 'This item') + ' or ' + v.alt_product + '?', why: (v.alt_why || []).slice(0, 3),
-        a: { product: v.item, compound: v.compound, formula: main.formula, groups: main.groups, mol: main.mol, eco: lv(v.eco_level) },
-        b: { product: v.alt_product, compound: v.alt_compound, formula: alt.formula, groups: alt.groups, mol: alt.mol, eco: lv(v.alt_eco_level) } };
+    var holder = main ? { ai: true, item: v.item || 'your item', compound: v.compound || 'Main compound', formula: main.formula, groups: main.groups, marks: main.marks, mol: main.mol,
+      facts: {}, ecoInfo: null, extrasPending: true, role: v.role } : { item: v.item, compound: v.compound, role: v.role, ecoInfo: null, extrasPending: true };
+    OrgoVision.extras(v.item || '', v.compound || '', v.smiles || '').then(function (x) {
+      holder.extrasPending = false;
+      if (x && x.status === 'ok') holder.ecoInfo = freeExtras(x, v, main, R);
+      if (snap.item === holder || snap.free === holder) renderSnap();
+    });
+    if (!main) { snap.free = holder; snap.stage = 'freeInfo'; sfx.match(); renderSnap(); return; }
+    snap.item = holder; snap.verdict = null; snap.stage = 'quiz'; sfx.match(); renderSnap();
+  }
+  function freeExtras(x, v, main, R) {
+    var pick = function (s, list) { s = String(s || '').toLowerCase(); return list.indexOf(s) >= 0 ? s : null; };
+    var info = { fun: (x.fun || []).slice(0, 2), eco: { level: lv(x.eco_level), text: x.eco_text || '', from: pick(x.eco_from, ['plant', 'ferment', 'oil', 'lab', 'animal']),
+      decay: pick(x.eco_decay, ['days', 'months', 'years', 'centuries']), harm: pick(x.eco_harm, ['low', 'medium', 'high']) } };
+    if (x.tf_statement && typeof x.tf_answer === 'boolean') info.tf = { q: x.tf_statement, a: x.tf_answer, why: x.tf_explain || '' };
+    if (x.alt_product && x.alt_compound && R && main) {
+      var alt = freeMol(R, x.alt_smiles);
+      if (alt) info.compare = { title: (v.item || 'This item') + ' or ' + x.alt_product + '?', why: (x.alt_why || []).slice(0, 3),
+        a: { product: v.item, compound: v.compound, formula: main.formula, groups: main.groups, mol: main.mol, eco: lv(x.eco_level) },
+        b: { product: x.alt_product, compound: x.alt_compound, formula: alt.formula, groups: alt.groups, mol: alt.mol, eco: lv(x.alt_eco_level) } };
     }
-    if (!main) { snap.free = { item: v.item, compound: v.compound, role: v.role, ecoInfo: info }; snap.stage = 'freeInfo'; sfx.match(); renderSnap(); return; }
-    snap.item = { ai: true, item: v.item || 'your item', compound: v.compound || 'Main compound', formula: main.formula, groups: main.groups, marks: main.marks, mol: main.mol,
-      facts: {}, ecoInfo: info, role: v.role };
-    snap.verdict = null; snap.stage = 'quiz'; sfx.match(); renderSnap();
+    return info;
   }
   function openSnap() {
     var st = snapStore();
@@ -3498,6 +3511,6 @@
     document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', function () { if (current === 'game' && G) { renderBoard(); renderTray(); } });
   }
   // expose for debugging / automated tests
-  window.ChemSheep = { music: function () { return { key: mus.key, playing: !!(mus.cur && mus.cur.src && !mus.cur.stopped), ctx: mus.ctx ? mus.ctx.state : 'none' }; }, battle: function () { return BT; }, bot: function () { return BOT; }, snapState: function () { return snap; }, freeResult: function (v) { OrgoDraw.load().then(function (R) { freeResult(v, R); }); }, render: function () { render(); }, merge: mergeProgress, syncNow: syncNow, start: startGame, tutStart: function () { tutStart(); }, offerTutorial: function () { return offerTutorial(); }, state: function () { return G; }, show: show, elapsed: elapsed, store: load, daily: dailyInfo, ui: ui,
+  window.ChemSheep = { music: function () { return { key: mus.key, playing: !!(mus.cur && mus.cur.src && !mus.cur.stopped), ctx: mus.ctx ? mus.ctx.state : 'none' }; }, battle: function () { return BT; }, bot: function () { return BOT; }, snapState: function () { return snap; }, freeResult: function (v) { OrgoDraw.load().then(function (R) { freeResult(v, R); }); }, snapRender: function () { renderSnap(); }, render: function () { render(); }, merge: mergeProgress, syncNow: syncNow, start: startGame, tutStart: function () { tutStart(); }, offerTutorial: function () { return offerTutorial(); }, state: function () { return G; }, show: show, elapsed: elapsed, store: load, daily: dailyInfo, ui: ui,
                        reload: function () { store = null; return load(); } };
 })();
