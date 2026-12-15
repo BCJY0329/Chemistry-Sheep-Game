@@ -699,6 +699,8 @@
   function renderSnap() {
     var st = snapStore(), it = snap.item, box = $('#snap-body');
     snap.mode = snap.mode || st.mode || 'missions';
+    // Snap anything never shows a mission screen (fixes: opening Snap anything sometimes showed a mission)
+    if (snap.mode === 'free' && (!snap.stage || snap.stage === 'mission' || snap.stage === 'checking' || ((snap.stage === 'quiz' || snap.stage === 'result') && !it))) { snap.stage = 'free'; snap.free = null; }
     if (snap.mode === 'free' && (snap.stage === 'free' || snap.stage === 'freeChecking' || snap.stage === 'freeInfo')) { renderSnapFree(); return; }
     if (!it) { snapNext(); return; }
     if (snap.stage === 'checking') {
@@ -1071,8 +1073,7 @@
   }
   function openSnap() {
     var st = snapStore();
-    snap.mode = snap.mode || st.mode || 'missions';
-    if (snap.mode === 'free' && !snap.stage) snap.stage = 'free';
+    snap.mode = st.mode || snap.mode || 'missions';
     if (snap.mode === 'missions' && !snap.item) snapNext(); else renderSnap();
     if (!st.tutorial) { st.tutorial = true; save(); snapTutorial(function () {}); }
   }
