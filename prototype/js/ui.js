@@ -608,7 +608,6 @@
         ['snap', 'Orgo-Snap!', 'Find the chemistry in anything', sn.done + (sn.freeDone || 0) ? (sn.done + (sn.freeDone || 0)) + ' snapped' : 'Snap anything', 'Play', function () { show('snap'); }],
         ['draw', 'Draw It!', 'Draw the structure, get it marked', dr.done ? dr.right + '/' + dr.done + ' right' : DRAW_COINS + ' coins each', 'Play', function () { show('draw'); }],
         ['daily', "Today's Experiment", d.type.name, d.done ? 'Done today' : '+' + DAILY_BONUS + ' bonus pts', d.done ? 'Replay' : 'Start', function () { startGame(d.opts.mode, d.opts); }],
-        ['battle', 'Battle', 'Race a classmate or a bot', bt.wins + bt.losses + (bt.botWins || 0) ? (bt.wins + (bt.botWins || 0)) + ' wins' : '1 vs 1', 'Battle', function () { show('battle'); }],
         ['lab', 'My Lab', 'Renovate & decorate', coinsNow() + ' coins', 'Open', function () { show('lab'); }]];
       feat.innerHTML = '<div class="hc-row" id="hc-row">' + cards.map(function (c, i) {
         return '<div class="hc-card hc-' + c[0] + '" data-i="' + i + '"><div class="hc-top"><small>' + c[1] + '</small><b>' + c[2] + '</b></div><div class="hc-art">' + HC_ART[c[0]] + '</div>' +
@@ -617,10 +616,10 @@
       feat.querySelectorAll('.hc-card').forEach(function (cd) { cd.addEventListener('click', function () { sfx.pick(); cards[+cd.getAttribute('data-i')][5](); }); });
       var row = $('#hc-row');
       row.addEventListener('scroll', function () { var i = Math.round(row.scrollLeft / (row.scrollWidth - row.clientWidth || 1) * (cards.length - 1)); feat.querySelectorAll('#hc-dots i').forEach(function (x, k) { x.classList.toggle('on', k === i); }); }, { passive: true });
-      order = ['layout-pick', 'home-feature', 'sec-play', 'labid', 'sec-collection', 'sec-today', 'sec-more'];
+      order = ['layout-pick', 'labid', 'home-feature', 'sec-play', 'sec-collection', 'sec-today', 'sec-more'];
     } else if (lay === 'tiles') {
       feat.innerHTML = '';
-      order = ['layout-pick', 'sec-more', 'sec-play', 'sec-today', 'labid', 'sec-collection', 'home-feature'];
+      order = ['layout-pick', 'labid', 'sec-more', 'sec-play', 'sec-today', 'sec-collection', 'home-feature'];
       $('#snapcard').insertAdjacentHTML('afterbegin', '<div class="tile-art">' + HC_ART.snap + '</div>');
       $('#drawcard').insertAdjacentHTML('afterbegin', '<div class="tile-art">' + HC_ART.draw + '</div>');
     } else { feat.innerHTML = ''; order = ['layout-pick', 'home-feature', 'labid', 'sec-today', 'sec-play', 'sec-more', 'sec-collection']; }
@@ -759,25 +758,50 @@
     var vv = snap.verdict, badge = it.ai ? '<span class="verified ai">AI identified · structure, formula and groups checked by RDKit</span>'
       : vv && vv.status === 'match' ? '<span class="verified">' + ico('check') + ' Photo checked: it\'s ' + it.item.toLowerCase() + '</span>'
       : vv && vv.status === 'unavailable' ? '<span class="verified off">Photo not checked (offline or busy) – accepted</span>' : '';
-    var html = '<div class="card discovery"><div class="eyebrow">Discovery card · ' + it.item + '</div>' + badge +
-      '<div class="disc-top">' + (snap.photo ? '<img class="snap-photo" src="' + snap.photo + '" alt="Your photo of ' + it.item + '">' : '') +
-      '<div><small>Main organic compound</small><h2>' + it.compound + '</h2><div class="disc-formula">' + D.fmt(it.formula.replace(/(\d+)/g, '_{$1}')) + '</div></div></div>' +
-      (it.ai && it.role ? '<p class="disc-role">' + esc(it.role) + '</p>' : '') +
-      '<div class="mol-box">' + MV.svg(it.mol, { width: 340, height: big ? 220 : 170, maxBond: big ? 30 : 44, marks: marks, title: it.compound + ' structure' }) + '<small>2D structural formula</small></div>';
+    var html;
     if (!done) {
-      html += '<h3 class="snap-q">Which functional groups are in this structure? Tick all.</h3><div class="chips" id="snap-chips">' +
+      html = '<div class="card discovery"><div class="eyebrow">Discovery card · ' + it.item + '</div>' + badge +
+        '<div class="disc-top">' + (snap.photo ? '<img class="snap-photo" src="' + snap.photo + '" alt="Your photo of ' + it.item + '">' : '') +
+        '<div><small>Main organic compound</small><h2>' + it.compound + '</h2><div class="disc-formula">' + D.fmt(it.formula.replace(/(\d+)/g, '_{$1}')) + '</div></div></div>' +
+        (it.ai && it.role ? '<p class="disc-role">' + esc(it.role) + '</p>' : '') +
+        '<div class="mol-box">' + MV.svg(it.mol, { width: 340, height: big ? 220 : 170, maxBond: big ? 30 : 44, marks: marks, title: it.compound + ' structure' }) + '<small>2D structural formula</small></div>' +
+        '<h3 class="snap-q">Which functional groups are in this structure? Tick all.</h3><div class="chips" id="snap-chips">' +
         SNAP_CHIPS.map(function (c) { return '<button class="chip' + (snap.picked[c[0]] ? ' on' : '') + '" data-g="' + c[0] + '"><b>' + c[1] + '</b><small>' + D.fmt(c[2]) + '</small></button>'; }).join('') + '</div>' +
         '<div class="btns"><button class="btn" id="snap-submit">Submit</button></div>';
     } else {
-      html += '<div class="snap-score"><b>+' + res.points + '</b> bonus marks' + (res.reward ? '<span>' + res.reward + '</span>' : '') + '</div>' +
-        '<div class="chips">' + SNAP_CHIPS.map(function (c) {
-          var inIt = it.groups.indexOf(c[0]) >= 0, p = !!snap.picked[c[0]];
-          var cls = inIt && p ? 'right' : inIt ? 'missed' : p ? 'bad' : 'off';
-          return '<div class="chip ' + cls + '"><b>' + c[1] + '</b><small>' + D.fmt(c[2]) + (cls === 'missed' ? ' · missed' : cls === 'bad' ? ' · not here' : '') + '</small></div>'; }).join('') + '</div>' +
-        '<h3 class="snap-q">' + (it.ai ? 'What these groups are' : 'What these groups do in ' + it.item.toLowerCase()) + '</h3><ul class="boss-legend">' +
-        it.groups.map(function (g, gi) { return '<li><i style="background:' + MARK_COLORS[gi % MARK_COLORS.length] + '"></i><div><b>' + SNAP_NAME[g] + '</b> – ' + D.fmt((it.facts || {})[g] || FC_WHY[g === 'hydroxyl' ? 'alcohol' : g] || '') + '</div></li>'; }).join('') + '</ul>' +
-        ecoBlock(it) +
-        '<div class="btns"><button class="btn" id="snap-next">' + (snap.mode === 'free' ? 'Snap something else' : 'Next mission') + '</button></div>';
+      /* PROTOTYPE: the result is split into pages (tabs + Next button), so nothing is hidden below the fold */
+      var e = it.ai ? it.ecoInfo : ECO[it.item] || {};
+      var pages = [['answer', 'Answer'], e.fun && e.fun.length ? ['fun', 'Fun fact'] : null, e.eco ? ['eco', 'How green?'] : null, e.compare ? ['compare', 'Compare'] : null, e.compare && e.compare.why && e.compare.why.length ? ['why', 'Why?'] : null].filter(Boolean);
+      var pi = 0; pages.forEach(function (p, i) { if (p[0] === snap.page) pi = i; }); snap.page = pages[pi][0];
+      var body = '';
+      if (snap.page === 'answer') {
+        var rel = SNAP_CHIPS.filter(function (c) { return it.groups.indexOf(c[0]) >= 0 || snap.picked[c[0]]; });
+        body = '<div class="snap-score"><b>+' + res.points + '</b> bonus marks' + (res.reward ? '<span>' + res.reward + '</span>' : '') + '</div>' +
+          '<div class="mol-box small">' + MV.svg(it.mol, { width: 340, height: big ? 190 : 150, maxBond: big ? 28 : 40, marks: marks, title: it.compound + ' structure' }) + '</div>' +
+          '<div class="chips compact">' + rel.map(function (c) {
+            var inIt = it.groups.indexOf(c[0]) >= 0, p = !!snap.picked[c[0]], cls = inIt && p ? 'right' : inIt ? 'missed' : 'bad';
+            return '<div class="chip ' + cls + '"><b>' + c[1] + '</b><small>' + (cls === 'right' ? '✓ right' : cls === 'missed' ? 'missed' : 'not here') + '</small></div>'; }).join('') + '</div>' +
+          '<ul class="boss-legend">' + it.groups.map(function (g, gi) { return '<li><i style="background:' + MARK_COLORS[gi % MARK_COLORS.length] + '"></i><div><b>' + SNAP_NAME[g] + '</b> – ' + D.fmt((it.facts || {})[g] || FC_WHY[g === 'hydroxyl' ? 'alcohol' : g] || '') + '</div></li>'; }).join('') + '</ul>';
+      } else if (snap.page === 'fun') {
+        body = '<div class="pg-fun"><div class="pg-fun-ico">' + ico('star') + '</div><h3>Did you know?</h3>' +
+          (Array.isArray(e.fun) ? e.fun : [e.fun]).map(function (f) { return '<p>' + esc(f) + '</p>'; }).join('') +
+          (it.ai && it.role ? '<p class="pg-role"><b>In ' + esc(it.item.toLowerCase()) + ':</b> ' + esc(it.role) + '</p>' : '') + '</div>';
+      } else if (snap.page === 'eco') {
+        var L = ['low', 'medium', 'high'], k = Math.max(0, L.indexOf(e.eco.level));
+        body = '<div class="pg-eco eco-' + e.eco.level + '"><h3>How green is ' + esc(it.compound.replace(/\s*\(.*\)$/, '')) + '?</h3>' +
+          '<div class="eco-meter">' + L.map(function (l, i) { return '<div class="em-seg em-' + l + (i === k ? ' on' : '') + '"><span>' + ECO_LV[l][0] + '</span></div>'; }).join('') + '</div>' +
+          '<div class="eco-pin" style="left:' + (k * 33.33 + 16.67) + '%">▲</div>' +
+          '<p>' + esc(e.eco.text) + '</p>' + (it.ai ? '<p class="small-note">AI estimate – double-check with your lecturer.</p>' : '') + '</div>';
+      } else if (snap.page === 'why') {
+        body = '<div class="pg-why"><h3>' + esc(e.compare.title) + '</h3><ul>' + e.compare.why.map(function (w) { return '<li>' + (it.ai ? esc(w) : w) + '</li>'; }).join('') + '</ul></div>';
+      } else body = compareHtml({ title: e.compare.title, a: e.compare.a, b: e.compare.b }, it.ai);
+      var last = pi === pages.length - 1, nextLbl = last ? (snap.mode === 'free' ? 'Snap something else' : 'Next mission') : 'Next: ' + pages[pi + 1][1] + ' →';
+      html = '<div class="card discovery result-pager"><div class="rp-head">' + (snap.photo ? '<img class="snap-photo tiny" src="' + snap.photo + '" alt="">' : '') +
+        '<div><div class="eyebrow">' + esc(it.item) + '</div><b>' + it.compound + '</b> <span class="disc-formula">' + D.fmt(it.formula.replace(/(\d+)/g, '_{$1}')) + '</span></div></div>' +
+        '<div class="rp-tabs" role="tablist">' + pages.map(function (p, i) { return '<button role="tab" data-pg="' + p[0] + '" class="' + (i === pi ? 'on' : '') + (i < pi ? ' seen' : '') + '"><i>' + (i + 1) + '</i>' + p[1] + '</button>'; }).join('') + '</div>' +
+        '<div class="rp-body">' + body + '</div>' +
+        '<div class="rp-nav">' + (pi > 0 ? '<button class="btn alt" id="rp-back">← Back</button>' : '<span></span>') + '<button class="btn" id="' + (last ? 'snap-next' : 'rp-next') + '">' + nextLbl + '</button></div>';
+      snap.pages = pages.map(function (p) { return p[0]; });
     }
     box.innerHTML = snapTabs() + html + '</div>';
     bindSnapTabs();
@@ -787,7 +811,14 @@
         var g = c.getAttribute('data-g'); snap.picked[g] = !snap.picked[g]; c.classList.toggle('on', snap.picked[g]); sfx.pick();
       });
       $('#snap-submit').addEventListener('click', snapSubmit);
-    } else $('#snap-next').addEventListener('click', function () { sfx.pick(); if (snap.mode === 'free') { snap.stage = 'free'; snap.free = null; if (snap.photo) URL.revokeObjectURL(snap.photo); snap.photo = null; renderSnap(); } else snapNext(); window.scrollTo(0, 0); $('#screen-snap .scroll').scrollTop = 0; });
+    } else {
+      var go = function (pg) { sfx.pick(); snap.page = pg; renderSnap(); window.scrollTo(0, 0); var sc = $('#screen-snap .scroll'); if (sc) sc.scrollTop = 0; };
+      box.querySelectorAll('[data-pg]').forEach(function (b) { b.addEventListener('click', function () { go(b.getAttribute('data-pg')); }); });
+      var nb = $('#rp-next'), bb = $('#rp-back'), ci = snap.pages.indexOf(snap.page);
+      if (nb) nb.addEventListener('click', function () { go(snap.pages[ci + 1]); });
+      if (bb) bb.addEventListener('click', function () { go(snap.pages[ci - 1]); });
+    }
+    if (done && $('#snap-next')) $('#snap-next').addEventListener('click', function () { sfx.pick(); snap.page = 'answer'; if (snap.mode === 'free') { snap.stage = 'free'; snap.free = null; if (snap.photo) URL.revokeObjectURL(snap.photo); snap.photo = null; renderSnap(); } else snapNext(); window.scrollTo(0, 0); $('#screen-snap .scroll').scrollTop = 0; });
   }
   function snapSubmit() {
     var it = snap.item, sel = Object.keys(snap.picked).filter(function (g) { return snap.picked[g]; });
@@ -810,7 +841,7 @@
     sel.concat(it.groups).filter(function (g, i, a) { return a.indexOf(g) === i; }).forEach(function (g) {
       studyRec('snap', SNAP_CLASS[g] || g, sel.indexOf(g) >= 0 && it.groups.indexOf(g) >= 0);
     });
-    snap.result = { points: points, reward: reward }; snap.stage = 'result';
+    snap.result = { points: points, reward: reward }; snap.stage = 'result'; snap.page = 'answer';
     if (perfect) sfx.win(); else if (right) sfx.match(); else sfx.bad();
     renderSnap();
   }
@@ -2292,7 +2323,7 @@
     startGame('practice', { tutorial: true, types: TUT_TYPES, shape: 'pyramid', seriesIds: pool.slice(0, 3) });
   }
   function tutBegin() {
-    ui.tut = { picks: 0, warned: false };
+    ui.tut = { kind: 'basic', picks: 0, warned: false };
     $('#hud-mode').textContent = 'Tutorial round'; $('#hud-theme').textContent = 'Guided · 3 classes';
     var g = G, free = function (t) { return t.where === 'board' && E.isFree(g, t.id); };
     var sid = g.seriesIds.filter(function (x) { return g.tiles.filter(function (t) { return t.card.series === x; }).every(free); })[0];
@@ -2311,6 +2342,10 @@
     ui.tut.run = run;
     run();
   }
+  var TYPE_SAY = { name: function (c) { return 'Tap <b>' + D.fmt(c.text) + '</b> – the <b>Class of compound</b>.'; },
+    fg: function (c, sr) { return 'Now its <b>functional group</b>: tap <b>' + D.fmt(c.text) + '</b>.'; },
+    gf: function (c, sr) { return '<b>New card!</b> Tap the <b>general formula</b> of ' + sr.name.toLowerCase() + 's: <b>' + D.fmt(c.text) + '</b>.'; },
+    ex: function (c, sr) { return 'Last one: the <b>example</b> <b>' + D.fmt(c.text) + '</b>' + (c.exName ? ' (' + c.exName + ')' : '') + '. It is ' + aOrAn(sr.name) + ' ' + sr.name.toLowerCase() + '.'; } };
   function tutAfterPick(id, res) {
     var t = ui.tut, cards = t.cards, sr = SERIES_BY_ID[t.sid];
     t.picks++;
@@ -2322,16 +2357,25 @@
       }
       return;
     }
-    if (id === cards[0]) {
+    var k = cards.indexOf(id);
+    if (k < 0) return;
+    if (k < cards.length - 1) {
+      var nextCard = G.tiles[cards[k + 1]].card;
+      var say = function () { coach({ target: function () { return tutTile(cards[k + 1]); }, only: cards[k + 1], text: TYPE_SAY[nextCard.type](nextCard, sr) }); };
       setTimeout(function () {
-        coach({ target: '#tray', place: 'above', btn: 'Next', text: 'It moved into your <b>tray</b>. When all <b>3 cards of the same class</b> are in the tray, they clear and you score points.' });
-        ui.tut.step.next = function () { coach({ target: function () { return tutTile(cards[1]); }, only: cards[1], text: 'Now tap <b>' + D.fmt(SERIES_BY_ID[t.sid].fg) + '</b>, the <b>functional group</b> of ' + sr.name.toLowerCase() + 's.' }); };
+        if (k === 0 && t.kind === 'basic') {
+          coach({ target: '#tray', place: 'above', btn: 'Next', text: 'It moved into your <b>tray</b>. When all <b>3 cards of the same class</b> are in the tray, they clear and you score points.' });
+          ui.tut.step.next = say;
+        } else say();
       }, 350);
-    } else if (id === cards[1]) {
-      setTimeout(function () { coach({ target: function () { return tutTile(cards[2]); }, only: cards[2], text: 'Last one: tap the <b>example</b> <b>' + D.fmt(G.tiles[cards[2]].card.text) + '</b>. It is ' + (G.tiles[cards[2]].card.exName ? '<b>' + G.tiles[cards[2]].card.exName + '</b>, ' : '') + aOrAn(sr.name) + ' ' + sr.name.toLowerCase() + '.' }); }, 350);
-    } else if (id === cards[2] && res.matched) {
+    } else if (res.matched) {
       coachHide(); ui.tut.wait = true;
       setTimeout(function () {
+        if (t.kind === 'easy') {
+          coach({ target: '#match-list', place: 'below', btn: 'Let\'s go!', text: '<b>A full set of 4!</b> You matched ' + sr.name + ' (+' + res.gained + '). Now clear the rest. The tray still holds <b>7 cards</b>, so plan for sets of 4.' });
+          ui.tut.step.next = function () { easyDone(); };
+          return;
+        }
         coach({ target: '#match-list', place: 'below', btn: 'Next', text: '<b>You matched ' + sr.name + '!</b> The set cleared and you scored <b>+' + res.gained + '</b>. Every class you finish gets a tick here.' });
         ui.tut.step.next = function () {
           coach({ target: '#btn-hint', place: 'above', btn: 'I\'ll try!', text: 'Now <b>clear the rest yourself</b>. Find the 3 cards of each class. Stuck? Press <b>Hint</b> and I\'ll highlight a good card.' });
@@ -2340,7 +2384,28 @@
       }, 900);
     }
   }
+  /* PROTOTYPE: first Easy round = a short guided set of 4 cards (General formula is new) */
+  function easyBegin() {
+    var g = G, free = function (t) { return t.where === 'board' && E.isFree(g, t.id); };
+    var sid = g.seriesIds.filter(function (x) { return g.tiles.filter(function (t) { return t.card.series === x; }).every(free); })[0];
+    ui.tut = { kind: 'easy', picks: 0, warned: true };
+    var gfTile = g.tiles.filter(function (t) { return t.card.type === 'gf' && free(t); })[0] || g.tiles.filter(function (t) { return t.card.type === 'gf'; })[0];
+    var steps = [{ target: null, dim: true, btn: 'Show me', text: '<b>Easy mode unlocked!</b> From now on every set has <b>4 cards</b>:' +
+      '<div class="tut-row coach-row">' + miniCard('name', 'Class') + miniCard('fg', 'Group') + miniCard('gf', 'Formula') + miniCard('ex', 'Example') + '</div>' }];
+    if (gfTile) steps.push({ target: function () { return tutTile(gfTile.id); }, btn: 'Next', text: 'This is the new <b>General formula</b> card (orange label). It is the formula for the whole class – like <b>' + D.fmt(SERIES_BY_ID.alcohol.gf) + '</b> for alcohols.' });
+    if (sid) {
+      var order = ['name', 'fg', 'gf', 'ex'];
+      var cards = order.map(function (ty) { return g.tiles.filter(function (t) { return t.card.series === sid && t.card.type === ty; })[0]; });
+      ui.tut.sid = sid; ui.tut.cards = cards.map(function (t) { return t.id; });
+      steps.push({ target: function () { return tutTile(cards[0].id); }, only: cards[0].id, text: 'Let\'s make a set of 4. ' + TYPE_SAY.name(cards[0].card) });
+    } else steps.push({ target: '#board', btn: 'Let\'s go!', text: 'Find all 4 cards of a class to clear a set. Good luck!', last: true });
+    var i = 0;
+    function run() { var st = steps[i++]; if (!st) return; if (st.btn) st.next = st.last ? easyDone : run; coach(st); }
+    run();
+  }
+  function easyDone() { coachHide(); ui.tut = null; var s = load(); s.easyTut = true; save(); startTimer(); }
   function tutSkip() {
+    if (ui.tut && ui.tut.kind === 'easy') { easyDone(); return; }
     coachHide(); var s = load(); s.tutAsked = true; save();
     if (ui.tut && G && G.status === 'playing') { ui.tut.phase = 'free'; startTimer(); toast('Tutorial tips off – clear the board your way', 2200); }
   }
@@ -2645,8 +2710,9 @@
     eo.mode = mode; eo.cols = opts.cols || cols;
     eo.aspect = opts.aspect || availH / availW;
     eo.fitRows = opts.fitRows || availH / tileH;     // battles use the layout stored in the battle
+    if (!resume && mode === 'easy' && !opts.daily && !load().easyTut) { opts.easyGuide = true; eo.easyGuide = true; }
     G = resume ? resume.G : E.newGame(eo);
-    if (!resume && opts.tutorial) {   // PROTOTYPE: pick a board where one class has every card free (for the guided set) and at least one card is covered
+    if (!resume && (opts.tutorial || opts.easyGuide)) {   // PROTOTYPE: pick a board where one class has every card free (for the guided set) and at least one card is covered
       for (var tries = 0; tries < 80 && !tutGood(G); tries++) { eo.seed = (G.seed + 7919) % 1e9; G = E.newGame(eo); }
     }
     ui.daily = !!opts.daily; ui.dailyType = opts.dailyType || null; ui.newSpecimens = []; ui.boss = null; ui.qRecent = ui.qRecent || [];
@@ -2674,6 +2740,7 @@
     render();
     paintScenes();
     if (!resume && opts.tutorial) { tutBegin(); return; }
+    if (!resume && opts.easyGuide) { easyBegin(); return; }
     ui.tut = null;
     if (resume) { updateTime(); toast('Welcome back! Your saved game continues from ' + fmtTime(elapsed()), 2400); startTimer(); }
     else if (mode === 'easy') {   // reminder: from Easy onwards, sets have 4 cards
