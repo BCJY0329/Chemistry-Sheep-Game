@@ -1472,3 +1472,8 @@ body[data-screen="snap"] .home-fab, body[data-screen="draw"] .home-fab { display
 .guide-me { margin-top: 12px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .guide-me small { color: var(--muted); font-size: 12px; }
 .borrowed { margin: 8px 0 0; }
+
+.qpic { display: grid; place-items: center; padding: 6px 0; }
+.qpic .pic, .demo-svg .pic { stroke: #1F4035; stroke-width: 3; stroke-linecap: round; }
+.qpic .pic-t { font: 700 17px Nunito, Arial, sans-serif; text-anchor: middle; dominant-baseline: central; fill: #c2412d; }
+.qpic text.c { fill: #1d2a30; }

@@ -1323,14 +1323,20 @@
     }
   }
 
+  function qPicture(q) {   // Guided: draw the question's picture with the same coordinates as the demos, so it is never flipped or turned
+    if (drawGuided() && DW.ready && DW.ready() && DW.GUIDE_TYPES[q.t]) {
+      try { var d = DW.demo(q.smi, 'full', false); if (d) return '<div class="qpic">' + d.svg.replace(/class="dm"/g, 'class="pic"').replace(/class="dm-t( c)?"/g, 'class="pic-t$1"') + '</div>'; } catch (e) { /* fall back */ }
+    }
+    return q.svg;
+  }
   function drawQuestionHtml(q) {
-    if (q.t === 'condensed') return '<h2>Draw the condensed structural formula of this compound.</h2><div class="mol-box draw-skel">' + q.svg + '<small>Skeletal formula</small></div>';
+    if (q.t === 'condensed') return '<h2>Draw the condensed structural formula of this compound.</h2><div class="mol-box draw-skel">' + qPicture(q) + '<small>Skeletal formula</small></div>';
     if (q.t === 'formula') return '<h2>Draw the structural formula of ' + OrgoDraw.an(OrgoDraw.label(q.series)) + ' with the formula <span class="nowrap">' + fmlHtml(q.gf) + '</span>.</h2>' +
       '<p class="draw-any">' + anyNote(q) + '</p>';
     if (q.t === 'isomer') return '<h2>Draw a <b>' + KIND_WORD[q.kind] + ' isomer</b> of</h2><div class="draw-given">' + condHtml(q.given) + '</div>';
     if (q.t === 'toskel') return '<h2>Draw the <b>skeletal</b> formula of this compound.</h2><div class="draw-given">' + condHtml(q.given) + '</div>' +
       '<p class="draw-any">Skeletal: lines only – every corner and line end is a C. Write only the other atoms (O, N, Cl, Br…) and the H on them.</p>';
-    if (q.t === 'toexp') return '<h2>Draw the <b>expanded</b> structural formula of this compound.</h2><div class="mol-box draw-skel">' + q.svg + '<small>Skeletal formula</small></div>' +
+    if (q.t === 'toexp') return '<h2>Draw the <b>expanded</b> structural formula of this compound.</h2><div class="mol-box draw-skel">' + qPicture(q) + '<small>Skeletal formula</small></div>' +
       '<p class="draw-any">Expanded: write every atom, including every H, and draw every bond.</p>';
     return '<h2>Draw the structure of</h2><div class="draw-given">' + q.name + '</div>';
   }
@@ -1351,7 +1357,7 @@
     var why = q.t === 'formula' ? '<p>It is ' + OrgoDraw.an(OrgoDraw.label(q.series)) + ' that fits ' + fmlHtml(q.gf) + '. ' + OrgoDraw.GROUP_TIP[q.series] + '</p>'
       : q.t === 'isomer' ? '<p>It has the same formula as ' + condHtml(q.given) + ' (' + fmlHtml(q.formula) + '). ' + OrgoDraw.KIND_TIP[q.kind] + '</p>' : '';
     return '<div class="draw-answer"><h3>Answer</h3>' + head +
-      '<div class="draw-forms"><div><small>Skeletal</small><div class="mol-box">' + q.askel + '</div></div>' +
+      '<div class="draw-forms"><div><small>Skeletal</small><div class="mol-box">' + (drawGuided() && DW.GUIDE_TYPES[q.t] ? qPicture(q) : q.askel) + '</div></div>' +
       (q.ans ? '<div><small>Condensed</small><div class="draw-cond">' + condHtml(q.ans) + '</div></div>' : '') +
       '<div><small>Expanded</small><div class="mol-box">' + q.aexp + '</div></div></div>' + why + '</div>';
   }
