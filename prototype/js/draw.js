@@ -80,7 +80,7 @@
   function canon(smi) { var m = R.get_mol(smi); if (!m) return null; var s = m.get_smiles(JSON.stringify({ doIsomericSmiles: false })); m.delete(); return s; }
 
   /* ---------- words ---------- */
-  function label(k) { return (Q.labels && Q.labels[k]) || k; }
+  function label(k) { return (Q.labels && Q.labels[k]) || (k === 'anhydride' ? 'acid anhydride' : k); }
   function an(w) { return /^[aeiou]/i.test(w) ? 'an ' + w : 'a ' + w; }
   function isA(s) { return s.length === 1 ? 'is ' + an(label(s[0])) : 'has ' + listSeries(s) + ' groups'; }
   function listSeries(s) {
@@ -328,7 +328,7 @@
     t.push('This compound has <b>' + c.n + ' carbon atom' + (c.n > 1 ? 's' : '') + '</b>.');
     if (w.series.indexOf('arene') >= 0 || w.series.indexOf('phenol') >= 0) t.push('6 of them make a <b>benzene ring</b>' + (c.n > 6 ? '; the other ' + (c.n - 6) + ' ' + (c.n - 6 > 1 ? 'are' : 'is') + ' joined to the ring' : '') + '.');
     else if (c.rings) t.push('The carbons make a <b>ring</b>' + (c.n > c.pieces[0] ? '' : '') + '.');
-    else if (c.pieces.length > 1) t.push('They are in <b>' + c.pieces.length + ' parts</b> (' + c.pieces.join(' C and ') + ' C), joined through an O or N atom. Draw the parts side by side for now.');
+    else if (c.pieces.length > 1) t.push('They are in <b>' + c.pieces.length + ' parts</b> (' + c.pieces.join(' C and ') + ' C), joined through an O or N atom. Draw the carbon parts with that O or N between them (it is faint in the demo) – the rest of the group comes in the next step.');
     else {
       var stem = STEM[c.longest], br = c.n - c.longest;
       t.push('The longest carbon chain has <b>' + c.longest + ' C</b>' + (q.t === 'name' && stem && q.name.indexOf(stem) >= 0 ? ' (<b>' + stem + '-</b> in the name = ' + c.longest + ')' : '') + '.');
@@ -336,7 +336,8 @@
     }
     var arom = w.series.indexOf('arene') >= 0 || w.series.indexOf('phenol') >= 0;
     var lettersQ = q.t === 'toexp' || q.t === 'condensed';
-    t.push(arom ? 'Draw the benzene ring with its <b>3 C=C double bonds</b> (alternating), plus any other carbons. No other atoms yet.' :
+    if (c.pieces.length > 1 && !arom && q.t !== 'condensed') t.push('');
+    else t.push(arom ? 'Draw the benzene ring with its <b>3 C=C double bonds</b> (alternating), plus any other carbons. No other atoms yet.' :
       q.t === 'condensed' ? 'Write <b>only the C atoms</b> in order, with any branch in brackets – no H and no bond lines yet.' :
       lettersQ ? 'Write <b>only the C atoms</b> and join them with lines for now – no H yet.' : 'Draw <b>only the carbons</b> and the C–C bonds for now (a zigzag line is fine).');
     var W = q.t === 'condensed' ? condWalk(q) : null;
@@ -368,9 +369,10 @@
     if (brTxt) { t = t.map(function (x) { return x.replace(/ – the numbers in the name tell you which carbon they hang from/, ''); }); t.splice(t.length - 1, 0, brTxt); }
     steps.push({ key: 'skel', title: 'Carbon skeleton', html: t.join(' ') });
     var fg = w.series.filter(function (x) { return x !== 'alkane' && x !== 'cycloalkane' && x !== 'arene'; });
+    if (!fg.length) { var qa = R.get_qmol('C(=O)OC(=O)'), mz = R.get_mol(q.smi); try { if (JSON.parse(mz.get_substruct_match(qa)).atoms) fg.push('anhydride'); } catch (e) { /* none */ } qa.delete(); mz.delete(); }
     if (fg.length) steps.push({ key: 'fg', title: fg.length > 1 ? 'Functional groups' : 'Functional group',
       html: 'It is ' + listSeries(fg.map(function (x) { return an(label(x)); })) + '. ' +
-        fg.map(function (x) { return GROUP_TIP[x]; }).join(' ') + ' ' + (fgTxt ? '<span class="g-where"><b>Where?</b> ' + fgTxt + '</span>' :
+        fg.map(function (x) { return x === 'anhydride' ? 'An acid anhydride has <b>–CO–O–CO–</b>: two C=O groups joined through one O. Here each carbon part gets a C=O on the carbon next to the middle O.' : GROUP_TIP[x]; }).join(' ') + ' ' + (fgTxt ? '<span class="g-where"><b>Where?</b> ' + fgTxt + '</span>' :
         'Add ' + (fg.length > 1 ? 'them' : 'it') + ' to your skeleton' + (q.t === 'name' ? ' – the number in the name tells you which carbon it goes on.' : ' – look at the question to see which carbon it goes on.')) });
     var last = { name: ['Finish & check', 'Check every C has 4 bonds (in a skeletal drawing the H on carbons are not drawn). Then check your whole answer.'],
       toskel: ['Write it as skeletal', 'Now make it <b>skeletal</b>: lines only, every corner and line end is a C. Write only O, N, halogens and the H on O or N.'],
@@ -459,14 +461,17 @@
     var cut = function (k) { if (letters) return 11 + 4 * (A[k].el.length - 1); return isC(k) ? 0 : 8 + 4 * (A[k].el.length + (A[k].h ? 1 : 0) + (A[k].h > 1 ? 1 : 0)); };
     var line = function (x1, y1, x2, y2, d, still) { return '<line class="' + (still ? 'dm-still' : 'dm') + '" style="--d:' + d + '" x1="' + x1.toFixed(1) + '" y1="' + y1.toFixed(1) + '" x2="' + x2.toFixed(1) + '" y2="' + y2.toFixed(1) + '" pathLength="1"/>'; };
     var out = [], n = 0, labelled = {};
+    // an O or N that joins two carbon parts (ester, ether, anhydride, amide…): in the skeleton step it is shown faint, so the parts make sense
+    var bridge = {}; A.forEach(function (a, k) { if (!isC(k) && nbr[k].filter(function (e) { var o = B[e].a === k ? B[e].b : B[e].a; return isC(o); }).length >= 2) bridge[k] = 1; });
     var cx = P.reduce(function (s, p) { return s + p.x; }, 0) / P.length, cy = P.reduce(function (s, p) { return s + p.y; }, 0) / P.length;
     if (letters) atomLabel(start);
     order.forEach(function (k) {
       var b = B[k], p = P[b.a], r = P[b.b], dx = r.x - p.x, dy = r.y - p.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
       var x1 = p.x + ux * cut(b.a), y1 = p.y + uy * cut(b.a), x2 = r.x - ux * cut(b.b), y2 = r.y - uy * cut(b.b);
       var cc = isC(b.a) && isC(b.b), ring = arom[b.a] && arom[b.b];
-      if (phase === 'skel' && !cc) return;
-      var stillMain = phase === 'fg' && cc;
+      var toBridge = phase === 'skel' && (bridge[b.a] || bridge[b.b]) && (isC(b.a) || isC(b.b));
+      if (phase === 'skel' && !cc && !toBridge) return;
+      var stillMain = (phase === 'fg' && cc) || toBridge;
       out.push(line(x1, y1, x2, y2, stillMain ? 0 : n, stillMain)); if (!stillMain) n++;
       if ((phase !== 'skel' || ring) && b.o > 1) {
         var stillX = phase === 'fg' && ring;   // extra lines of a double / triple bond, on the inside (towards the middle)
@@ -480,9 +485,9 @@
     });
     function atomLabel(a) {
       if (labelled[a]) return;
-      if (isC(a) ? !letters : phase === 'skel') return;
+      if (isC(a) ? !letters : phase === 'skel' && !bridge[a]) return;
       labelled[a] = 1;
-      var still = letters && isC(a) && phase === 'fg';
+      var still = (letters && isC(a) && phase === 'fg') || (phase === 'skel' && bridge[a]);
       out.push('<text class="' + (still ? 'dm-still' : 'dm-t') + (isC(a) ? ' c' : '') + '" style="--d:' + (still ? 0 : n) + '" x="' + P[a].x.toFixed(1) + '" y="' + P[a].y.toFixed(1) + '">' + label(a) + '</text>'); if (!still) n++;
     }
     A.forEach(function (a, k) { atomLabel(k); });

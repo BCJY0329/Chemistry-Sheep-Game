@@ -1260,6 +1260,9 @@
   }
   function demoPlay(q, G) {
     var sp = G[draw.step], box = $('#demo-card'); if (!box) return;
+    // while the demo plays, hide the "Your turn" note and the board (they come back when it ends)
+    var dd = $('.demo-done'); if (dd) dd.remove();
+    var bs = $('#g-board-slot'); if (bs) bs.style.display = 'none';
     var phase = sp.key === 'skel' ? 'skel' : sp.key === 'fg' ? 'fg' : 'full', inner = '', n = 0, STEP = 0.5;
     var walk = q.t === 'condensed' && DW.condWalk ? DW.condWalk(q) : null, pic = walk ? DW.demo(q.smi, 'full', false) : null;
     if (walk && pic) {   // condensed: walk along the picture carbon by carbon – circle it, write its piece, say why
