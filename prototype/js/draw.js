@@ -325,6 +325,7 @@
     var arom = w.series.indexOf('arene') >= 0 || w.series.indexOf('phenol') >= 0;
     var lettersQ = q.t === 'toexp' || q.t === 'condensed';
     t.push(arom ? 'Draw the benzene ring with its <b>3 C=C double bonds</b> (alternating), plus any other carbons. No other atoms yet.' :
+      q.t === 'condensed' ? 'Write <b>only the C atoms</b> in order, with any branch in brackets – no H and no bond lines yet.' :
       lettersQ ? 'Write <b>only the C atoms</b> and join them with lines for now – no H yet.' : 'Draw <b>only the carbons</b> and the C–C bonds for now (a zigzag line is fine).');
     steps.push({ key: 'skel', title: 'Carbon skeleton', html: t.join(' ') });
     var fg = w.series.filter(function (x) { return x !== 'alkane' && x !== 'cycloalkane' && x !== 'arene'; });

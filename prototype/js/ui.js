@@ -1239,16 +1239,43 @@
     return '<ol class="g-steps">' + G.map(function (sp, i) {
       var st = i < draw.step ? 'done' : i === draw.step ? 'now' : 'next';
       return '<li class="g-' + st + '"><div class="gs-head"><i>' + (st === 'done' ? '✓' : i + 1) + '</i><b>' + sp.title + '</b></div>' + (st === 'now' ? '<p>' + sp.html + '</p>' +
-        '<button class="btn small alt g-show" id="g-show">▶ Show me this step</button>' : '') + '</li>'; }).join('') + '</ol>' +
-      '<div class="demo-card hidden" id="demo-card"></div>';
+        '<button class="btn small alt g-show" id="g-show">▶ Show me this step</button><div class="demo-card hidden" id="demo-card"></div>' : '') + '</li>'; }).join('') + '</ol>';
   }
   /* PROTOTYPE: "Show me this step" – draws only the current step on a separate demo board, then it disappears and the student draws it */
+  /* condensed formula split into the 3 guided steps: [carbons only, + functional group, full]. Tokens: C6H5 kept whole. */
+  function condSteps(ans) {
+    var T = String(ans).match(/C6H5|Cl|Br|[A-Z]|\d+|[()=≡]|./g) || [];
+    var isEl = function (t) { return /^(C6H5|Cl|Br|[A-Z])$/.test(t); };
+    var full = T.slice();
+    // step 2: drop the H written on carbons (keep H in -CHO, on O and on N)
+    var fg = [], bridge = {};
+    for (var i = 0; i < T.length; i++) {
+      var t = T[i];
+      if ((t === 'O' || t === 'N') && i > 0 && T[i - 1] !== 'C') bridge[fg.length] = 1;   // an O or N not straight after a bare C joins two carbon parts (ether, ester, amine)
+      if (t === 'H' && ((i > 0 && T[i - 1] === 'C') || (i === 0 && T[1] && T[1] !== 'O')) && T[i + 1] !== 'O') { if (/^\d+$/.test(T[i + 1] || '')) i++; continue; }
+      fg.push(t);
+    }
+    // step 1: carbons only (no H, no O/N/halogen, no = or ≡); a gap where an O or N joins two carbon parts; empty brackets go
+    var sk = [], depth = 0, gap = false;
+    for (i = 0; i < fg.length; i++) {
+      t = fg[i];
+      if (t === 'H' || t === '=' || t === '≡') { if (/^\d+$/.test(fg[i + 1] || '') && t === 'H') i++; continue; }
+      if (isEl(t) && t !== 'C' && t !== 'C6H5') { if (bridge[i] && depth === 0) gap = true; if (/^\d+$/.test(fg[i + 1] || '')) i++; continue; }
+      if ((t === 'C' || t === 'C6H5') && gap && sk.length) sk.push(' ');
+      if (t === 'C' || t === 'C6H5' || t === '(') gap = false;
+      if (t === '(') depth++; if (t === ')') depth--;
+      sk.push(t);
+    }
+    var str = sk.join('').replace(/\(\)\d*/g, '').replace(/\s+$/, '');
+    var toks = function (x) { return x.match(/C6H5|Cl|Br|[A-Z]|\d+|./g) || []; };
+    return [toks(str), fg, full].map(function (a) { return typeof a === 'string' ? toks(a) : a; });
+  }
   function demoPlay(q, G) {
     var sp = G[draw.step], box = $('#demo-card'); if (!box) return;
     var phase = sp.key === 'skel' ? 'skel' : sp.key === 'fg' ? 'fg' : 'full', inner = '', n = 0, STEP = 0.5;
-    if (sp.key === 'final' && q.t === 'condensed') {
-      var chars = String(q.ans).match(/[A-Z][a-z]?|\d+|./g) || []; n = chars.length; STEP = 0.16;
-      inner = '<div class="demo-cond">' + chars.map(function (c, i) { return '<span class="dm-t" style="--d:' + i + '">' + (/^\d+$/.test(c) ? '<sub>' + c + '</sub>' : c) + '</span>'; }).join('') + '</div>';
+    if (q.t === 'condensed') {   // condensed formulas have no bond lines: the demo writes text only
+      var chars = condSteps(q.ans)[sp.key === 'skel' ? 0 : sp.key === 'fg' ? 1 : 2]; n = chars.length; STEP = 0.16;
+      inner = '<div class="demo-cond">' + chars.map(function (c, i) { return '<span class="dm-t" style="--d:' + i + '">' + (/^\d+$/.test(c) && c !== 'C6H5' ? '<sub>' + c + '</sub>' : c === ' ' ? '&nbsp;&nbsp;&nbsp;' : c === 'C6H5' ? 'C<sub>6</sub>H<sub>5</sub>' : c) + '</span>'; }).join('') + '</div>';
     } else if (sp.key === 'final' && q.t === 'toexp' && q.aexp) {
       var k = 0; STEP = 0.22;
       var texts = q.aexp.match(/<text[^>]*>[^<]*<\/text>/g) || [], lines = q.aexp.match(/<line[^>]*\/>/g) || [];
