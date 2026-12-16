@@ -1336,9 +1336,12 @@
   function renderDraw() {
     var q = draw.q, box = $('#draw-body'), st = drawStore();
     if (!q) { drawNext(); return; }
-    var G = drawGuided() && DW.GUIDE_TYPES[q.t] ? DW.guide(q) : null;
+    var gWait = drawGuided() && DW.GUIDE_TYPES[q.t] && !DW.ready();   // RDKit still downloading: show the question now, the steps when it is ready
+    var G = drawGuided() && DW.GUIDE_TYPES[q.t] && !gWait ? DW.guide(q) : null;
+    if (gWait) DW.load().then(function () { if (current === 'draw' && draw.q === q && draw.stage !== 'checking') renderDraw(); }, function () {});
     var head = (G && draw.redo ? '<div class="redo-note">↻ Practice again – a question like one you watched a demo for. Try it on your own first!</div>' : '') +
-      '<div class="eyebrow">' + (G ? 'Guided · ' : 'Question ' + (st.done + 1) + ' · ') + DRAW_TYPE[q.t] + '</div>' + drawQuestionHtml(q) + (G ? guideHtml(G) : '');
+      '<div class="eyebrow">' + (G || gWait ? 'Guided · ' : 'Question ' + (st.done + 1) + ' · ') + DRAW_TYPE[q.t] + '</div>' + drawQuestionHtml(q) + (G ? guideHtml(G) :
+      gWait ? '<div class="g-loading"><div class="spinner" aria-hidden="true"></div>Getting the guide steps ready…</div>' : '');
     var tog = '<div class="seg draw-modes" id="draw-modes" role="tablist">' + [['normal', 'Normal'], ['guided', 'Guided']].map(function (m) {
       return '<button role="tab" data-dmode="' + m[0] + '" class="' + ((m[0] === 'guided') === drawGuided() ? 'on' : '') + '">' + m[1] + '</button>'; }).join('') + '</div>' +
       (drawGuided() ? '<p class="small-note draw-mode-note">Guided: step-by-step help. Practice only – no coins.</p>' : '');
@@ -1431,8 +1434,7 @@
       var t = e.target.closest('[data-dmode]'); if (!t) return;
       var g = t.getAttribute('data-dmode') === 'guided'; if (g === drawGuided()) return;
       drawStore().guided = g; save(); sfx.pick();
-      if (g) $('#draw-body').innerHTML = '<div class="card snap-mission snap-checking"><div class="spinner" aria-hidden="true"></div><p>Loading…</p></div>';
-      DW.load().then(function () { if (current === 'draw') { drawNext(); drawTop(); } }, function () { toast('Could not load Guided mode. Check your internet.'); });
+      drawNext(); drawTop();
     });
     if ((b = $('#g-show'))) b.addEventListener('click', function () { sfx.pick(); demoPlay(draw.q, DW.guide(draw.q)); });
     if ((b = $('#confirm-yes'))) b.addEventListener('click', function () { sfx.pick(); if (draw.onYes) draw.onYes(); });
@@ -1503,10 +1505,9 @@
     }
   }
   function openDraw() {
-    if (!DQ.length || drawGuided()) $('#draw-body').innerHTML = '<div class="card snap-mission snap-checking"><div class="spinner" aria-hidden="true"></div><p>Loading questions…</p></div>';
-    var rd = DW.load(); rd.catch(function () {});   // start loading the marker (RDKit) while the player draws
-    // Guided mode needs RDKit to build its steps, so it waits for both (fixes: Draw It! stuck on loading until reopened)
-    Promise.all([loadDrawBank(), drawGuided() ? rd : null]).then(function () {
+    if (!DQ.length) $('#draw-body').innerHTML = '<div class="card snap-mission snap-checking"><div class="spinner" aria-hidden="true"></div><p>Loading questions…</p></div>';
+    DW.load().catch(function () {});   // start loading the marker (RDKit) while the player draws
+    loadDrawBank().then(function () {
       if (current !== 'draw') return;
       if (!draw.q) drawNext(); else renderDraw();
     }, function () { $('#draw-body').innerHTML = '<div class="card snap-mission"><h2>Could not load Draw It!</h2><p>Check your internet, then open it again.</p><div class="btns"><button class="btn" id="draw-reload">Try again</button></div></div>';
@@ -3703,6 +3704,11 @@
     document.fonts.addEventListener && document.fonts.addEventListener('loadingdone', function () { if (current === 'game' && G) { renderBoard(); renderTray(); } });
   }
   // expose for debugging / automated tests
+  // PROTOTYPE: download the Draw It! questions and RDKit quietly a few seconds after the app opens, so Draw It! opens fast
+  setTimeout(function () {
+    var go = function () { if (navigator.onLine === false) return; loadDrawBank().catch(function () {}); DW.load().catch(function () {}); };
+    if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 6000 }); else go();
+  }, 4000);
   window.ChemSheep = { drawState: function () { return draw; }, drawRender: function () { renderDraw(); }, music: function () { return { key: mus.key, playing: !!(mus.cur && mus.cur.src && !mus.cur.stopped), ctx: mus.ctx ? mus.ctx.state : 'none' }; }, battle: function () { return BT; }, bot: function () { return BOT; }, snapState: function () { return snap; }, freeResult: function (v) { OrgoDraw.load().then(function (R) { freeResult(v, R); }); }, snapRender: function () { renderSnap(); }, render: function () { render(); }, merge: mergeProgress, syncNow: syncNow, start: startGame, tutStart: function () { tutStart(); }, offerTutorial: function () { return offerTutorial(); }, state: function () { return G; }, show: show, elapsed: elapsed, store: load, daily: dailyInfo, ui: ui,
                        reload: function () { store = null; return load(); } };
 })();

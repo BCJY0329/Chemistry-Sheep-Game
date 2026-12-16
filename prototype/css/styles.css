@@ -1442,3 +1442,6 @@ body[data-screen="snap"] .home-fab, body[data-screen="draw"] .home-fab { display
 @media (prefers-reduced-motion: reduce) { .dm, .dm-t { animation-duration: .01s; } }
 
 .demo-svg text.c { fill: #1d2a30; }
+
+.g-loading { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 12px; padding: 12px; border: 2px dashed var(--line); border-radius: 12px; font-size: 14px; color: var(--muted); }
+.g-loading .spinner { width: 22px; height: 22px; border-width: 3px; margin: 0; }
