@@ -327,6 +327,15 @@
     t.push(arom ? 'Draw the benzene ring with its <b>3 C=C double bonds</b> (alternating), plus any other carbons. No other atoms yet.' :
       q.t === 'condensed' ? 'Write <b>only the C atoms</b> in order, with any branch in brackets – no H and no bond lines yet.' :
       lettersQ ? 'Write <b>only the C atoms</b> and join them with lines for now – no H yet.' : 'Draw <b>only the carbons</b> and the C–C bonds for now (a zigzag line is fine).');
+    if (q.t === 'condensed') {   // condensed: always written as a real formula (CH3CH2…); step 1 is a hint, only the whole answer is checked
+      t.pop();
+      t.push('Start writing the formula from one end: each C with its H atoms (CH<sub>3</sub>, CH<sub>2</sub>, CH…), and any branch in brackets.');
+      var fgc = w.series.filter(function (x) { return x !== 'alkane' && x !== 'cycloalkane' && x !== 'arene'; });
+      if (!fgc.length) return [{ key: 'final', final: true, title: 'Write it as condensed', html: t.join(' ') + ' Check every C has 4 bonds.' }];
+      return [{ key: 'start', nocheck: true, title: 'Start from one end', html: t.join(' ') },
+        { key: 'fg', final: true, title: 'Add the functional group & finish', html: 'It is ' + listSeries(fgc.map(function (x) { return an(label(x)); })) + '. ' +
+          fgc.map(function (x) { return GROUP_TIP[x]; }).join(' ') + ' Write it in its place and finish the formula. Check every C has 4 bonds.' }];
+    }
     steps.push({ key: 'skel', title: 'Carbon skeleton', html: t.join(' ') });
     var fg = w.series.filter(function (x) { return x !== 'alkane' && x !== 'cycloalkane' && x !== 'arene'; });
     if (fg.length) steps.push({ key: 'fg', title: fg.length > 1 ? 'Functional groups' : 'Functional group',
@@ -430,7 +439,89 @@
     return { n: n, svg: '<svg class="demo-svg" viewBox="0 0 ' + W.toFixed(0) + ' ' + H.toFixed(0) + '" width="' + Math.min(320, W * 1.2).toFixed(0) + '">' + out.join('') + '</svg>' };
   }
 
-  var api = { ready: function () { return !!R; }, graphSmiles: graphSmiles, load: loadRDKit, setRDKit: setRDKit, info: info, canon: canon, mark: mark, isomerKind: isomerKind, svg: svg,
+
+  /* ---------- PROTOTYPE: read a written condensed formula ourselves (the AI only copies the text) ----------
+     e.g. CH3CH2CH2CHO, (CH3)2CHCH2OH, CH3COOCH2CH3, CH3CH=CHCH3, C6H5COCH3. Returns { atoms, bonds } for graphSmiles, or null. */
+  var VAL = { C: 4, N: 3, O: 2, F: 1, Cl: 1, Br: 1, I: 1 };
+  function condensedGraph(text) {
+    var t = String(text || '').replace(/[\s\-–—·]/g, '').replace(/[₀-₉]/g, function (c) { return String(c.charCodeAt(0) - 8320); }).replace(/#/g, '≡');
+    if (!t || /[^A-Za-z0-9()=≡]/.test(t)) return null;
+    var T = t.match(/C6H5|Cl|Br|[CHONFI]|\d+|[()=≡]/g); if (!T || T.join('') !== t) return null;
+    var atoms = [], bonds = [], id = 0, i = 0;
+    function atom(el, h) { atoms.push({ id: ++id, el: el, h: h }); return { id: id, el: el, h: h, used: 0 }; }
+    var info = {};   // id -> {el, h, used}
+    function add(el, h) { var a = atom(el, h); info[a.id] = a; return a; }
+    function bond(a, b, o) { if (!a || !b) return; bonds.push({ a: a.id, b: b.id, order: o }); a.used += o; b.used += o; }
+    function need(a) { return a.h < 0 ? 0 : VAL[a.el] - a.h - a.used; }   // free valence left (0 when H were not written)
+    function phenyl() {   // C6H5: benzene ring; returns the ring carbon that carries the substituent
+      var r = []; for (var k = 0; k < 6; k++) r.push(add('C', k ? 1 : 0));
+      for (k = 0; k < 6; k++) bond(r[k], r[(k + 1) % 6], k % 2 ? 1 : 2);
+      return r[0];
+    }
+    function num() { if (/^\d+$/.test(T[i] || '')) return +T[i++]; return 1; }
+    function hs() { if (T[i] === 'H') { i++; return num(); } return -1; }
+    // one group: an atom with its written H, or C6H5, or C2H5; returns {head, tail} (where the next atom joins)
+    function group() {
+      var tk = T[i];
+      if (tk === 'C6H5') { i++; var c = phenyl(); return { head: c, tail: c }; }
+      if (tk === 'H' && T[i + 1] === 'C') { i++; var hc = add('C', 0); i++; var h2 = hs(); hc.h = 1 + (h2 > 0 ? h2 : 0); atoms[hc.id - 1].h = hc.h; return { head: hc, tail: hc }; }
+      if (!VAL[tk]) return null;
+      i++;
+      if (tk === 'C' && /^\d+$/.test(T[i] || '') && T[i + 1] === 'H') {   // C2H5 etc: a straight alkyl group
+        var n = +T[i]; i++; i++; var hh = num(), prev = null, first = null;
+        for (var k = 0; k < n; k++) { var cc = add('C', k === n - 1 ? 3 : 2); if (k === 0) first = cc; if (prev) bond(prev, cc, 1); prev = cc; }
+        if (hh !== 2 * n + 1) return null;
+        first.h = n === 1 ? 3 : 2; atoms[first.id - 1].h = first.h;
+        return { head: first, tail: first, alkylEnd: prev };
+      }
+      var hw = hs(); if (hw < 0 && tk === 'C') hw = 0;   // in a condensed formula a C written without H has no H (e.g. the C of CO, COOH, CN)
+      var a = add(tk, hw);
+      return { head: a, tail: a };
+    }
+    function chain(parent, inBranch) {   // reads until ')' or end; parent: atom the chain hangs from
+      var cur = parent, order = 0, lead = [], first = null;
+      while (i < T.length && T[i] !== ')') {
+        var tk = T[i];
+        if (tk === '=') { order = 2; i++; continue; }
+        if (tk === '≡') { order = 3; i++; continue; }
+        if (tk === '(') {   // a branch (or leading branches like (CH3)2 before the first atom)
+          i++; var save = i, holder = cur;
+          if (!holder) { var startI = i; var depth = 1; while (i < T.length && depth) { if (T[i] === '(') depth++; if (T[i] === ')') depth--; i++; } var cnt = num(); lead.push({ from: startI, n: cnt }); continue; }
+          var j0 = i; chain(holder, true); if (T[i] !== ')') return null; i++;
+          var reps = num(), j1 = i;
+          for (var r = 1; r < reps; r++) { var back = i; i = j0; chain(holder, true); i = back; }
+          continue;
+        }
+        var g = group(); if (!g) return null;
+        var a = g.head;
+        if (cur) {
+          var o = order || 1;
+          if (!order && cur.el === 'C' && (a.el === 'O' || a.el === 'N') && a.h < 0) {   // C=O / C≡N written without a bond sign
+            var free = need(cur);
+            if (a.el === 'O' && free >= 2) { bond(cur, a, 2); order = 0; continue; }   // carbonyl O: stays on this C
+            if (a.el === 'N' && free >= 3) { bond(cur, a, 3); order = 0; continue; }   // nitrile N
+          }
+          bond(cur, a, o);
+        }
+        if (!first) first = a;
+        order = 0;
+        // does the chain continue from this atom? (not from OH, NH2, Cl…: they are full)
+        var nextOn = a;
+        if (a.el !== 'C' && a.h >= 0 && need(a) <= 0) { if (!cur) cur = a; continue; }
+        if (VAL[a.el] === 1) { continue; }
+        cur = nextOn;
+        if (lead.length) {   // leading (CH3)2 groups hang on the first backbone atom
+          var keep = i; lead.forEach(function (L) { for (var r2 = 0; r2 < L.n; r2++) { i = L.from; chain(first, true); } }); i = keep; lead = [];
+        }
+      }
+      return first;
+    }
+    try { chain(null, false); } catch (e) { return null; }
+    if (i !== T.length || !atoms.length) return null;
+    return { atoms: atoms, bonds: bonds };
+  }
+
+  var api = { ready: function () { return !!R; }, graphSmiles: graphSmiles, condensedGraph: condensedGraph, load: loadRDKit, setRDKit: setRDKit, info: info, canon: canon, mark: mark, isomerKind: isomerKind, svg: svg,
     label: label, an: an, guide: guide, guideCheck: guideCheck, demo: demo, GUIDE_TYPES: GUIDE_TYPES, KIND_TIP: KIND_TIP, GROUP_TIP: GROUP_TIP, setBank: function (b) { Q = b; PATT = null; } };
   root.OrgoDraw = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;

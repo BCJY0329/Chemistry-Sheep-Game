@@ -1239,43 +1239,27 @@
     return '<ol class="g-steps">' + G.map(function (sp, i) {
       var st = i < draw.step ? 'done' : i === draw.step ? 'now' : 'next';
       return '<li class="g-' + st + '"><div class="gs-head"><i>' + (st === 'done' ? '✓' : i + 1) + '</i><b>' + sp.title + '</b></div>' + (st === 'now' ? '<p>' + sp.html + '</p>' +
-        '<button class="btn small alt g-show" id="g-show">▶ Show me this step</button><div class="demo-card hidden" id="demo-card"></div>' : '') + '</li>'; }).join('') + '</ol>';
+        '<div class="g-btns"><button class="btn small alt g-show" id="g-show">▶ Show me this step</button>' + (sp.nocheck ? '<button class="btn small" id="g-nextstep">Next step →</button>' : '') + '</div>' +
+        '<div class="demo-card hidden" id="demo-card"></div>' : '') + '</li>'; }).join('') + '</ol>';
   }
   /* PROTOTYPE: "Show me this step" – draws only the current step on a separate demo board, then it disappears and the student draws it */
-  /* condensed formula split into the 3 guided steps: [carbons only, + functional group, full]. Tokens: C6H5 kept whole. */
+  /* condensed formula for the guided demo: [first part (carbon chain before the functional group), whole formula] – always real condensed notation */
   function condSteps(ans) {
-    var T = String(ans).match(/C6H5|Cl|Br|[A-Z]|\d+|[()=≡]|./g) || [];
-    var isEl = function (t) { return /^(C6H5|Cl|Br|[A-Z])$/.test(t); };
-    var full = T.slice();
-    // step 2: drop the H written on carbons (keep H in -CHO, on O and on N)
-    var fg = [], bridge = {};
-    for (var i = 0; i < T.length; i++) {
-      var t = T[i];
-      if ((t === 'O' || t === 'N') && i > 0 && T[i - 1] !== 'C') bridge[fg.length] = 1;   // an O or N not straight after a bare C joins two carbon parts (ether, ester, amine)
-      if (t === 'H' && ((i > 0 && T[i - 1] === 'C') || (i === 0 && T[1] && T[1] !== 'O')) && T[i + 1] !== 'O') { if (/^\d+$/.test(T[i + 1] || '')) i++; continue; }
-      fg.push(t);
-    }
-    // step 1: carbons only (no H, no O/N/halogen, no = or ≡); a gap where an O or N joins two carbon parts; empty brackets go
-    var sk = [], depth = 0, gap = false;
-    for (i = 0; i < fg.length; i++) {
-      t = fg[i];
-      if (t === 'H' || t === '=' || t === '≡') { if (/^\d+$/.test(fg[i + 1] || '') && t === 'H') i++; continue; }
-      if (isEl(t) && t !== 'C' && t !== 'C6H5') { if (bridge[i] && depth === 0) gap = true; if (/^\d+$/.test(fg[i + 1] || '')) i++; continue; }
-      if ((t === 'C' || t === 'C6H5') && gap && sk.length) sk.push(' ');
-      if (t === 'C' || t === 'C6H5' || t === '(') gap = false;
-      if (t === '(') depth++; if (t === ')') depth--;
-      sk.push(t);
-    }
-    var str = sk.join('').replace(/\(\)\d*/g, '').replace(/\s+$/, '');
-    var toks = function (x) { return x.match(/C6H5|Cl|Br|[A-Z]|\d+|./g) || []; };
-    return [toks(str), fg, full].map(function (a) { return typeof a === 'string' ? toks(a) : a; });
+    var T = String(ans).match(/\([^()]*\)\d*|C6H5|Cl|Br|[A-Z]H?\d*|[=≡]/g) || [];   // units: (CH3)2, C6H5, CH3, CH2, CH, C, O, OH, NH2, Cl, =, ≡
+    var het = function (u) { return /^(\(.*[ONB].*\)|O|N|Cl|Br|F|I|OH|NH\d*|[=≡])/.test(u) && !/^\(CH\d*\)\d*$/.test(u); };
+    var cut = T.length;
+    for (var i = 0; i < T.length; i++) if (het(T[i])) { cut = i; if (i > 0 && /^C(H\d*)?$/.test(T[i - 1])) cut = i - 1; break; }
+    if (cut === 0) cut = 1;
+    if (!/C/.test(T.slice(0, cut).join(''))) cut++;   // e.g. HC≡C…: start with HC
+    var toks = function (x) { return x.match(/C6H5|Cl|Br|[A-Z][a-z]?|\d+|./g) || []; };
+    return [toks(T.slice(0, cut).join('')), toks(T.join('')), cut < T.length ? toks(T.slice(0, cut).join('')).length : 0];
   }
   function demoPlay(q, G) {
     var sp = G[draw.step], box = $('#demo-card'); if (!box) return;
     var phase = sp.key === 'skel' ? 'skel' : sp.key === 'fg' ? 'fg' : 'full', inner = '', n = 0, STEP = 0.5;
     if (q.t === 'condensed') {   // condensed formulas have no bond lines: the demo writes text only
-      var chars = condSteps(q.ans)[sp.key === 'skel' ? 0 : sp.key === 'fg' ? 1 : 2]; n = chars.length; STEP = 0.16;
-      inner = '<div class="demo-cond">' + chars.map(function (c, i) { return '<span class="dm-t" style="--d:' + i + '">' + (/^\d+$/.test(c) && c !== 'C6H5' ? '<sub>' + c + '</sub>' : c === ' ' ? '&nbsp;&nbsp;&nbsp;' : c === 'C6H5' ? 'C<sub>6</sub>H<sub>5</sub>' : c) + '</span>'; }).join('') + '</div>';
+      var cs = condSteps(q.ans), chars = sp.key === 'start' ? cs[0] : cs[1], keep = sp.key === 'start' ? 0 : cs[2]; n = chars.length - keep; STEP = 0.16;
+      inner = '<div class="demo-cond">' + chars.map(function (c, i) { return '<span class="' + (i < keep ? 'dm-old' : 'dm-t') + '" style="--d:' + Math.max(0, i - keep) + '">' + (/^\d+$/.test(c) && c !== 'C6H5' ? '<sub>' + c + '</sub>' : c === ' ' ? '&nbsp;&nbsp;&nbsp;' : c === 'C6H5' ? 'C<sub>6</sub>H<sub>5</sub>' : c) + '</span>'; }).join('') + '</div>';
     } else if (sp.key === 'final' && q.t === 'toexp' && q.aexp) {
       var k = 0; STEP = 0.22;
       var texts = q.aexp.match(/<text[^>]*>[^<]*<\/text>/g) || [], lines = q.aexp.match(/<line[^>]*\/>/g) || [];
@@ -1357,7 +1341,7 @@
     var r = draw.res;
     if (draw.stage === 'board') {
       box.innerHTML = html + wbHtml(); wbSetup(); drawButtons(box);
-      if (G) $('#wb-mark').innerHTML = ico('check') + ' Check step ' + (draw.step + 1);
+      if (G) $('#wb-mark').innerHTML = ico('check') + (G[draw.step].nocheck ? ' Check my answer' : ' Check step ' + (draw.step + 1));
       $('#wb-paper').addEventListener('click', function () { sfx.pick(); draw.stage = 'question'; renderDraw(); });
       $('#wb-mark').addEventListener('click', function () {
         wbExport().then(function (f) { if (!f) { toast('Draw your answer on the whiteboard first'); return; } draw.src = 'board'; drawCheck(f); });
@@ -1367,7 +1351,7 @@
     if ((draw.stage === 'confirm' || draw.stage === 'confirmNo') && draw.read) {
       var rd = draw.read, ok = rd.readable && rd.structures.length;
       var pics = ok ? rd.structures.map(function (x) { var inf = null; try { inf = DW.info(x.smiles); } catch (e) { /* bad */ }
-        return '<div class="mol-box">' + DW.svg(x.smiles, 240, 150) + (inf ? '<small>' + fmlHtml(inf.formula) + '</small>' : '') + '</div>'; }).join('') : '';
+        return '<div class="mol-box">' + (x.text ? '<div class="read-text">' + esc(x.text).replace(/(\d+)/g, '<sub>$1</sub>') + '</div>' : '') + DW.svg(x.smiles, 240, 150) + (inf ? '<small>' + fmlHtml(inf.formula) + '</small>' : '') + '</div>'; }).join('') : '';
       if (draw.stage === 'confirm' && ok) {
         html += '<div class="card draw-confirm"><h2>' + (draw.second ? 'Second look: is this what you drew?' : 'Is this what you drew?') + '</h2>' +
           '<div class="draw-read">' + (draw.photo ? '<img class="snap-photo small" src="' + draw.photo + '" alt="Your drawing">' : '') + '<div><small>We read your drawing as</small>' + pics + '</div></div>' +
@@ -1436,6 +1420,7 @@
       drawStore().guided = g; save(); sfx.pick();
       drawNext(); drawTop();
     });
+    if ((b = $('#g-nextstep'))) b.addEventListener('click', function () { sfx.pick(); draw.step++; renderDraw(); });
     if ((b = $('#g-show'))) b.addEventListener('click', function () { sfx.pick(); demoPlay(draw.q, DW.guide(draw.q)); });
     if ((b = $('#confirm-yes'))) b.addEventListener('click', function () { sfx.pick(); if (draw.onYes) draw.onYes(); });
     if ((b = $('#confirm-no'))) b.addEventListener('click', function () { sfx.pick(); draw.stage = 'confirmNo'; renderDraw(); });
@@ -1457,6 +1442,7 @@
     if (draw.photo) URL.revokeObjectURL(draw.photo);
     draw.photo = URL.createObjectURL(f); draw.stage = 'checking'; draw.cancelled = false; sfx.pick(); renderDraw(); drawTop();
     var want = draw.q, guided = drawGuided() && DW.GUIDE_TYPES[want.t], step = draw.step || 0;
+    if (guided && DW.ready()) { var GG = DW.guide(want); if (GG[step] && GG[step].nocheck) { step = GG.length - 1; draw.step = step; } }   // a hint-only step: check the whole answer
     draw.second = false;
     function readNow(careful) {
       return Promise.all([OrgoVision.readDrawing(f, { careful: careful, board: draw.src === 'board' }), DW.load()]).then(function (r) {

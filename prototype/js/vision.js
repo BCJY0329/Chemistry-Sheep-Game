@@ -121,7 +121,8 @@
             a: ai.Schema.integer(), b: ai.Schema.integer(),
             order: ai.Schema.integer({ description: '1 single, 2 double, 3 triple' })
           } }) }),
-          style: ai.Schema.string({ description: 'One of: skeletal, condensed, structural, mixed' })
+          style: ai.Schema.string({ description: 'One of: skeletal, condensed, structural, mixed' }),
+          text: ai.Schema.string({ description: 'Only when this structure is written as one line of letters (a condensed formula like CH3CH2CHO or (CH3)2CHOH): copy it exactly as written, character by character, with brackets, numbers, = and ≡. Otherwise an empty string.' })
         } }) }),
         seen: ai.Schema.string({ description: 'What the picture shows, in at most 8 simple words' })
       } });
@@ -147,6 +148,7 @@
     'Split written groups into their atoms: CH3CH2OH = C(h3)–C(h2)–O(h1); CHO = C(h1) with a double bond to O(h -1); COOH = C(h -1) with =O and –O(h1); COO between two carbons = C with =O and –O– ; ' +
     'CONH2 = C with =O and –N(h2); CN at the end = C triple-bonded to N; COCl = C with =O and –Cl; a bracket group such as (CH3) or (OH) is a branch on the atom just before it. ' +
     'A benzene ring (including one drawn with a circle) = 6 C in a ring with alternating single and double bonds. ' +
+    'If a structure is written as one line of letters (a condensed formula), also copy that line exactly into text – letters written next to each other in such a line are bonded to each other. ' +
     'Bonds: every bond between two listed atoms, with order 1, 2 or 3. Before answering, count the C atoms in the drawing and check that your list has the same number. ' +
     'Ignore crossed-out work, printed question text, names, labels, arrows and notes. ' +
     'List every separate structure in "structures". style: skeletal (lines only), condensed (written like CH3CH2OH), structural (every bond drawn), or mixed. ' +
@@ -166,7 +168,11 @@
     })
       .then(function (resp) {
         var j = JSON.parse(resp.response.text());
-        var s = (j.structures || []).map(function (x) { return { smiles: root.OrgoDraw ? OrgoDraw.graphSmiles(x.atoms, x.bonds) : '', style: String(x.style || '').toLowerCase() }; })
+        var s = (j.structures || []).map(function (x) {
+          // PROTOTYPE: a written condensed formula is turned into a structure by our own code (OrgoDraw.condensedGraph), not by the AI's atom list
+          var cg = root.OrgoDraw && x.text && OrgoDraw.condensedGraph ? OrgoDraw.condensedGraph(x.text) : null;
+          if (cg) return { smiles: OrgoDraw.graphSmiles(cg.atoms, cg.bonds), style: 'condensed', text: String(x.text) };
+          return { smiles: root.OrgoDraw ? OrgoDraw.graphSmiles(x.atoms, x.bonds) : '', style: String(x.style || '').toLowerCase() }; })
           .filter(function (x) { return x.smiles; });
         return { status: 'ok', readable: !!j.readable && s.length > 0, structures: s, seen: String(j.seen || '').slice(0, 80),
           timing: { total: Date.now() - t0, setup: tSetup, model: used } };
