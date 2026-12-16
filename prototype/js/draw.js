@@ -366,12 +366,20 @@
     steps[steps.length - 1].final = true;
     return steps;
   }
+  function radicals(smi) {   // a C with too few bonds (e.g. a formula that stops part-way)
+    var m = R.get_mol(smi); if (!m) return true;
+    var j = JSON.parse(m.get_json()); m.delete();
+    return j.molecules.some(function (mo) { return mo.atoms.some(function (a) { return a.nRad > 0; }); });
+  }
   function guideCheck(q, read, step) {   // answers { ok, why:[html] }; the final step uses the normal marking
     var steps = guide(q), sp = steps[step];
     var finalMark = function () { var r = mark(q, read); return { ok: r.result === 'right', unclear: r.result === 'unclear', why: r.why || [], tip: r.tip, mine: r.mine }; };
     if (sp.final && sp.key !== 'fg') return finalMark();
     if (!read || !read.readable || !read.structures || !read.structures.length) return { ok: false, unclear: true, why: ['We could not find a drawing. Draw a little bigger and neater.'] };
     var smi = read.structures.map(function (x) { return x.smiles; }).join('.'), d = info(smi), w = info(q.smi);
+    var txt = read.structures.map(function (x) { return x.text || ''; }).join(' ').trim();
+    if (txt && (!condensedGraph(txt) || !d || d.pieces > 1 || radicals(smi))) return { ok: false, mine: d,   // a condensed formula that stops part-way
+      why: ['We read <b>' + txt.replace(/(\d+)/g, '<sub>$1</sub>') + '</b> – your formula is not finished yet. Write the <b>whole formula in one line</b>, from one end of the chain to the other, with every C and its H.'] };
     if (!d) return { ok: false, why: ['Some atoms have too many bonds. Each C can have at most 4 bonds.'] };
     var dc = cstats(smi), wc = cstats(q.smi), why = [];
     if (sp.key === 'skel') {

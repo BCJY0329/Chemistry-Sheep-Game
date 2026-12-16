@@ -1253,6 +1253,7 @@
     for (var i = 0; i < T.length; i++) if (het(T[i])) { cut = i; if (i > 0 && /^C(H\d*)?$/.test(T[i - 1])) cut = i - 1; break; }
     if (cut === 0) cut = 1;
     if (!/C/.test(T.slice(0, cut).join(''))) cut++;   // e.g. HC≡C…: start with HC
+    while (cut < T.length && /^\(/.test(T[cut - 1]) && /^C/.test(T[cut])) cut++;   // (CH3)2 hangs on the next C: (CH3)2C
     var toks = function (x) { return x.match(/C6H5|Cl|Br|[A-Z][a-z]?|\d+|./g) || []; };
     return [toks(T.slice(0, cut).join('')), toks(T.join('')), cut < T.length ? toks(T.slice(0, cut).join('')).length : 0];
   }
@@ -1353,6 +1354,11 @@
       });
       return;
     }
+    function readPic(x) {   // the reading, shown in the style the student drew: condensed as text, expanded with every C and H, skeletal as lines
+      return x.text ? '<div class="read-text big">' + esc(x.text).replace(/(\d+)/g, '<sub>$1</sub>') + '</div>' :
+        /structural|expanded|condensed/.test(x.style || '') ? DW.svgExpanded(x.smiles, 260, 180) : DW.svg(x.smiles, 240, 150);
+    }
+    var readHtml = draw.read && draw.read.structures && draw.read.structures.length ? draw.read.structures.map(readPic).join('') : '';
     if ((draw.stage === 'confirm' || draw.stage === 'confirmNo') && draw.read) {
       var rd = draw.read, ok = rd.readable && rd.structures.length;
       var pics = ok ? rd.structures.map(function (x) { var inf = null; try { inf = DW.info(x.smiles); } catch (e) { /* bad */ }
@@ -1382,7 +1388,7 @@
           '<div class="btns"><button class="btn" id="g-continue">Continue to step ' + (draw.step + 2) + '</button></div></div>';
       } else {
         html += '<div class="card draw-result ' + (gr.unclear ? 'unclear' : 'wrong') + '"><h2>' + (gr.unclear ? 'We could not read that' : 'Not yet – step ' + (draw.step + 1)) + '</h2>' +
-          (gm ? '<div class="draw-read">' + (draw.photo ? '<img class="snap-photo small" src="' + draw.photo + '" alt="Your answer">' : '') + '<div><small>We read your drawing as</small><div class="mol-box">' + gm + '</div></div></div>' : '') +
+          (gm || readHtml ? '<div class="draw-read">' + (draw.photo ? '<img class="snap-photo small" src="' + draw.photo + '" alt="Your answer">' : '') + '<div><small>We read your drawing as</small><div class="mol-box">' + (readHtml || gm) + '</div></div></div>' : '') +
           '<div class="q-why">' + gr.why.map(function (w) { return '<p>' + w + '</p>'; }).join('') + (gr.tip ? '<p><b>Tip:</b> ' + gr.tip + '</p>' : '') + '</div>' +
           (draw.shown ? drawAnswerHtml(q) : '') +
           '<div class="btns"><button class="btn" id="draw-retry">Try again</button>' + (draw.shown ? '' : '<button class="btn alt" id="draw-show">Show answer</button>') + '<button class="btn alt" id="draw-skip">Next question</button></div></div>';
@@ -1394,11 +1400,11 @@
           (draw.photo ? '<img class="snap-photo" src="' + draw.photo + '" alt="Your answer">' : '') +
           '<div class="btns"><button class="btn" id="draw-next">Next question</button></div></div>';
       } else {
-        var mine = r.mine && r.mine.smiles ? DW.svg(r.mine.smiles, 240, 150) : '';
+        var mine = readHtml || (r.mine && r.mine.smiles ? DW.svg(r.mine.smiles, 240, 150) : '');
         html += '<div class="card draw-result ' + (r.result === 'unclear' ? 'unclear' : 'wrong') + '">' +
           '<h2>' + (r.result === 'unclear' ? 'We could not mark that' : 'Not quite') + '</h2>' +
           (mine ? '<div class="draw-read">' + (draw.photo ? '<img class="snap-photo small" src="' + draw.photo + '" alt="Your answer">' : '') +
-            '<div><small>We read your drawing as</small><div class="mol-box">' + mine + '</div><small>' + fmlHtml(r.mine.formula) + ' · ' + r.mine.series.map(OrgoDraw.label).join(', ') + '</small></div></div>' : '') +
+            '<div><small>We read your drawing as</small><div class="mol-box">' + mine + '</div>' + (r.mine ? '<small>' + fmlHtml(r.mine.formula) + ' · ' + r.mine.series.map(OrgoDraw.label).join(', ') + '</small>' : '') + '</div></div>' : '') +
           '<div class="q-why">' + r.why.map(function (w) { return '<p>' + w + '</p>'; }).join('') + (r.tip ? '<p><b>Tip:</b> ' + r.tip + '</p>' : '') + '</div>' +
           (mine ? '<p class="small-note">' + (draw.src === 'board' ? 'Not what you drew? Try again and draw a little bigger and neater.' : 'Not what you drew? Try again with a clearer photo.') + '</p>' : '') +
           (draw.shown ? drawAnswerHtml(q) : '') +
