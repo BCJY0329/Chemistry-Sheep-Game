@@ -1440,3 +1440,5 @@ body[data-screen="snap"] .home-fab, body[data-screen="draw"] .home-fab { display
 .draw-confirm { text-align: center; } .draw-confirm h2 { font-size: 20px; margin: 4px 0 10px; }
 .draw-confirm .btns { flex-wrap: wrap; }
 @media (prefers-reduced-motion: reduce) { .dm, .dm-t { animation-duration: .01s; } }
+
+.demo-svg text.c { fill: #1d2a30; }

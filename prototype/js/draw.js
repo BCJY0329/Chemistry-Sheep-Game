@@ -323,7 +323,9 @@
       t.push(br ? 'The other <b>' + br + ' C</b> ' + (br > 1 ? 'are in branches' : 'is a branch') + (q.t === 'name' ? ' – the numbers in the name tell you which carbon they hang from' : '') + '.' : 'There are no branches: it is a straight chain.');
     }
     var arom = w.series.indexOf('arene') >= 0 || w.series.indexOf('phenol') >= 0;
-    t.push(arom ? 'Draw the benzene ring with its <b>3 C=C double bonds</b> (alternating), plus any other carbons. No other atoms yet.' : 'Draw <b>only the carbons</b> and the C–C bonds for now (a zigzag line is fine).');
+    var lettersQ = q.t === 'toexp' || q.t === 'condensed';
+    t.push(arom ? 'Draw the benzene ring with its <b>3 C=C double bonds</b> (alternating), plus any other carbons. No other atoms yet.' :
+      lettersQ ? 'Write <b>only the C atoms</b> and join them with lines for now – no H yet.' : 'Draw <b>only the carbons</b> and the C–C bonds for now (a zigzag line is fine).');
     steps.push({ key: 'skel', title: 'Carbon skeleton', html: t.join(' ') });
     var fg = w.series.filter(function (x) { return x !== 'alkane' && x !== 'cycloalkane' && x !== 'arene'; });
     if (fg.length) steps.push({ key: 'fg', title: fg.length > 1 ? 'Functional groups' : 'Functional group',
@@ -373,7 +375,7 @@
   /* ---------- PROTOTYPE: "Show me this step" demo drawing (skeletal), built from the answer's RDKit 2D coordinates ----------
      phase 'skel': only the C–C bonds (as single lines); 'fg': skeleton shown still, the rest drawn; 'full': everything drawn.
      Returns { svg, n } – elements with class "dm" and style --d (order) are animated by the page. */
-  function demo(smi, phase) {
+  function demo(smi, phase, letters) {   // letters: write every C (no H) – for expanded / condensed questions
     var m = R.get_mol(smi); if (!m) return null;
     var mb = m.get_molblock().split('\n'), j = JSON.parse(m.get_json()), mol = j.molecules[0], dz = j.defaults.atom.z, arom = {};
     var qb = R.get_qmol('c1ccccc1'); try { var mm = JSON.parse(m.get_substruct_matches(qb)); (Array.isArray(mm) ? mm : []).forEach(function (x) { x.atoms.forEach(function (a) { arom[a] = 1; }); }); } catch (e) { /* none */ } qb.delete(); m.delete();
@@ -392,11 +394,12 @@
     var order = [], seenB = {}, seenA = {}, q = [start]; seenA[start] = 1;
     while (q.length) { var v = q.shift(); nbr[v].forEach(function (e) { if (seenB[e]) return; seenB[e] = 1; order.push(e); var o = B[e].a === v ? B[e].b : B[e].a; if (!seenA[o]) { seenA[o] = 1; q.push(o); } }); }
     B.forEach(function (b, k) { if (!seenB[k]) order.push(k); });
-    var label = function (k) { var a = A[k]; return a.el === 'C' ? '' : a.el + (a.h ? 'H' + (a.h > 1 ? '<tspan dy="4" font-size="12">' + a.h + '</tspan>' : '') : ''); };
-    var cut = function (k) { return isC(k) ? 0 : 8 + 4 * (A[k].el.length + (A[k].h ? 1 : 0) + (A[k].h > 1 ? 1 : 0)); };
+    var label = function (k) { var a = A[k]; if (letters) return a.el; return a.el === 'C' ? '' : a.el + (a.h ? 'H' + (a.h > 1 ? '<tspan dy="4" font-size="12">' + a.h + '</tspan>' : '') : ''); };
+    var cut = function (k) { if (letters) return 11 + 4 * (A[k].el.length - 1); return isC(k) ? 0 : 8 + 4 * (A[k].el.length + (A[k].h ? 1 : 0) + (A[k].h > 1 ? 1 : 0)); };
     var line = function (x1, y1, x2, y2, d, still) { return '<line class="' + (still ? 'dm-still' : 'dm') + '" style="--d:' + d + '" x1="' + x1.toFixed(1) + '" y1="' + y1.toFixed(1) + '" x2="' + x2.toFixed(1) + '" y2="' + y2.toFixed(1) + '" pathLength="1"/>'; };
     var out = [], n = 0, labelled = {};
     var cx = P.reduce(function (s, p) { return s + p.x; }, 0) / P.length, cy = P.reduce(function (s, p) { return s + p.y; }, 0) / P.length;
+    if (letters) atomLabel(start);
     order.forEach(function (k) {
       var b = B[k], p = P[b.a], r = P[b.b], dx = r.x - p.x, dy = r.y - p.y, len = Math.hypot(dx, dy) || 1, ux = dx / len, uy = dy / len;
       var x1 = p.x + ux * cut(b.a), y1 = p.y + uy * cut(b.a), x2 = r.x - ux * cut(b.b), y2 = r.y - uy * cut(b.b);
@@ -410,11 +413,19 @@
         if (ring) { var ra = Object.keys(arom); ccx = ra.reduce(function (s2, a) { return s2 + P[a].x; }, 0) / ra.length; ccy = ra.reduce(function (s2, a) { return s2 + P[a].y; }, 0) / ra.length; }
         if ((ccx - mx) * nx + (ccy - my) * ny < 0) { nx = -nx; ny = -ny; }
         var offs = b.o === 3 ? [6, -6] : [6.5];
-        offs.forEach(function (o) { var sh = cc ? 6 : 0; out.push(line(x1 + nx * o + ux * sh, y1 + ny * o + uy * sh, x2 + nx * o - ux * sh, y2 + ny * o - uy * sh, stillX ? 0 : n, stillX)); if (!stillX) n++; });
+        offs.forEach(function (o) { var sh = cc && !letters ? 6 : 0; out.push(line(x1 + nx * o + ux * sh, y1 + ny * o + uy * sh, x2 + nx * o - ux * sh, y2 + ny * o - uy * sh, stillX ? 0 : n, stillX)); if (!stillX) n++; });
       }
-      [b.a, b.b].forEach(function (a) { if (!isC(a) && !labelled[a] && phase !== 'skel') { labelled[a] = 1; out.push('<text class="dm-t" style="--d:' + n + '" x="' + P[a].x.toFixed(1) + '" y="' + P[a].y.toFixed(1) + '">' + label(a) + '</text>'); n++; } });
+      [b.a, b.b].forEach(function (a) { atomLabel(a); });
     });
-    A.forEach(function (a, k) { if (!isC(k) && !labelled[k] && phase !== 'skel') { out.push('<text class="dm-t" style="--d:' + n + '" x="' + P[k].x.toFixed(1) + '" y="' + P[k].y.toFixed(1) + '">' + label(k) + '</text>'); n++; } });
+    function atomLabel(a) {
+      if (labelled[a]) return;
+      if (isC(a) ? !letters : phase === 'skel') return;
+      labelled[a] = 1;
+      var still = letters && isC(a) && phase === 'fg';
+      out.push('<text class="' + (still ? 'dm-still' : 'dm-t') + (isC(a) ? ' c' : '') + '" style="--d:' + (still ? 0 : n) + '" x="' + P[a].x.toFixed(1) + '" y="' + P[a].y.toFixed(1) + '">' + label(a) + '</text>'); if (!still) n++;
+    }
+    A.forEach(function (a, k) { atomLabel(k); });
+    A.forEach(function (a, k) { if (false) { out.push('<text class="dm-t" style="--d:' + n + '" x="' + P[k].x.toFixed(1) + '" y="' + P[k].y.toFixed(1) + '">' + label(k) + '</text>'); n++; } });
     return { n: n, svg: '<svg class="demo-svg" viewBox="0 0 ' + W.toFixed(0) + ' ' + H.toFixed(0) + '" width="' + Math.min(320, W * 1.2).toFixed(0) + '">' + out.join('') + '</svg>' };
   }
 

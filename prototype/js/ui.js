@@ -1257,7 +1257,7 @@
         texts.map(function (t) { return t.replace('<text', '<text class="dm-t" style="--d:' + (k++) + '"'); }).join('') + '</g><g stroke="#1d2a30" stroke-width="1.8" stroke-linecap="round">' +
         lines.map(function (l) { return l.replace('<line', '<line class="dm" pathLength="1" style="--d:' + (k++) + '"'); }).join('') + '</g></svg>';
       n = k;
-    } else { var d = DW.demo(q.smi, phase); if (!d) return; inner = d.svg; n = d.n; }
+    } else { var d = DW.demo(q.smi, phase, q.t === 'toexp' || q.t === 'condensed'); if (!d) return; inner = d.svg; n = d.n; }   // expanded / condensed questions: demo writes every C
     draw.watched = true;
     box.classList.remove('hidden'); box.style.setProperty('--step', STEP + 's');
     box.innerHTML = '<div class="demo-top"><b>Watch: ' + sp.title + '</b><small>Demo board – it disappears when it finishes</small></div><div class="demo-stage">' + inner + '</div>';
@@ -1403,7 +1403,9 @@
     if ((b = $('#draw-modes'))) b.addEventListener('click', function (e) {
       var t = e.target.closest('[data-dmode]'); if (!t) return;
       var g = t.getAttribute('data-dmode') === 'guided'; if (g === drawGuided()) return;
-      drawStore().guided = g; save(); sfx.pick(); drawNext(); drawTop();
+      drawStore().guided = g; save(); sfx.pick();
+      if (g) $('#draw-body').innerHTML = '<div class="card snap-mission snap-checking"><div class="spinner" aria-hidden="true"></div><p>Loading…</p></div>';
+      DW.load().then(function () { if (current === 'draw') { drawNext(); drawTop(); } }, function () { toast('Could not load Guided mode. Check your internet.'); });
     });
     if ((b = $('#g-show'))) b.addEventListener('click', function () { sfx.pick(); demoPlay(draw.q, DW.guide(draw.q)); });
     if ((b = $('#confirm-yes'))) b.addEventListener('click', function () { sfx.pick(); if (draw.onYes) draw.onYes(); });
@@ -1474,12 +1476,14 @@
     }
   }
   function openDraw() {
-    if (!DQ.length) $('#draw-body').innerHTML = '<div class="card snap-mission snap-checking"><div class="spinner" aria-hidden="true"></div><p>Loading questions…</p></div>';
-    loadDrawBank().then(function () {
+    if (!DQ.length || drawGuided()) $('#draw-body').innerHTML = '<div class="card snap-mission snap-checking"><div class="spinner" aria-hidden="true"></div><p>Loading questions…</p></div>';
+    var rd = DW.load(); rd.catch(function () {});   // start loading the marker (RDKit) while the player draws
+    // Guided mode needs RDKit to build its steps, so it waits for both (fixes: Draw It! stuck on loading until reopened)
+    Promise.all([loadDrawBank(), drawGuided() ? rd : null]).then(function () {
       if (current !== 'draw') return;
       if (!draw.q) drawNext(); else renderDraw();
-    }, function () { $('#draw-body').innerHTML = '<div class="card snap-mission"><h2>Could not load Draw It!</h2><p>Check your internet, then open it again.</p></div>'; });
-    DW.load().catch(function () {});   // start loading the marker while the player draws
+    }, function () { $('#draw-body').innerHTML = '<div class="card snap-mission"><h2>Could not load Draw It!</h2><p>Check your internet, then open it again.</p><div class="btns"><button class="btn" id="draw-reload">Try again</button></div></div>';
+      $('#draw-reload').addEventListener('click', openDraw); });
     if (window.OrgoVision && OrgoVision.warm) OrgoVision.warm();   // and get the AI connection ready, so the first marking is quicker
   }
 
