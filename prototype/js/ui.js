@@ -1266,13 +1266,14 @@
       var split = 0; walk.chunks.forEach(function (c) { acc += c.text.join('').length; if (acc <= preLen) split++; });
       split = Math.max(1, Math.min(split, walk.chunks.length - 1));
       if (sp.key === 'start') lastNew = split; else if (sp.key === 'fg') firstNew = split;
+      if (/^c\d+$/.test(sp.key)) { firstNew = sp.ck; lastNew = sp.ck + 1; }   // one carbon per step
       var fmt = function (t) { return t.map(function (c) { return /^\d+$/.test(c) ? '<sub>' + c + '</sub>' : c === 'C6H5' ? 'C<sub>6</sub>H<sub>5</sub>' : c; }).join(''); };
       var picSvg = pic.svg.replace(/class="dm"/g, 'class="pic"').replace(/class="dm-t( c)?"/g, 'class="pic-t$1"');
       box.classList.remove('hidden', 'fade');
       box.innerHTML = '<div class="demo-top"><b>Watch: ' + sp.title + '</b><small>Carbon by carbon – it disappears when it finishes</small></div>' +
         '<div class="demo-stage walk-stage">' + picSvg + '</div>' +
         '<div class="walk-formula">' + walk.chunks.map(function (c, k) { return '<span class="wf' + (k < firstNew ? ' old' : '') + (k >= lastNew ? ' later' : '') + '" data-k="' + k + '">' + fmt(c.text) + '</span>'; }).join('') + '</div>' +
-        '<div class="walk-why" id="walk-why">Start at one end of the chain…</div>';
+        '<div class="walk-why" id="walk-why">' + (firstNew ? 'Next carbon along…' : 'Start at one end of the chain…') + '</div>';
       draw.watched = true;
       var g = box.querySelector('g.walk'), k = firstNew, STEPW = 2600;
       clearTimeout(draw.demoT);

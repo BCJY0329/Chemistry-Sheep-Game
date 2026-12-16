@@ -339,6 +339,20 @@
     t.push(arom ? 'Draw the benzene ring with its <b>3 C=C double bonds</b> (alternating), plus any other carbons. No other atoms yet.' :
       q.t === 'condensed' ? 'Write <b>only the C atoms</b> in order, with any branch in brackets – no H and no bond lines yet.' :
       lettersQ ? 'Write <b>only the C atoms</b> and join them with lines for now – no H yet.' : 'Draw <b>only the carbons</b> and the C–C bonds for now (a zigzag line is fine).');
+    var W = q.t === 'condensed' ? condWalk(q) : null;
+    if (W && W.chunks.length > 1) {   // condensed: one step per carbon – write the formula so far, checked carbon by carbon
+      var nC = W.chunks.length, intro = 'This compound has <b>' + c.n + ' carbon atoms</b>. Write the formula one carbon at a time, from the end circled in the demo. ';
+      return W.chunks.map(function (ch, k) {
+        var ring = ch.text.join('').indexOf('C6H5') >= 0, last = k === nC - 1;
+        var body = ring ? 'This part is the <b>benzene ring</b>. Write it as C<sub>6</sub>H<sub>5</sub>.' :
+          (ch.many ? 'There are <b>' + ch.atoms.length + '</b> carbons like this here (same branch). Each one' : (k ? 'The next carbon along' : 'The first carbon')) +
+          ' is joined to ' + ch.joined + ' – that is <b>' + ch.bonds + ' bond' + (ch.bonds > 1 ? 's' : '') + '</b>. A carbon always has 4 bonds, so how many H does it need? ' +
+          (ch.many ? 'Same branches go in brackets with a small number after them, e.g. (CH<sub>3</sub>)<sub>2</sub>.' : /[(]/.test(ch.text.join('')) ? 'A group on this carbon goes in brackets after it.' : '') +
+          (/=$/.test(ch.text.join('')) ? ' Its <b>double bond</b> to the next carbon is written as <b>=</b> straight after it.' : /≡$/.test(ch.text.join('')) ? ' Its <b>triple bond</b> to the next carbon is written as <b>≡</b> straight after it.' : '');
+        return { key: 'c' + k, ck: k, final: last, title: 'Carbon ' + (k + 1) + ' of ' + nC + (last ? ' – finish' : ''),
+          html: (k ? '' : intro) + body + (k ? ' Write it <b>after what you already have</b>.' : '') + (last ? ' Then check that every C has 4 bonds.' : '') };
+      });
+    }
     if (q.t === 'condensed') {   // condensed: always written as a real formula (CH3CH2…); step 1 is a hint, only the whole answer is checked
       t.pop();
       t.push('Start writing the formula from one end: each C with its H atoms (CH<sub>3</sub>, CH<sub>2</sub>, CH…), and any branch in brackets.');
@@ -373,6 +387,19 @@
   }
   function guideCheck(q, read, step) {   // answers { ok, why:[html] }; the final step uses the normal marking
     var steps = guide(q), sp = steps[step];
+    if (/^c\d+$/.test(sp.key || '') && !sp.final) {
+      var Wc = condWalk(q), want = Wc.chunks.slice(0, sp.ck + 1).map(function (x) { return x.text.join(''); }).join('');
+      var norm = function (x) { return String(x || '').replace(/[\s\-–—·]/g, '').replace(/[₀-₉]/g, function (ch) { return String(ch.charCodeAt(0) - 8320); }).replace(/#/g, '≡'); };
+      var got = norm((read && read.structures || []).map(function (x) { return x.text || ''; }).join(''));
+      if (!read || !read.readable || !got) return { ok: false, unclear: true, why: ['We could not read any letters. Write the formula in one line, big and clear, like CH<sub>3</sub>CH<sub>2</sub>…'] };
+      var sub = function (x) { return x.replace(/(\d+)/g, '<sub>$1</sub>'); };
+      if (got === want || got === norm(q.ans)) return { ok: true };
+      var before = Wc.chunks.slice(0, sp.ck).map(function (x) { return x.text.join(''); }).join(''), mine2 = Wc.chunks[sp.ck];
+      if (/[=≡]$/.test(want) && got === want.slice(0, -1)) return { ok: false, why: ['Nearly! This carbon has a ' + (/=$/.test(want) ? 'double' : 'triple') + ' bond to the next carbon, so write <b>' + want.slice(-1) + '</b> straight after it: <b>' + sub(want) + '</b>…'] };
+      if (before && got.indexOf(before) !== 0) return { ok: false, why: ['We read <b>' + sub(got) + '</b>. The part you already had should stay the same: <b>' + sub(before) + '</b>. Keep it and add this carbon after it.'] };
+      return { ok: false, why: ['We read <b>' + sub(got) + '</b>. This carbon is joined to ' + mine2.joined + ' – <b>' + mine2.bonds + ' bond' + (mine2.bonds > 1 ? 's' : '') + '</b>, so it needs <b>' + (mine2.h ? mine2.h + ' H' : 'no H') + '</b>.' +
+        (got.length < want.length ? ' Write this carbon after <b>' + sub(before || '…') + '</b>.' : '')] };
+    }
     var finalMark = function () { var r = mark(q, read); return { ok: r.result === 'right', unclear: r.result === 'unclear', why: r.why || [], tip: r.tip, mine: r.mine }; };
     if (sp.final && sp.key !== 'fg') return finalMark();
     if (!read || !read.readable || !read.structures || !read.structures.length) return { ok: false, unclear: true, why: ['We could not find a drawing. Draw a little bigger and neater.'] };
@@ -695,6 +722,7 @@
       var a = A[k], bonds = a.nb.reduce(function (s2, e) { return s2 + e.o; }, 0), txt = c.text.join('').replace(/(\d+)/g, '<sub>$1</sub>');
       if (c.text[0] === 'C6H5' || (c.text.join('').indexOf('C6H5') >= 0)) { c.why = 'The benzene ring with one H gone is written <b>C<sub>6</sub>H<sub>5</sub></b>.'; return; }
       var many = c.atoms.length > 1;
+      c.many = many; c.joined = a.nb.map(nbLabel).join(', '); c.bonds = bonds; c.h = 4 - bonds;
       c.why = (many ? c.atoms.length + ' carbons like this, each' : 'This C is') + ' joined to ' + a.nb.map(nbLabel).join(', ') + ' – that is <b>' + bonds + ' bond' + (bonds > 1 ? 's' : '') + '</b>, so it needs <b>' +
         (4 - bonds ? (4 - bonds) + ' H' : 'no H') + '</b> (4 bonds in all) → <b>' + txt + '</b>';
     });
