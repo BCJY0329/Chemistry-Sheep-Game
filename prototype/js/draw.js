@@ -346,14 +346,18 @@
       if (!fgc.length) return [{ key: 'final', final: true, title: 'Write it as condensed', html: t.join(' ') + ' Check every C has 4 bonds.' }];
       return [{ key: 'start', nocheck: true, title: 'Start from one end', html: t.join(' ') },
         { key: 'fg', final: true, title: 'Add the functional group & finish', html: 'It is ' + listSeries(fgc.map(function (x) { return an(label(x)); })) + '. ' +
-          fgc.map(function (x) { return GROUP_TIP[x]; }).join(' ') + ' Write it in its place and finish the formula. Check every C has 4 bonds.' }];
+          fgc.map(function (x) { return GROUP_TIP[x]; }).join(' ') + ' ' + (function () { var P2 = null; try { P2 = places(q); } catch (e) { P2 = null; } var w2 = P2 ? whereText(q, P2, 'fg') : ''; return w2 ? '<span class="g-where"><b>Where?</b> ' + w2 + '</span> ' : ''; })() +
+          'Finish the formula. Check every C has 4 bonds.' }];
     }
+    var P = null; try { P = places(q); } catch (e) { P = null; }
+    var brTxt = P ? whereText(q, P, 'branch') : '', fgTxt = P ? whereText(q, P, 'fg') : '';
+    if (brTxt) { t = t.map(function (x) { return x.replace(/ – the numbers in the name tell you which carbon they hang from/, ''); }); t.splice(t.length - 1, 0, brTxt); }
     steps.push({ key: 'skel', title: 'Carbon skeleton', html: t.join(' ') });
     var fg = w.series.filter(function (x) { return x !== 'alkane' && x !== 'cycloalkane' && x !== 'arene'; });
     if (fg.length) steps.push({ key: 'fg', title: fg.length > 1 ? 'Functional groups' : 'Functional group',
       html: 'It is ' + listSeries(fg.map(function (x) { return an(label(x)); })) + '. ' +
-        fg.map(function (x) { return GROUP_TIP[x]; }).join(' ') + ' Add ' + (fg.length > 1 ? 'them' : 'it') + ' to your skeleton' +
-        (q.t === 'name' ? ' – the number in the name tells you which carbon it goes on.' : ' – look at the question to see which carbon it goes on.') });
+        fg.map(function (x) { return GROUP_TIP[x]; }).join(' ') + ' ' + (fgTxt ? '<span class="g-where"><b>Where?</b> ' + fgTxt + '</span>' :
+        'Add ' + (fg.length > 1 ? 'them' : 'it') + ' to your skeleton' + (q.t === 'name' ? ' – the number in the name tells you which carbon it goes on.' : ' – look at the question to see which carbon it goes on.')) });
     var last = { name: ['Finish & check', 'Check every C has 4 bonds (in a skeletal drawing the H on carbons are not drawn). Then check your whole answer.'],
       toskel: ['Write it as skeletal', 'Now make it <b>skeletal</b>: lines only, every corner and line end is a C. Write only O, N, halogens and the H on O or N.'],
       condensed: ['Write it as condensed', 'Now write it as a <b>condensed</b> formula: each C with its H atoms in order, like CH<sub>3</sub>CH<sub>2</sub>…, with branches in brackets.'],
@@ -460,7 +464,8 @@
     if (!t || /[^A-Za-z0-9()=≡]/.test(t)) return null;
     var T = t.match(/C6H5|Cl|Br|[CHONFI]|\d+|[()=≡]/g); if (!T || T.join('') !== t) return null;
     var atoms = [], bonds = [], id = 0, i = 0;
-    function atom(el, h) { atoms.push({ id: ++id, el: el, h: h }); return { id: id, el: el, h: h, used: 0 }; }
+    var depthNow = 0;
+    function atom(el, h) { atoms.push({ id: ++id, el: el, h: h, d: depthNow }); return { id: id, el: el, h: h, used: 0 }; }
     var info = {};   // id -> {el, h, used}
     function add(el, h) { var a = atom(el, h); info[a.id] = a; return a; }
     function bond(a, b, o) { if (!a || !b) return; bonds.push({ a: a.id, b: b.id, order: o }); a.used += o; b.used += o; }
@@ -491,7 +496,9 @@
       return { head: a, tail: a };
     }
     function chain(parent, inBranch) {   // reads until ')' or end; parent: atom the chain hangs from
-      var cur = parent, order = 0, lead = [], first = null;
+      var cur = parent, order = 0, lead = [], first = null, saveDepth = depthNow; depthNow = inBranch ? saveDepth + 1 : 0;
+      try { return chainBody(); } finally { depthNow = saveDepth; }
+      function chainBody() {
       while (i < T.length && T[i] !== ')') {
         var tk = T[i];
         if (tk === '=') { order = 2; i++; continue; }
@@ -527,14 +534,125 @@
         }
       }
       return first;
+      }
     }
     try { chain(null, false); } catch (e) { return null; }
     if (i !== T.length || !atoms.length) return null;
     return { atoms: atoms, bonds: bonds };
   }
 
+
+  /* ---------- PROTOTYPE: where things go, explained from the question (name number / condensed formula / picture) ---------- */
+  var ORD = ['', '1st', '2nd', '3rd', '4th', '5th', '6th', '7th', '8th', '9th', '10th'];
+  function places(q) {
+    var m = R.get_mol(q.smi); if (!m) return null;
+    var j = JSON.parse(m.get_json()), mol = j.molecules[0], dz = j.defaults.atom.z; m.delete();
+    var A = mol.atoms.map(function (a) { return { el: ({ 6: 'C', 7: 'N', 8: 'O', 9: 'F', 17: 'Cl', 35: 'Br', 53: 'I' })[a.z != null ? a.z : dz] || '?', h: a.impHs || 0, nb: [] }; });
+    (mol.bonds || []).forEach(function (b) { var o = b.bo || 1; A[b.atoms[0]].nb.push({ j: b.atoms[1], o: o }); A[b.atoms[1]].nb.push({ j: b.atoms[0], o: o }); });
+    var isC = function (k) { return A[k].el === 'C'; };
+    var C = []; A.forEach(function (a, k) { if (isC(k)) C.push(k); });
+    var cn = function (k) { return A[k].nb.filter(function (e) { return isC(e.j); }); };
+    // groups and the chain carbon(s) they sit on
+    var G = [];
+    A.forEach(function (a, k) {
+      if (isC(k)) return;
+      var cs = a.nb.filter(function (e) { return isC(e.j); });
+      if (cs.length !== 1) return;   // O or N between two carbons (ether, ester, amine…): no single place
+      var c = cs[0].j, o = cs[0].o, cA = A[c];
+      if (a.el === 'O' && o === 2) {
+        var oh = cA.nb.some(function (e) { return A[e.j].el === 'O' && e.o === 1 && A[e.j].h === 1; });
+        var or = cA.nb.some(function (e) { return A[e.j].el === 'O' && e.o === 1 && A[e.j].h === 0; });
+        var nn = cA.nb.some(function (e) { return A[e.j].el === 'N'; }), cl = cA.nb.some(function (e) { return A[e.j].el === 'Cl' && e.o === 1; });
+        if (or || nn || cl) return;
+        G.push({ c: [c], g: oh ? 'COOH' : cA.h ? 'CHO' : 'CO' });
+      } else if (a.el === 'O' && a.h === 1) {
+        if (cA.nb.some(function (e) { return A[e.j].el === 'O' && e.o === 2; })) return;
+        G.push({ c: [c], g: 'OH' });
+      } else if (a.el === 'N' && o === 1 && a.h >= 1 && !cA.nb.some(function (e) { return A[e.j].el === 'O'; })) G.push({ c: [c], g: a.h === 2 ? 'NH2' : 'NH' });
+      else if (/^(Cl|Br|F|I)$/.test(a.el) && !cA.nb.some(function (e) { return A[e.j].el === 'O'; })) G.push({ c: [c], g: a.el });
+    });
+    C.forEach(function (k) { A[k].nb.forEach(function (e) { if (isC(e.j) && e.o > 1 && k < e.j) G.push({ c: [k, e.j], g: e.o === 2 ? 'C=C' : 'C≡C' }); }); });
+    // the main chain: the longest carbon chain that holds as many groups as possible (no rings, one piece only)
+    var edges = 0; C.forEach(function (k) { edges += cn(k).length; }); edges /= 2;
+    var seen = {}, st = [C[0]]; seen[C[0]] = 1; while (st.length) { var v = st.pop(); cn(v).forEach(function (e) { if (!seen[e.j]) { seen[e.j] = 1; st.push(e.j); } }); }
+    if (edges !== C.length - 1 || Object.keys(seen).length !== C.length || C.length > 30) return { groups: G, chain: null, A: A };
+    var ends = C.filter(function (k) { return cn(k).length <= 1; }), best = null;
+    var path = function (a, b) { var prev = {}, q2 = [a]; prev[a] = -1; while (q2.length) { var v2 = q2.shift(); if (v2 === b) break; cn(v2).forEach(function (e) { if (prev[e.j] == null) { prev[e.j] = v2; q2.push(e.j); } }); } var p2 = []; for (var x = b; x !== -1 && x != null; x = prev[x]) p2.unshift(x); return p2; };
+    var score = function (p2) { var on = 0; G.forEach(function (g) { if (g.c.every(function (c) { return p2.indexOf(c) >= 0; })) on++; }); return on * 1000 + p2.length; };
+    if (C.length === 1) best = [C[0]];
+    ends.forEach(function (a) { ends.forEach(function (b) { if (a >= b) return; var p2 = path(a, b); if (!best || score(p2) > score(best)) best = p2; }); });
+    // number from the end that gives the groups (then the branches) the lowest numbers
+    var locs = function (p2) { var L = []; G.forEach(function (g) { g.c.forEach(function (c) { var i = p2.indexOf(c); if (i >= 0) L.push(i + 1); }); }); return L.sort(function (x, y) { return x - y; }); };
+    var brs = function (p2) { var L = []; p2.forEach(function (c, i) { cn(c).forEach(function (e) { if (p2.indexOf(e.j) < 0) L.push(i + 1); }); }); return L.sort(function (x, y) { return x - y; }); };
+    var rev = best.slice().reverse(), cmp = function (x, y) { for (var i = 0; i < Math.min(x.length, y.length); i++) if (x[i] !== y[i]) return x[i] - y[i]; return 0; };
+    var c1 = cmp(locs(rev), locs(best)); if (c1 < 0 || (c1 === 0 && cmp(brs(rev), brs(best)) < 0)) best = rev;
+    var branches = [];
+    best.forEach(function (c, i) { cn(c).forEach(function (e) { if (best.indexOf(e.j) >= 0) return; var n = 0, s2 = [e.j], sn = {}; sn[c] = 1; sn[e.j] = 1; while (s2.length) { var v3 = s2.pop(); n++; cn(v3).forEach(function (f) { if (!sn[f.j]) { sn[f.j] = 1; s2.push(f.j); } }); } branches.push({ at: i + 1, n: n }); }); });
+    G.forEach(function (g) { g.at = g.c.map(function (c) { return best.indexOf(c) + 1; }).sort(function (x, y) { return x - y; }); });
+    return { groups: G, chain: best, branches: branches, A: A };
+  }
+  var GNAME = { OH: '–OH', NH2: '–NH<sub>2</sub>', NH: '–NH–', Cl: '–Cl', Br: '–Br', F: '–F', I: '–I', CO: 'C=O', CHO: '–CHO', COOH: '–COOH', 'C=C': 'C=C', 'C≡C': 'C≡C' };
+  var BRN = { 1: 'CH<sub>3</sub> (methyl)', 2: 'C<sub>2</sub>H<sub>5</sub> (ethyl)', 3: 'C<sub>3</sub>H<sub>7</sub> (propyl)' };
+  function drawHow(g, style, at) {   // how to draw this group in the style the question asks for
+    var a = at[0], b = at[1];
+    var skel = { OH: 'draw a short line from that corner and write <b>OH</b> at its end', NH2: 'draw a short line from that corner and write <b>NH<sub>2</sub></b> at its end',
+      Cl: 'draw a short line from that corner and write <b>Cl</b> at its end', Br: 'draw a short line from that corner and write <b>Br</b> at its end', I: 'draw a short line from that corner and write <b>I</b> at its end', F: 'draw a short line from that corner and write <b>F</b> at its end',
+      CO: 'draw a <b>double line</b> from that corner to an <b>O</b>', CHO: 'draw a <b>double line</b> from that chain end to an <b>O</b> (its H is not drawn)',
+      COOH: 'from that chain end draw a <b>double line to O</b> and a <b>single line to OH</b>', 'C=C': 'draw a <b>second line</b> beside the bond between corner ' + a + ' and corner ' + b,
+      'C≡C': 'draw <b>three lines</b> for the bond between corner ' + a + ' and corner ' + b };
+    var exp = { OH: 'bond an <b>O</b> to that C and an <b>H</b> to the O (C–O–H)', NH2: 'bond an <b>N</b> to that C, with <b>2 H</b> on the N', Cl: 'bond a <b>Cl</b> to that C', Br: 'bond a <b>Br</b> to that C', I: 'bond an <b>I</b> to that C', F: 'bond an <b>F</b> to that C',
+      CO: 'draw a <b>double bond</b> from that C to an <b>O</b>', CHO: 'give that C a <b>double bond to O</b> and <b>one H</b>', COOH: 'give that C a <b>double bond to O</b> and a single bond to an <b>O–H</b>',
+      'C=C': 'make the bond between C' + a + ' and C' + b + ' a <b>double bond</b>', 'C≡C': 'make the bond between C' + a + ' and C' + b + ' a <b>triple bond</b>' };
+    var cond = { OH: 'in the formula that carbon is written with <b>(OH)</b> after it, e.g. CH(OH)', NH2: 'in the formula that carbon is written with <b>(NH<sub>2</sub>)</b> or NH<sub>2</sub> after it',
+      Cl: 'in the formula that carbon is written with <b>Cl</b> after it, e.g. CHCl', Br: 'in the formula that carbon is written with <b>Br</b> after it, e.g. CHBr', I: 'in the formula that carbon is written with <b>I</b> after it', F: 'in the formula that carbon is written with <b>F</b> after it', CO: 'in the formula that carbon is written as <b>CO</b>',
+      CHO: 'in the formula that carbon is written as <b>CHO</b>', COOH: 'in the formula that carbon is written as <b>COOH</b>', 'C=C': 'in the formula put <b>=</b> between those two carbons', 'C≡C': 'in the formula put <b>≡</b> between those two carbons' };
+    var t = style === 'skel' ? skel : style === 'exp' ? exp : cond;
+    return t[g] ? 'So ' + t[g] + '.' : '';
+  }
+  function whereText(q, P, kind) {   // kind 'fg' | 'branch'
+    if (!P || !P.chain) return '';
+    var n = P.chain.length, style = q.t === 'toexp' ? 'exp' : q.t === 'condensed' ? 'cond' : 'skel', out = [];
+    var pos = function (at) { return at.length > 1 ? 'between carbon ' + at[0] + ' and carbon ' + at[1] : 'on carbon ' + at[0] + (n > 2 && at[0] === (n + 1) / 2 ? ' (the middle one)' : at[0] === 1 || at[0] === n ? ' (an end carbon)' : ''); };
+    // written order of the main-chain carbons in a given condensed formula
+    var written = null;
+    if (q.t === 'toskel' && q.given) {
+      var cg = condensedGraph(q.given);
+      if (cg) {
+        var gs = graphSmiles(cg.atoms, cg.bonds), mm = R.get_mol(gs), qm = R.get_mol(q.smi);
+        if (mm && qm) { try { var mt = JSON.parse(mm.get_substruct_match(qm)); if (mt && mt.atoms) { written = {}; var k0 = 0; cg.atoms.forEach(function (a, i) { if (a.el === 'C' && a.d === 0) written[mt.atoms.indexOf(i)] = ++k0; }); } } catch (e) { written = null; } }
+        if (mm) mm.delete(); if (qm) qm.delete();
+      }
+    }
+    if (kind === 'fg') P.groups.forEach(function (g) {
+      if (!g.at || g.at.some(function (x) { return !x; })) return;
+      var src;
+      if (q.t === 'name') {
+        var nums = g.at.join(','), hasNum = new RegExp('(^|[^0-9,])' + g.at[0] + '(?![0-9])').test(q.name);
+        src = hasNum ? 'In <b>' + q.name + '</b>, the number <b>' + g.at[0] + '</b> tells you where: the ' + GNAME[g.g] + ' is ' + pos(g.at) + '. Number the chain from the end nearest to it.' :
+          'There is no number in <b>' + q.name + '</b> because the ' + GNAME[g.g] + ' can only go ' + pos(g.at) + '.';
+      } else if (written && written[g.c[0]] && (function () { var w0 = g.c.map(function (c) { return written[c]; }).sort(function (x, y) { return x - y; }); return w0.join() === g.at.join() || w0.map(function (x) { return n + 1 - x; }).sort(function (x, y) { return x - y; }).join() === g.at.join(); })()) {
+        var w = g.c.map(function (c) { return written[c]; }).sort(function (x, y) { return x - y; });
+        src = 'In <b>' + q.given.replace(/(\d+)/g, '<sub>$1</sub>') + '</b>, the ' + GNAME[g.g] + ' is written ' + (w.length > 1 ? 'between the ' + ORD[w[0]] + ' and ' + ORD[w[1]] + ' C' : 'with the <b>' + ORD[w[0]] + ' C</b>') + ' of the chain, so it is ' + pos(g.at) + '.';
+      } else src = (q.t === 'toskel' ? 'In the formula' : 'In the picture') + ', the ' + GNAME[g.g] + ' is ' + pos(g.at) + ' of the ' + n + '-carbon chain.';
+      out.push(src + ' ' + drawHow(g.g, style, g.at));
+    });
+    if (kind === 'branch') {   // same-size branches together: 2,2-dimethyl = two CH3 on carbon 2
+      var byN = {}; P.branches.forEach(function (b) { (byN[b.n] = byN[b.n] || []).push(b.at); });
+      Object.keys(byN).forEach(function (nk) {
+        var ats = byN[nk].sort(function (x, y) { return x - y; }), k = ats.length, nn = +nk, nm = nn === 1 ? 'methyl' : nn === 2 ? 'ethyl' : 'alkyl';
+        var pre = ['', '', 'di', 'tri', 'tetra'][k] || '';
+        var src = q.t === 'name' ? 'The <b>' + ats.join(',') + '-' + pre + nm + '</b> in the name' : q.t === 'toskel' ? 'In the formula, the bracket' + (k > 1 ? 's' : '') : 'In the picture, the branch' + (k > 1 ? 'es' : '');
+        var where = ats.filter(function (x, i) { return ats.indexOf(x) === i; });
+        out.push(src + ' mean' + (q.t === 'name' || k === 1 ? 's' : '') + ' ' + (k > 1 ? ['', '', 'two', 'three', 'four'][k] + ' ' : 'a ') + (BRN[nn] || nn + '-carbon') + ' branch' + (k > 1 ? 'es' : '') + ' on <b>carbon ' + ats.join(' and ').replace(/(\d) and \1( and \1)*/, '$1') + '</b>. ' +
+          (style === 'skel' ? (nn === 1 ? 'Draw ' + (k > 1 ? k + ' short lines' : 'a short line') : 'Draw ' + (k > 1 ? k + ' branches' : 'a branch') + ' of ' + nn + ' lines (' + nn + ' carbons)') + ' off corner ' + where.join(' and ') + '.' :
+            style === 'exp' ? 'Bond ' + (nn === 1 ? 'a C' : 'a chain of ' + nn + ' C') + ' to C' + ats.join(' and C') + '.' : 'In the formula ' + (k > 1 ? 'they go' : 'it goes') + ' in brackets after that carbon, e.g. CH(CH<sub>3</sub>).'));
+      });
+    }
+    return out.join(' ');
+  }
+
   var api = { ready: function () { return !!R; }, graphSmiles: graphSmiles, condensedGraph: condensedGraph, svgExpanded: svgExpanded, load: loadRDKit, setRDKit: setRDKit, info: info, canon: canon, mark: mark, isomerKind: isomerKind, svg: svg,
-    label: label, an: an, guide: guide, guideCheck: guideCheck, demo: demo, GUIDE_TYPES: GUIDE_TYPES, KIND_TIP: KIND_TIP, GROUP_TIP: GROUP_TIP, setBank: function (b) { Q = b; PATT = null; } };
+    label: label, an: an, guide: guide, guideCheck: guideCheck, places: places, whereText: whereText, demo: demo, GUIDE_TYPES: GUIDE_TYPES, KIND_TIP: KIND_TIP, GROUP_TIP: GROUP_TIP, setBank: function (b) { Q = b; PATT = null; } };
   root.OrgoDraw = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);

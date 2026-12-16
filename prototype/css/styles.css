@@ -1454,3 +1454,4 @@ body[data-screen="snap"] .home-fab, body[data-screen="draw"] .home-fab { display
 
 #g-board-slot .wb-card { margin: 10px -6px 0; box-shadow: none; border: 2px solid var(--line); }
 #g-board-slot:empty { display: none; }
+.g-where { display: block; margin-top: 6px; padding: 8px 10px; background: #EEF4E9; border-radius: 10px; }
