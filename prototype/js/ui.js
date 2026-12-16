@@ -1231,7 +1231,7 @@
     draw.q = pool[Math.floor(Math.random() * pool.length)];
     st.recent.push(draw.q.id); if (st.recent.length > 40) st.recent.shift(); save();
     if (draw.photo) URL.revokeObjectURL(draw.photo);
-    draw.photo = null; draw.stage = 'question'; draw.res = null; draw.shown = false; draw.paid = false; draw.tries = 0; draw.step = 0; draw.gres = null;
+    draw.photo = null; draw.stage = 'question'; draw.res = null; draw.shown = false; draw.paid = false; draw.tries = 0; draw.step = 0; draw.gres = null; draw.afterDemo = false;
     WB.strokes = []; WB.tool = 'pen';
     renderDraw();
   }
@@ -1240,7 +1240,9 @@
       var st = i < draw.step ? 'done' : i === draw.step ? 'now' : 'next';
       return '<li class="g-' + st + '"><div class="gs-head"><i>' + (st === 'done' ? '✓' : i + 1) + '</i><b>' + sp.title + '</b></div>' + (st === 'now' ? '<p>' + sp.html + '</p>' +
         '<div class="g-btns"><button class="btn small alt g-show" id="g-show">▶ Show me this step</button>' + (sp.nocheck ? '<button class="btn small" id="g-nextstep">Next step →</button>' : '') + '</div>' +
-        '<div class="demo-card hidden" id="demo-card"></div>' : '') + '</li>'; }).join('') + '</ol>';
+        '<div class="demo-card hidden" id="demo-card"></div>' +
+        (draw.afterDemo && draw.stage === 'board' ? '<div class="demo-done"><b>Your turn!</b> Now draw this step yourself on the board below.<button class="btn small alt" id="g-again">▶ Watch again</button></div>' : '') +
+        '<div id="g-board-slot"></div>' : '') + '</li>'; }).join('') + '</ol>';
   }
   /* PROTOTYPE: "Show me this step" – draws only the current step on a separate demo board, then it disappears and the student draws it */
   /* condensed formula for the guided demo: [first part (carbon chain before the functional group), whole formula] – always real condensed notation */
@@ -1279,8 +1281,9 @@
       setTimeout(function () {
         if (!document.body.contains(box)) return;
         box.classList.remove('fade');
-        box.innerHTML = '<div class="demo-done"><b>Your turn!</b> Now draw this step yourself on your own board.<button class="btn small alt" id="g-again">▶ Watch again</button></div>';
-        $('#g-again').addEventListener('click', function () { sfx.pick(); demoPlay(q, G); });
+        // the demo board turns into the student's whiteboard, right under this step (no scrolling down)
+        draw.afterDemo = true; draw.stage = 'board'; renderDraw();
+        var slot = $('#g-board-slot'); if (slot) slot.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }, 600);
     }, (n * STEP + 2.5) * 1000);
   }
@@ -1340,7 +1343,9 @@
     var html = tog + '<div class="card draw-q">' + head + '</div>';
     var r = draw.res;
     if (draw.stage === 'board') {
-      box.innerHTML = html + wbHtml(); wbSetup(); drawButtons(box);
+      box.innerHTML = html + wbHtml();
+      var gslot = G && $('#g-board-slot'); if (gslot) gslot.appendChild(box.querySelector('.wb-card'));   // Guided: the board sits right under the current step
+      wbSetup(); drawButtons(box);
       if (G) $('#wb-mark').innerHTML = ico('check') + (G[draw.step].nocheck ? ' Check my answer' : ' Check step ' + (draw.step + 1));
       $('#wb-paper').addEventListener('click', function () { sfx.pick(); draw.stage = 'question'; renderDraw(); });
       $('#wb-mark').addEventListener('click', function () {
@@ -1351,7 +1356,10 @@
     if ((draw.stage === 'confirm' || draw.stage === 'confirmNo') && draw.read) {
       var rd = draw.read, ok = rd.readable && rd.structures.length;
       var pics = ok ? rd.structures.map(function (x) { var inf = null; try { inf = DW.info(x.smiles); } catch (e) { /* bad */ }
-        return '<div class="mol-box">' + (x.text ? '<div class="read-text">' + esc(x.text).replace(/(\d+)/g, '<sub>$1</sub>') + '</div>' : '') + DW.svg(x.smiles, 240, 150) + (inf ? '<small>' + fmlHtml(inf.formula) + '</small>' : '') + '</div>'; }).join('') : '';
+        // show it in the style the student drew: condensed as text, expanded with every C and H, skeletal as lines
+        var pic = x.text ? '<div class="read-text big">' + esc(x.text).replace(/(\d+)/g, '<sub>$1</sub>') + '</div>' :
+          /structural|expanded|condensed/.test(x.style || '') ? DW.svgExpanded(x.smiles, 260, 180) : DW.svg(x.smiles, 240, 150);
+        return '<div class="mol-box">' + pic + (inf ? '<small>' + fmlHtml(inf.formula) + '</small>' : '') + '</div>'; }).join('') : '';
       if (draw.stage === 'confirm' && ok) {
         html += '<div class="card draw-confirm"><h2>' + (draw.second ? 'Second look: is this what you drew?' : 'Is this what you drew?') + '</h2>' +
           '<div class="draw-read">' + (draw.photo ? '<img class="snap-photo small" src="' + draw.photo + '" alt="Your drawing">' : '') + '<div><small>We read your drawing as</small>' + pics + '</div></div>' +
@@ -1420,13 +1428,14 @@
       drawStore().guided = g; save(); sfx.pick();
       drawNext(); drawTop();
     });
-    if ((b = $('#g-nextstep'))) b.addEventListener('click', function () { sfx.pick(); draw.step++; renderDraw(); });
+    if ((b = $('#g-nextstep'))) b.addEventListener('click', function () { sfx.pick(); draw.step++; draw.afterDemo = false; renderDraw(); });
     if ((b = $('#g-show'))) b.addEventListener('click', function () { sfx.pick(); demoPlay(draw.q, DW.guide(draw.q)); });
+    if ((b = $('#g-again'))) b.addEventListener('click', function () { sfx.pick(); draw.afterDemo = false; var d = $('.demo-done'); if (d) d.remove(); demoPlay(draw.q, DW.guide(draw.q)); });
     if ((b = $('#confirm-yes'))) b.addEventListener('click', function () { sfx.pick(); if (draw.onYes) draw.onYes(); });
     if ((b = $('#confirm-no'))) b.addEventListener('click', function () { sfx.pick(); draw.stage = 'confirmNo'; renderDraw(); });
     if ((b = $('#confirm-look'))) b.addEventListener('click', function () { sfx.pick(); if (draw.onLook) draw.onLook(); });
     if ((b = $('#confirm-redraw'))) b.addEventListener('click', function () { sfx.pick(); draw.stage = drawBack(); renderDraw(); });
-    if ((b = $('#g-continue'))) b.addEventListener('click', function () { sfx.pick(); draw.step++; draw.gres = null; draw.stage = drawBack(); renderDraw(); });
+    if ((b = $('#g-continue'))) b.addEventListener('click', function () { sfx.pick(); draw.step++; draw.gres = null; draw.afterDemo = false; draw.stage = drawBack(); renderDraw(); });
     if ((b = $('#draw-board'))) b.addEventListener('click', function () { sfx.pick(); draw.stage = 'board'; renderDraw(); });
     if ((b = $('#draw-next'))) b.addEventListener('click', function () { sfx.pick(); drawNext(); drawTop(); });
     if ((b = $('#draw-skip'))) b.addEventListener('click', function () { sfx.pick(); drawNext(); drawTop(); });

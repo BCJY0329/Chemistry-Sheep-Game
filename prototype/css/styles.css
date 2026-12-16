@@ -1449,3 +1449,8 @@ body[data-screen="snap"] .home-fab, body[data-screen="draw"] .home-fab { display
 .g-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; } .g-btns .g-show { margin-top: 0; }
 .demo-cond .dm-old { opacity: .45; }
 .read-text { font: 700 20px Nunito, Arial, sans-serif; padding: 6px 0 2px; }
+
+.read-text.big { font-size: 26px; padding: 22px 6px; letter-spacing: .3px; }
+
+#g-board-slot .wb-card { margin: 10px -6px 0; box-shadow: none; border: 2px solid var(--line); }
+#g-board-slot:empty { display: none; }

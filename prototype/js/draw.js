@@ -242,6 +242,18 @@
     return s.replace(/<\?xml[^>]*\?>/, '').replace(/<!--[\s\S]*?-->/g, '');
   }
 
+  /* PROTOTYPE: picture in the student's own style – expanded: every C and every H written; otherwise skeletal */
+  function svgExpanded(smi, w, h) {
+    var m = R && R.get_mol(smi); if (!m) return '';
+    var mb = m.add_hs(); m.delete();
+    var m2 = R.get_mol(mb); if (!m2) return '';
+    try { m2.set_new_coords(); } catch (e) { /* keep coords */ }
+    var j = JSON.parse(m2.get_json()), dz = j.defaults.atom.z, lab = {};
+    j.molecules[0].atoms.forEach(function (a, i) { if ((a.z == null ? dz : a.z) === 6) lab[i] = 'C'; });
+    var s = m2.get_svg_with_highlights(JSON.stringify({ width: w || 260, height: h || 180, atomLabels: lab, bondLineWidth: 2, clearBackground: false, fixedBondLength: 32, padding: 0.08, minFontSize: 14, baseFontSize: 0.7 }));
+    m2.delete();
+    return s.replace(/<\?xml[^>]*\?>/, '').replace(/<!--[\s\S]*?-->/g, '');
+  }
   /* Gemini lists atoms {id, el, h} and bonds {a, b, order}; turn that into SMILES.
      h >= 0: exactly that many H (as written), so missing H show up as a mistake; h = -1: no H written, so they are filled in. */
   var ORGANIC = { C: 1, N: 1, O: 1, F: 1, Cl: 1, Br: 1, I: 1 };
@@ -521,7 +533,7 @@
     return { atoms: atoms, bonds: bonds };
   }
 
-  var api = { ready: function () { return !!R; }, graphSmiles: graphSmiles, condensedGraph: condensedGraph, load: loadRDKit, setRDKit: setRDKit, info: info, canon: canon, mark: mark, isomerKind: isomerKind, svg: svg,
+  var api = { ready: function () { return !!R; }, graphSmiles: graphSmiles, condensedGraph: condensedGraph, svgExpanded: svgExpanded, load: loadRDKit, setRDKit: setRDKit, info: info, canon: canon, mark: mark, isomerKind: isomerKind, svg: svg,
     label: label, an: an, guide: guide, guideCheck: guideCheck, demo: demo, GUIDE_TYPES: GUIDE_TYPES, KIND_TIP: KIND_TIP, GROUP_TIP: GROUP_TIP, setBank: function (b) { Q = b; PATT = null; } };
   root.OrgoDraw = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
