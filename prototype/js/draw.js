@@ -458,7 +458,7 @@
     while (q.length) { var v = q.shift(); nbr[v].forEach(function (e) { if (seenB[e]) return; seenB[e] = 1; order.push(e); var o = B[e].a === v ? B[e].b : B[e].a; if (!seenA[o]) { seenA[o] = 1; q.push(o); } }); }
     B.forEach(function (b, k) { if (!seenB[k]) order.push(k); });
     var label = function (k) { var a = A[k]; if (letters) return a.el; return a.el === 'C' ? '' : a.el + (a.h ? 'H' + (a.h > 1 ? '<tspan dy="4" font-size="12">' + a.h + '</tspan>' : '') : ''); };
-    var cut = function (k) { if (letters) return 11 + 4 * (A[k].el.length - 1); return isC(k) ? 0 : 8 + 4 * (A[k].el.length + (A[k].h ? 1 : 0) + (A[k].h > 1 ? 1 : 0)); };
+    var cut = function (k) { if (letters) return 11 + 4 * (A[k].el.length - 1); return isC(k) ? 0 : 10 + 4 * (A[k].el.length - 1); };   // bonds stop at the atom letter itself (the O of OH)
     var line = function (x1, y1, x2, y2, d, still) { return '<line class="' + (still ? 'dm-still' : 'dm') + '" style="--d:' + d + '" x1="' + x1.toFixed(1) + '" y1="' + y1.toFixed(1) + '" x2="' + x2.toFixed(1) + '" y2="' + y2.toFixed(1) + '" pathLength="1"/>'; };
     var out = [], n = 0, labelled = {};
     // an O or N that joins two carbon parts (ester, ether, anhydride, amide…): in the skeleton step it is shown faint, so the parts make sense
@@ -488,7 +488,15 @@
       if (isC(a) ? !letters : phase === 'skel' && !bridge[a]) return;
       labelled[a] = 1;
       var still = (letters && isC(a) && phase === 'fg') || (phase === 'skel' && bridge[a]);
-      out.push('<text class="' + (still ? 'dm-still' : 'dm-t') + (isC(a) ? ' c' : '') + '" style="--d:' + (still ? 0 : n) + '" x="' + P[a].x.toFixed(1) + '" y="' + P[a].y.toFixed(1) + '">' + label(a) + '</text>'); if (!still) n++;
+      // OH, NH2…: the O / N sits exactly on the atom (where the bond ends); the H go on the side away from the bonds (HO when the bond comes from the right)
+      var A0 = A[a], tx = P[a].x, anchor = 'middle', txt = label(a);
+      if (!isC(a) && A0.h > 0) {
+        var ux = 0; nbr[a].forEach(function (e) { var o = B[e].a === a ? B[e].b : B[e].a; ux += P[o].x - P[a].x; });
+        var hw = 5.6 * A0.el.length, hs = 'H' + (A0.h > 1 ? '<tspan dy="4" font-size="12">' + A0.h + '</tspan><tspan dy="-4"></tspan>' : '');
+        if (ux > 8) { txt = hs + A0.el; anchor = 'end'; tx = P[a].x + hw; }
+        else { txt = A0.el + hs; anchor = 'start'; tx = P[a].x - hw; }
+      }
+      out.push('<text class="' + (still ? 'dm-still' : 'dm-t') + (isC(a) ? ' c' : '') + '" style="--d:' + (still ? 0 : n) + (anchor !== 'middle' ? ';text-anchor:' + anchor : '') + '" x="' + tx.toFixed(1) + '" y="' + P[a].y.toFixed(1) + '">' + txt + '</text>'); if (!still) n++;
     }
     A.forEach(function (a, k) { atomLabel(k); });
     A.forEach(function (a, k) { if (false) { out.push('<text class="dm-t" style="--d:' + n + '" x="' + P[k].x.toFixed(1) + '" y="' + P[k].y.toFixed(1) + '">' + label(k) + '</text>'); n++; } });

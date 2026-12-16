@@ -53,12 +53,12 @@
     return D.SERIES.filter(function (s) { return PL.stage(m[s.id] || 0) >= 4; }).map(function (s) { return s.id; });
   }
   var shown = null;
-  function plushLayer() {
+  function plushLayer(yBase) {   // yBase: where they walk (floor 184 in the lab; the home banner puts them on the benches so wide screens see them)
     var ids = freed(); if (!ids.length) { shown = []; return ''; }
     if (!shown || shown.some(function (i) { return ids.indexOf(i) < 0; }) || (shown.length < Math.min(6, ids.length))) shown = shuffle(ids).slice(0, 6);
     var g = '';
     shown.forEach(function (id, k) {
-      var x = 20 + (k * 61) % 330, y = 184 + (k % 3) * 10, d = 7 + (k * 1.7) % 5, dx = (k % 2 ? -1 : 1) * (30 + (k * 13) % 40);
+      var x = 20 + (k * 61) % 330, y = (yBase || 184) + (k % 3) * (yBase ? 0 : 10), d = 7 + (k * 1.7) % 5, dx = (k % 2 ? -1 : 1) * (30 + (k * 13) % 40);
       if (x + dx < 4) dx = -dx; if (x + dx > 360) dx = -dx;
       g += '<g class="lp-plush" data-plush="' + id + '" style="--d:' + d.toFixed(1) + 's;--dx:' + dx + 'px;--dl:' + (-k * 1.3).toFixed(1) + 's">' +
         '<g class="lp-walker"><g class="lp-bob"><svg x="' + x + '" y="' + y + '" width="36" height="36" viewBox="0 0 100 100" overflow="visible">' +

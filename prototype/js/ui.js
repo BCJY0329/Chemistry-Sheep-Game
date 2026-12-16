@@ -452,6 +452,7 @@
     return w.on && w.cache && Date.now() - w.cache.t < 3 * 3600 * 1000 ? w.cache : null;
   }
   var lastSkyKey = '';
+  function homePlush() { try { return LP ? LP.plushLayer(110) : ''; } catch (e) { return ''; } }   // LabPlay may not be ready on the very first paint
   function paintScenes() {
     var sky = S.skyFor(new Date(), weatherCache());
     lastSkyKey = sky.sky + '|' + sky.label;
@@ -459,7 +460,7 @@
     scr.querySelectorAll('.scene').forEach(function (sc) {
       var W = sc.clientWidth, H = sc.clientHeight; if (!W || !H) return;
       var game = sc.id === 'game-scene', home = sc.id === 'home-scene';
-      if (home) { sc.innerHTML = LB.svg(bank(), labSky, { slice: true, sparkle: LB.renovated(bank()) }); return; }
+      if (home) { sc.innerHTML = LB.svg(bank(), labSky, { slice: true, sparkle: LB.renovated(bank()), extra: homePlush() }); return; }   // freed plushies walk around the home lab too
       var minX = 12;
       if (game) { var t = $('.g-title'); minX = Math.max(140, t.getBoundingClientRect().right - sc.getBoundingClientRect().left + 14); }
       else if (!home) minX = Math.min(W * 0.55, 230);
@@ -1747,16 +1748,24 @@
     }, 900);
   }
   function esc(t) { return String(t || '').replace(/[<&]/g, function (c) { return c === '<' ? '&lt;' : '&amp;'; }); }
+  /* PROTOTYPE: Battle tug-of-war bar – your icon (blue) vs your opponent's (red), sets cleared, two boxing gloves meeting where the race stands */
+  var GLOVE = function (c, d) { return '<svg viewBox="0 0 40 32" class="glove" aria-hidden="true"' + (d ? ' style="transform:scaleX(-1)"' : '') + '><path d="M4 9q0-5 6-5h10q6 0 9 3l6 5q3 3 0 7l-6 5q-3 3-9 3H10q-6 0-6-5z" fill="' + c + '" stroke="#1b2430" stroke-width="2"/><path d="M20 6v20M27 9v14" stroke="#1b2430" stroke-width="1.6" opacity=".45"/><path d="M8 8q3-2 7 0" stroke="#fff" stroke-width="2" opacity=".5" fill="none"/></svg>'; };
   function renderOpp() {
-    if (BOT && G && G.mode === 'battle') {
-      var eb = $('#hud-opp'); eb.classList.remove('hidden');
-      eb.innerHTML = '<span>vs <b>' + BOT.name + '</b> (bot)</span><span class="opp-bar"><i style="width:' + Math.round(BOT.prog / G.totalSets * 100) + '%"></i></span><span><b>' + BOT.prog + '/' + G.totalSets + '</b> sets</span>';
-      return;
-    }
-    if (!BT || !BT.opp || !G || G.mode !== 'battle') return;
-    var x = BT.data || {}, n = (x.prog || {})[BT.opp.uid] || 0, el2 = $('#hud-opp');
-    el2.classList.remove('hidden');
-    el2.innerHTML = '<span>vs <b>' + esc(BT.opp.name) + '</b> ' + esc(BT.opp.cls) + '</span><span class="opp-bar"><i style="width:' + Math.round(n / G.totalSets * 100) + '%"></i></span><span><b>' + n + '/' + G.totalSets + '</b> sets</span>';
+    if (!G || G.mode !== 'battle') return;
+    var oppName, oppIcon, n;
+    if (BOT) { oppName = BOT.name + ' (bot)'; oppIcon = '<span class="tug-av bot">' + BOT_FACE + '</span>'; n = BOT.prog; }
+    else if (BT && BT.opp) { var x = BT.data || {}; oppName = BT.opp.name + (BT.opp.cls ? ' · ' + BT.opp.cls : ''); oppIcon = avatar(BT.opp.name || '?'); n = (x.prog || {})[BT.opp.uid] || 0; }
+    else return;
+    var s = load(), meName = ((s.profile || {}).username || firstName() || 'You'), mine = G.setsCleared || 0, tot = G.totalSets || 1;
+    var meIcon = (ME && ME.avatarHtml && ME.avatarHtml()) ? '<span class="tug-av mine">' + ME.avatarHtml() + '</span>' : avatar(meName);
+    var share = mine + n ? mine / (mine + n) : 0.5, pos = Math.round(12 + share * 76);   // where the gloves meet (12%–88%)
+    var el = $('#hud-opp'); el.classList.remove('hidden'); el.classList.add('tug-wrap');
+    el.innerHTML = '<div class="tug">' +
+      '<div class="tug-p me">' + meIcon + '<small>' + esc(meName) + '</small></div>' +
+      '<div class="tug-mid"><div class="tug-bar"><i class="tug-blue" style="width:' + pos + '%"></i><i class="tug-red" style="left:' + pos + '%"></i>' +
+        '<span class="tug-gloves" style="left:' + pos + '%">' + GLOVE('#2f6fdb') + GLOVE('#d8402f', true) + '</span></div>' +
+        '<div class="tug-nums"><b class="me">' + mine + '<small>/' + tot + ' sets</small></b><b class="op">' + n + '<small>/' + tot + ' sets</small></b></div></div>' +
+      '<div class="tug-p op">' + oppIcon + '<small>' + esc(oppName) + '</small></div></div>';
   }
   function battleProgress() { if (BOT) return; if (BT && BT.id && G) { var up = {}; up['prog.' + C.user().uid] = G.setsCleared; C.updateBattle(BT.id, up).catch(function () {}); } }
   /* my round ended (cleared, tray full or left) */
@@ -1872,7 +1881,30 @@
     'up-light': '<rect x="4" y="3" width="16" height="5" rx="1"/><path d="M12 8v2M7 12l-1.5 3M12 12v3.5M17 12l1.5 3"/>',
     'up-floor': '<rect x="3" y="3" width="18" height="18"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/>'
   };
+  /* PROTOTYPE: shop icons for apparatus/decorations = the item exactly as it is drawn in the lab (cut out of a lab drawing) */
+  var DECO_PIC = {};
+  function decoIcon(id) {
+    if (DECO_PIC[id] != null) return DECO_PIC[id];
+    var pic = '';
+    try {
+      var all = {}; LB.RENO.forEach(function (r) { all[r.id] = 1; });
+      var only = {}; only[id] = 1;
+      var tmp = document.createElement('div'); tmp.style.cssText = 'position:absolute;left:-9999px;top:0;width:400px;height:250px;visibility:hidden';
+      tmp.innerHTML = LB.svg({ fix: all, deco: only, up: {} }, function () { return ''; }, {});
+      document.body.appendChild(tmp);
+      var g = tmp.querySelector('[data-li="' + id + '"] .li-in') || tmp.querySelector('[data-li="' + id + '"]');
+      if (g) {
+        var bb = g.getBBox(), pad = 2, side = Math.max(bb.width, bb.height) + pad * 2;
+        var x = bb.x + bb.width / 2 - side / 2, y = bb.y + bb.height / 2 - side / 2;
+        pic = '<svg viewBox="' + x.toFixed(1) + ' ' + y.toFixed(1) + ' ' + side.toFixed(1) + ' ' + side.toFixed(1) + '" aria-hidden="true">' + g.innerHTML + '</svg>';
+      }
+      tmp.remove();
+    } catch (e) { pic = ''; }
+    DECO_PIC[id] = pic;
+    return pic;
+  }
   function itemIco(id) {
+    if (LB.DECO.some(function (r) { return r.id === id; })) { var pic = decoIcon(id); if (pic) return '<span class="sr-pu sr-item sr-real">' + pic + '</span>'; }
     var d = ITEM_ICO[id]; if (!d) return '';
     return '<span class="sr-pu sr-item">' + (d.indexOf('<svg') === 0 ? d : svgI(d)) + '</span>';
   }
@@ -3079,7 +3111,7 @@
       (free ? '' : '<span class="lock">' + ICON.lock + '</span>') + '</div>';
   }
 
-  function render() { renderHud(); renderBoard(); renderTray(); renderMatchList(); }
+  function render() { renderHud(); renderBoard(); renderTray(); renderMatchList(); if (G && G.mode === 'battle') renderOpp(); }
   /* PROTOTYPE: tick list of the classes in this round, and a "You matched …" message after every set */
   function seriesLeft(sid) { return G.tiles.filter(function (t) { return t.card.series === sid && t.where !== 'gone'; }).length; }
   function renderMatchList(justId) {

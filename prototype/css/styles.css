@@ -1477,3 +1477,29 @@ body[data-screen="snap"] .home-fab, body[data-screen="draw"] .home-fab { display
 .qpic .pic, .demo-svg .pic { stroke: #1F4035; stroke-width: 3; stroke-linecap: round; }
 .qpic .pic-t { font: 700 17px Nunito, Arial, sans-serif; text-anchor: middle; dominant-baseline: central; fill: #c2412d; }
 .qpic text.c { fill: #1d2a30; }
+
+/* PROTOTYPE: freed plushies walk around the home lab too */
+#home-scene .lp-walker, #home-scene .lp-bob, #home-scene .lp-plush { transform-box: fill-box; }
+#home-scene .lp-walker { animation: lpwalk var(--d, 9s) ease-in-out var(--dl, 0s) infinite alternate; }
+#home-scene .lp-bob { transform-origin: 50% 100%; animation: lpbob .5s ease-in-out infinite alternate; }
+
+.sr-pu.sr-item.sr-real { width: 46px; height: 46px; background: #f4f7f2; padding: 3px; border: 1px solid var(--line); } .sr-pu.sr-item.sr-real svg { width: 100%; height: 100%; display: block; }
+
+/* PROTOTYPE: Battle tug-of-war bar */
+.hud-opp.tug-wrap { background: #232c3d; color: #fff; padding: 6px 10px; border-radius: 12px; width: min(560px, calc(100% - 16px)); max-width: none; }
+.tug { display: flex; align-items: center; gap: 8px; width: 100%; }
+.tug-p { display: flex; flex-direction: column; align-items: center; gap: 1px; width: 58px; flex: none; }
+.tug-p small { font-size: 10px; font-weight: 700; max-width: 64px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; opacity: .9; }
+.tug-p .rk-av, .tug-av { width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; overflow: hidden; font-weight: 800; font-size: 17px; border: 2px solid #2f6fdb; background: #fff; }
+.tug-p.op .rk-av, .tug-p.op .tug-av { border-color: #d8402f; }
+.tug-av svg, .tug-av img { width: 100%; height: 100%; object-fit: cover; }
+.tug-mid { flex: 1; min-width: 0; }
+.tug-bar { position: relative; height: 18px; border-radius: 9px; background: #10151f; border: 2px solid #4b5568; overflow: visible; }
+.tug-blue, .tug-red { position: absolute; top: 0; bottom: 0; border-radius: 7px; transition: width .5s ease, left .5s ease; }
+.tug-blue { left: 0; background: repeating-linear-gradient(-45deg, #5c9bff 0 6px, #3d7ff0 6px 12px); }
+.tug-red { right: 0; background: repeating-linear-gradient(45deg, #ff7262 0 6px, #e5503f 6px 12px); }
+.tug-gloves { position: absolute; top: 50%; transform: translate(-50%, -50%); display: flex; transition: left .5s ease; }
+.tug-gloves .glove { width: 30px; height: 24px; margin: 0 -3px; filter: drop-shadow(0 1px 1px rgba(0,0,0,.4)); }
+.tug-nums { display: flex; justify-content: space-between; margin-top: 3px; font-size: 15px; font-weight: 800; }
+.tug-nums small { font-size: 10px; font-weight: 700; opacity: .75; margin-left: 2px; }
+.tug-nums .me { color: #8fb8ff; } .tug-nums .op { color: #ff9a8d; }
