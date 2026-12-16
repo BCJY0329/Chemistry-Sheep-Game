@@ -1468,3 +1468,7 @@ body[data-screen="snap"] .home-fab, body[data-screen="draw"] .home-fab { display
 .walk-formula .wf.on ~ .wf.on, .walk-formula .wf.on:has(~ .wf.on) { color: #1d2a30; }
 .walk-why { background: #FFF7E0; border-radius: 10px; padding: 8px 10px; font-size: 14px; line-height: 1.45; text-align: left; min-height: 44px; }
 .walk-why i { font-style: normal; color: var(--muted); font-size: 12.5px; }
+
+.guide-me { margin-top: 12px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.guide-me small { color: var(--muted); font-size: 12px; }
+.borrowed { margin: 8px 0 0; }

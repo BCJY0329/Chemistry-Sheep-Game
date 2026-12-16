@@ -1205,6 +1205,7 @@
   }
   function drawGuided() { return !!drawStore().guided; }
   function drawNext() {
+    if (draw.borrowed) { drawStore().guided = false; draw.borrowed = false; save(); }   // a question moved to Guided from Normal: back to Normal afterwards
     var st = drawStore(), bank = drawGuided() ? DQ.filter(function (q) { return DW.GUIDE_TYPES[q.t]; }) : DQ;
     if (draw.q && draw.watched && drawGuided()) {   // watched a demo: a similar question comes back 2 questions later
       var sid = function (q) { try { return (DW.info(q.smi).series || []).join(); } catch (e) { return ''; } };
@@ -1359,7 +1360,9 @@
     if (gWait) DW.load().then(function () { if (current === 'draw' && draw.q === q && draw.stage !== 'checking') renderDraw(); }, function () {});
     var head = (G && draw.redo ? '<div class="redo-note">↻ Practice again – a question like one you watched a demo for. Try it on your own first!</div>' : '') +
       '<div class="eyebrow">' + (G || gWait ? 'Guided · ' : 'Question ' + (st.done + 1) + ' · ') + DRAW_TYPE[q.t] + '</div>' + drawQuestionHtml(q) + (G ? guideHtml(G) :
-      gWait ? '<div class="g-loading"><div class="spinner" aria-hidden="true"></div>Getting the guide steps ready…</div>' : '');
+      gWait ? '<div class="g-loading"><div class="spinner" aria-hidden="true"></div>Getting the guide steps ready…</div>' :
+      !drawGuided() && DW.GUIDE_TYPES[q.t] && draw.stage !== 'checking' ? '<div class="guide-me"><button class="btn small alt" id="draw-guide">🧭 Stuck? Guide me through this one</button><small>Switches this question to Guided mode – no coins for it.</small></div>' : '') +
+      (G && draw.borrowed ? '<p class="small-note borrowed">You moved this question to Guided. The next question goes back to Normal.</p>' : '');
     var tog = '<div class="seg draw-modes" id="draw-modes" role="tablist">' + [['normal', 'Normal'], ['guided', 'Guided']].map(function (m) {
       return '<button role="tab" data-dmode="' + m[0] + '" class="' + ((m[0] === 'guided') === drawGuided() ? 'on' : '') + '">' + m[1] + '</button>'; }).join('') + '</div>' +
       (drawGuided() ? '<p class="small-note draw-mode-note">Guided: step-by-step help. Practice only – no coins.</p>' : '');
@@ -1461,8 +1464,14 @@
     if ((b = $('#draw-modes'))) b.addEventListener('click', function (e) {
       var t = e.target.closest('[data-dmode]'); if (!t) return;
       var g = t.getAttribute('data-dmode') === 'guided'; if (g === drawGuided()) return;
-      drawStore().guided = g; save(); sfx.pick();
+      drawStore().guided = g; draw.borrowed = false; save(); sfx.pick();
       drawNext(); drawTop();
+    });
+    if ((b = $('#draw-guide'))) b.addEventListener('click', function () {   // Normal → Guided for this question only
+      sfx.pick(); drawStore().guided = true; draw.borrowed = true; draw.paid = false;
+      draw.step = 0; draw.gres = null; draw.res = null; draw.afterDemo = false; draw.stage = 'question'; WB.strokes = [];
+      save(); renderDraw(); drawTop();
+      var gs = $('.g-steps'); if (gs) gs.scrollIntoView({ behavior: 'smooth', block: 'start' });
     });
     if ((b = $('#g-nextstep'))) b.addEventListener('click', function () { sfx.pick(); draw.step++; draw.afterDemo = false; renderDraw(); });
     if ((b = $('#g-show'))) b.addEventListener('click', function () { sfx.pick(); demoPlay(draw.q, DW.guide(draw.q)); });
