@@ -1455,3 +1455,16 @@ body[data-screen="snap"] .home-fab, body[data-screen="draw"] .home-fab { display
 #g-board-slot .wb-card { margin: 10px -6px 0; box-shadow: none; border: 2px solid var(--line); }
 #g-board-slot:empty { display: none; }
 .g-where { display: block; margin-top: 6px; padding: 8px 10px; background: #EEF4E9; border-radius: 10px; }
+
+/* PROTOTYPE: condensed carbon-by-carbon walk */
+.walk-stage .pic { stroke: #1F4035; stroke-width: 3; stroke-linecap: round; }
+.walk-stage .pic-t { font: 700 17px Nunito, Arial, sans-serif; text-anchor: middle; dominant-baseline: central; fill: #c2412d; }
+.walk-ring { fill: rgba(232, 179, 61, .28); stroke: #D9A21B; stroke-width: 3; animation: ringIn .35s ease-out; transform-box: fill-box; transform-origin: center; }
+@keyframes ringIn { from { transform: scale(1.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+.walk-formula { font: 800 25px Nunito, Arial, sans-serif; color: #1d2a30; margin: 6px 0 4px; min-height: 34px; }
+.walk-formula .wf { opacity: 0; transition: opacity .35s, color .35s; }
+.walk-formula .wf.old { opacity: .45; }
+.walk-formula .wf.on { opacity: 1; color: #B7791F; }
+.walk-formula .wf.on ~ .wf.on, .walk-formula .wf.on:has(~ .wf.on) { color: #1d2a30; }
+.walk-why { background: #FFF7E0; border-radius: 10px; padding: 8px 10px; font-size: 14px; line-height: 1.45; text-align: left; min-height: 44px; }
+.walk-why i { font-style: normal; color: var(--muted); font-size: 12.5px; }

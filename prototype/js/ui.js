@@ -1260,6 +1260,34 @@
   function demoPlay(q, G) {
     var sp = G[draw.step], box = $('#demo-card'); if (!box) return;
     var phase = sp.key === 'skel' ? 'skel' : sp.key === 'fg' ? 'fg' : 'full', inner = '', n = 0, STEP = 0.5;
+    var walk = q.t === 'condensed' && DW.condWalk ? DW.condWalk(q) : null, pic = walk ? DW.demo(q.smi, 'full', false) : null;
+    if (walk && pic) {   // condensed: walk along the picture carbon by carbon – circle it, write its piece, say why
+      var cs0 = condSteps(q.ans), preLen = cs0[0].join('').length, acc = 0, firstNew = 0, lastNew = walk.chunks.length;
+      var split = 0; walk.chunks.forEach(function (c) { acc += c.text.join('').length; if (acc <= preLen) split++; });
+      split = Math.max(1, Math.min(split, walk.chunks.length - 1));
+      if (sp.key === 'start') lastNew = split; else if (sp.key === 'fg') firstNew = split;
+      var fmt = function (t) { return t.map(function (c) { return /^\d+$/.test(c) ? '<sub>' + c + '</sub>' : c === 'C6H5' ? 'C<sub>6</sub>H<sub>5</sub>' : c; }).join(''); };
+      var picSvg = pic.svg.replace(/class="dm"/g, 'class="pic"').replace(/class="dm-t( c)?"/g, 'class="pic-t$1"');
+      box.classList.remove('hidden', 'fade');
+      box.innerHTML = '<div class="demo-top"><b>Watch: ' + sp.title + '</b><small>Carbon by carbon – it disappears when it finishes</small></div>' +
+        '<div class="demo-stage walk-stage">' + picSvg + '</div>' +
+        '<div class="walk-formula">' + walk.chunks.map(function (c, k) { return '<span class="wf' + (k < firstNew ? ' old' : '') + (k >= lastNew ? ' later' : '') + '" data-k="' + k + '">' + fmt(c.text) + '</span>'; }).join('') + '</div>' +
+        '<div class="walk-why" id="walk-why">Start at one end of the chain…</div>';
+      draw.watched = true;
+      var g = box.querySelector('g.walk'), k = firstNew, STEPW = 2600;
+      clearTimeout(draw.demoT);
+      var tick = function () {
+        if (!document.body.contains(box)) return;
+        if (k >= lastNew) { draw.demoT = setTimeout(finishDemo, 2500); return; }
+        var c = walk.chunks[k];
+        g.innerHTML = c.atoms.map(function (ai) { var P = pic.pos[ai]; return P ? '<circle class="walk-ring" cx="' + P.x.toFixed(1) + '" cy="' + P.y.toFixed(1) + '" r="15"/>' : ''; }).join('');
+        var sp2 = box.querySelector('.wf[data-k="' + k + '"]'); if (sp2) sp2.classList.add('on');
+        box.querySelector('#walk-why').innerHTML = c.why;
+        k++; draw.demoT = setTimeout(tick, STEPW);
+      };
+      tick();
+      return;
+    }
     if (q.t === 'condensed') {   // condensed formulas have no bond lines: the demo writes text only
       var cs = condSteps(q.ans), chars = sp.key === 'start' ? cs[0] : cs[1], keep = sp.key === 'start' ? 0 : cs[2]; n = chars.length - keep; STEP = 0.16;
       inner = '<div class="demo-cond">' + chars.map(function (c, i) { return '<span class="' + (i < keep ? 'dm-old' : 'dm-t') + '" style="--d:' + Math.max(0, i - keep) + '">' + (/^\d+$/.test(c) && c !== 'C6H5' ? '<sub>' + c + '</sub>' : c === ' ' ? '&nbsp;&nbsp;&nbsp;' : c === 'C6H5' ? 'C<sub>6</sub>H<sub>5</sub>' : c) + '</span>'; }).join('') + '</div>';
@@ -1276,7 +1304,8 @@
     box.classList.remove('hidden'); box.style.setProperty('--step', STEP + 's');
     box.innerHTML = '<div class="demo-top"><b>Watch: ' + sp.title + '</b><small>Demo board – it disappears when it finishes</small></div><div class="demo-stage">' + inner + '</div>';
     clearTimeout(draw.demoT);
-    draw.demoT = setTimeout(function () {
+    draw.demoT = setTimeout(finishDemo, (n * STEP + 2.5) * 1000);
+    function finishDemo() {
       if (!document.body.contains(box)) return;
       box.classList.add('fade');
       setTimeout(function () {
@@ -1286,7 +1315,7 @@
         draw.afterDemo = true; draw.stage = 'board'; renderDraw();
         var slot = $('#g-board-slot'); if (slot) slot.scrollIntoView({ behavior: 'smooth', block: 'center' });
       }, 600);
-    }, (n * STEP + 2.5) * 1000);
+    }
   }
 
   function drawQuestionHtml(q) {

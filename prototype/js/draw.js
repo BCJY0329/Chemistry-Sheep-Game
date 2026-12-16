@@ -460,7 +460,7 @@
     }
     A.forEach(function (a, k) { atomLabel(k); });
     A.forEach(function (a, k) { if (false) { out.push('<text class="dm-t" style="--d:' + n + '" x="' + P[k].x.toFixed(1) + '" y="' + P[k].y.toFixed(1) + '">' + label(k) + '</text>'); n++; } });
-    return { n: n, svg: '<svg class="demo-svg" viewBox="0 0 ' + W.toFixed(0) + ' ' + H.toFixed(0) + '" width="' + Math.min(320, W * 1.2).toFixed(0) + '">' + out.join('') + '</svg>' };
+    return { n: n, pos: P, W: W, H: H, svg: '<svg class="demo-svg" viewBox="0 0 ' + W.toFixed(0) + ' ' + H.toFixed(0) + '" width="' + Math.min(320, W * 1.2).toFixed(0) + '">' + out.join('') + '<g class="walk"></g></svg>' };
   }
 
 
@@ -472,8 +472,8 @@
     if (!t || /[^A-Za-z0-9()=≡]/.test(t)) return null;
     var T = t.match(/C6H5|Cl|Br|[CHONFI]|\d+|[()=≡]/g); if (!T || T.join('') !== t) return null;
     var atoms = [], bonds = [], id = 0, i = 0;
-    var depthNow = 0;
-    function atom(el, h) { atoms.push({ id: ++id, el: el, h: h, d: depthNow }); return { id: id, el: el, h: h, used: 0 }; }
+    var depthNow = 0, tokNow = -1;
+    function atom(el, h) { atoms.push({ id: ++id, el: el, h: h, d: depthNow, t: tokNow }); return { id: id, el: el, h: h, used: 0 }; }
     var info = {};   // id -> {el, h, used}
     function add(el, h) { var a = atom(el, h); info[a.id] = a; return a; }
     function bond(a, b, o) { if (!a || !b) return; bonds.push({ a: a.id, b: b.id, order: o }); a.used += o; b.used += o; }
@@ -487,9 +487,9 @@
     function hs() { if (T[i] === 'H') { i++; return num(); } return -1; }
     // one group: an atom with its written H, or C6H5, or C2H5; returns {head, tail} (where the next atom joins)
     function group() {
-      var tk = T[i];
+      var tk = T[i]; tokNow = i;
       if (tk === 'C6H5') { i++; var c = phenyl(); return { head: c, tail: c }; }
-      if (tk === 'H' && T[i + 1] === 'C') { i++; var hc = add('C', 0); i++; var h2 = hs(); hc.h = 1 + (h2 > 0 ? h2 : 0); atoms[hc.id - 1].h = hc.h; return { head: hc, tail: hc }; }
+      if (tk === 'H' && T[i + 1] === 'C') { tokNow = i + 1; i++; var hc = add('C', 0); i++; var h2 = hs(); hc.h = 1 + (h2 > 0 ? h2 : 0); atoms[hc.id - 1].h = hc.h; return { head: hc, tail: hc }; }
       if (!VAL[tk]) return null;
       i++;
       if (tk === 'C' && /^\d+$/.test(T[i] || '') && T[i + 1] === 'H') {   // C2H5 etc: a straight alkyl group
@@ -659,8 +659,50 @@
     return out.join(' ');
   }
 
+
+  /* PROTOTYPE: condensed walk-through – one piece of the formula per carbon, with the carbon it belongs to and why it has that many H */
+  function condWalk(q) {
+    var ans = q.ans, T = ans.match(/C6H5|Cl|Br|[CHONFI]|\d+|[()=≡]/g); if (!T) return null;
+    var cg = condensedGraph(ans); if (!cg) return null;
+    var gm = R.get_mol(graphSmiles(cg.atoms, cg.bonds)), qm = R.get_mol(q.smi); if (!gm || !qm) return null;
+    var mt = null; try { mt = JSON.parse(gm.get_substruct_match(qm)).atoms; } catch (e) { mt = null; } gm.delete();
+    if (!mt) { qm.delete(); return null; }
+    var j = JSON.parse(qm.get_json()), mol = j.molecules[0], dz = j.defaults.atom.z; qm.delete();
+    var EL = { 6: 'C', 7: 'N', 8: 'O', 9: 'F', 17: 'Cl', 35: 'Br', 53: 'I' };
+    var A = mol.atoms.map(function (a) { return { el: EL[a.z != null ? a.z : dz], h: a.impHs || 0, nb: [] }; });
+    (mol.bonds || []).forEach(function (b) { var o = b.bo || 1; A[b.atoms[0]].nb.push({ j: b.atoms[1], o: o }); A[b.atoms[1]].nb.push({ j: b.atoms[0], o: o }); });
+    // graph atom (written order) -> picture atom: mt[k] is the graph atom matched to picture atom k
+    var toPic = {}; mt.forEach(function (g, k) { toPic[g] = k; });
+    var cIdx = []; T.forEach(function (t, i) { if (t === 'C' || t === 'C6H5') cIdx.push(i); });
+    var chunks = cIdx.map(function (ci, k) {
+      var from = k === 0 ? 0 : ci, to = k + 1 < cIdx.length ? cIdx[k + 1] : T.length;
+      var atomsHere = []; cg.atoms.forEach(function (a, gi) { if (a.t === ci && a.el === 'C') atomsHere.push(toPic[gi]); });
+      if (T[ci] === 'C6H5') { atomsHere = []; cg.atoms.forEach(function (a, gi) { if (a.t === ci) atomsHere.push(toPic[gi]); }); }
+      return { text: T.slice(from, to), atoms: atomsHere.filter(function (x) { return x != null; }) };
+    });
+    var nbLabel = function (e) {
+      var b = A[e.j];
+      if (b.el === 'C') return e.o === 2 ? '=C <i>(2 bonds)</i>' : e.o === 3 ? '≡C <i>(3 bonds)</i>' : 'C';
+      if (b.el === 'O') return e.o === 2 ? '=O <i>(2 bonds)</i>' : b.h ? 'OH' : 'O';
+      if (b.el === 'N') return e.o === 3 ? '≡N <i>(3 bonds)</i>' : b.h === 2 ? 'NH<sub>2</sub>' : b.h ? 'NH' : 'N';
+      return b.el;
+    };
+    for (var ci2 = 0; ci2 + 1 < chunks.length; ci2++) {   // a '(' at the end belongs to the next piece: CH + (CH3)2
+      var tx = chunks[ci2].text; while (tx.length > 1 && tx[tx.length - 1] === '(') chunks[ci2 + 1].text.unshift(tx.pop());
+    }
+    chunks.forEach(function (c) {
+      var k = c.atoms[0]; if (k == null) { c.why = ''; return; }
+      var a = A[k], bonds = a.nb.reduce(function (s2, e) { return s2 + e.o; }, 0), txt = c.text.join('').replace(/(\d+)/g, '<sub>$1</sub>');
+      if (c.text[0] === 'C6H5' || (c.text.join('').indexOf('C6H5') >= 0)) { c.why = 'The benzene ring with one H gone is written <b>C<sub>6</sub>H<sub>5</sub></b>.'; return; }
+      var many = c.atoms.length > 1;
+      c.why = (many ? c.atoms.length + ' carbons like this, each' : 'This C is') + ' joined to ' + a.nb.map(nbLabel).join(', ') + ' – that is <b>' + bonds + ' bond' + (bonds > 1 ? 's' : '') + '</b>, so it needs <b>' +
+        (4 - bonds ? (4 - bonds) + ' H' : 'no H') + '</b> (4 bonds in all) → <b>' + txt + '</b>';
+    });
+    return { chunks: chunks };
+  }
+
   var api = { ready: function () { return !!R; }, graphSmiles: graphSmiles, condensedGraph: condensedGraph, svgExpanded: svgExpanded, load: loadRDKit, setRDKit: setRDKit, info: info, canon: canon, mark: mark, isomerKind: isomerKind, svg: svg,
-    label: label, an: an, guide: guide, guideCheck: guideCheck, places: places, whereText: whereText, demo: demo, GUIDE_TYPES: GUIDE_TYPES, KIND_TIP: KIND_TIP, GROUP_TIP: GROUP_TIP, setBank: function (b) { Q = b; PATT = null; } };
+    label: label, an: an, guide: guide, guideCheck: guideCheck, condWalk: condWalk, places: places, whereText: whereText, demo: demo, GUIDE_TYPES: GUIDE_TYPES, KIND_TIP: KIND_TIP, GROUP_TIP: GROUP_TIP, setBank: function (b) { Q = b; PATT = null; } };
   root.OrgoDraw = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
 })(typeof window !== 'undefined' ? window : globalThis);
