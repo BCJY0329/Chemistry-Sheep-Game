@@ -1627,3 +1627,4 @@ body[data-screen="snap"] .home-fab, body[data-screen="draw"] .home-fab { display
 .guide-demo .sd-caps { height: 44px; }
 .guide-demo .sd-cap { font-size: 14px; line-height: 1.25; text-align: left; padding: 0 6px; }
 .guide-demo .sd-cap b { flex: none; }
+.link-btn.how-top { display: block; margin: 0 auto -4px; }

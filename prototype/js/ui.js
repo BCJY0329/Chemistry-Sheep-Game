@@ -714,15 +714,14 @@
     }
     if (snap.stage === 'mission') {
       var v = snap.verdict;
-      box.innerHTML = snapTabs() + '<div class="card snap-mission"><div class="eyebrow">Mission ' + (st.done + 1) + '</div><h2>Find: ' + it.item + '</h2>' +
+      box.innerHTML = snapTabs() + '<button class="link-btn how-top" id="snap-how">How Orgo-Snap! works</button>' + '<div class="card snap-mission"><div class="eyebrow">Mission ' + (st.done + 1) + '</div><h2>Find: ' + it.item + '</h2>' +
         (v && v.status === 'nomatch' ? '<div class="q-feedback snap-nomatch">' + (snap.photo ? '<img class="snap-photo small" src="' + snap.photo + '" alt="">' : '') +
           '<div>Hmm, that looks like <b>' + (v.seen || 'something else').replace(/</g, '') + '</b>, not ' + it.item.toLowerCase() + '. Try another photo, or skip to the next mission.</div></div>' : '') +
         '<p>Look in the ' + it.where + '. Snap it to discover the chemistry inside.</p>' +
         '<div class="snap-btns"><label class="btn">' + ico('camera') + ' Take photo<input type="file" accept="image/*" capture="environment" class="snap-file"></label>' +
         '<label class="btn alt">' + ico('upload') + ' Upload image<input type="file" accept="image/*" class="snap-file"></label></div>' +
         '<button class="btn small alt" id="snap-skip">Next mission</button>' +
-        '<p class="small-note">A small copy of your photo is sent to Google\'s Gemini AI only to check the item. Orgo-Go does not save your photos.</p></div>' +
-        '<button class="link-btn" id="snap-how">How Orgo-Snap! works</button>';
+        '<p class="small-note">A small copy of your photo is sent to Google\'s Gemini AI only to check the item. Orgo-Go does not save your photos.</p></div>';
       box.querySelectorAll('.snap-file').forEach(function (inp) {
         inp.addEventListener('change', function () {
           var f = inp.files && inp.files[0]; if (!f) return;
@@ -1385,7 +1384,7 @@
       clearInterval(draw.tick); draw.tick = setInterval(function () { if (draw.stage !== 'checking' || !document.body.contains(tk)) { clearInterval(draw.tick); return; } tk.textContent = 'Reading your drawing… ' + Math.floor((Date.now() - t0) / 1000) + ' s'; }, 500);
       return;
     }
-    var html = tog + '<div class="card draw-q">' + head + '</div>';
+    var html = tog + '<button class="link-btn how-top" id="draw-how">How Draw It! works</button>' + '<div class="card draw-q">' + head + '</div>';
     var r = draw.res;
     if (draw.stage === 'board') {
       box.innerHTML = html + wbHtml();
@@ -1463,11 +1462,9 @@
         '<label class="btn alt">' + ico('upload') + ' Upload screenshot<input type="file" accept="image/*" class="snap-file"></label></div>' +
         '<div class="draw-row">' + (draw.shown ? '' : '<button class="btn small alt" id="draw-show">Show answer</button>') + '<button class="btn small alt" id="draw-skip">Next question</button></div>' +
         '<p class="draw-wait">' + ico('clock') + '<span><b>Reading your drawing takes about 5–10 seconds.</b> You then check what we read before it is marked – if we misread it, tap “That\'s not what I drew”.</span></p>' +
-        '<p class="small-note">Your picture is sent to Google\'s Gemini AI only to read your drawing. Orgo-Go does not save your pictures.</p></div>' +
-        '<button class="link-btn" id="draw-how">How Draw It! works</button>';
+        '<p class="small-note">Your picture is sent to Google\'s Gemini AI only to read your drawing. Orgo-Go does not save your pictures.</p></div>';
     }
     box.innerHTML = html;
-    if ($('#draw-how')) $('#draw-how').addEventListener('click', function () { drawIntro(function () {}); });
     box.querySelectorAll('.snap-file').forEach(function (inp) { inp.addEventListener('change', function () { var f = inp.files && inp.files[0]; if (f) { draw.src = 'photo'; drawCheck(f); } }); });
     drawButtons(box);
   }
@@ -1597,6 +1594,7 @@
     });
   }
   function openDraw() {
+    if (!openDraw.how) { openDraw.how = true; $('#draw-body').addEventListener('click', function (e) { if (e.target.closest && e.target.closest('#draw-how')) { sfx.pick(); drawIntro(function () {}); } }); }
     if (!DQ.length) $('#draw-body').innerHTML = '<div class="card snap-mission snap-checking"><div class="spinner" aria-hidden="true"></div><p>Loading questions…</p></div>';
     DW.load().catch(function () {});   // start loading the marker (RDKit) while the player draws
     loadDrawBank().then(function () {
