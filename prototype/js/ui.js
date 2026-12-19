@@ -1477,11 +1477,11 @@
     if ((b = $('#draw-modes'))) b.addEventListener('click', function (e) {
       var t = e.target.closest('[data-dmode]'); if (!t) return;
       var g = t.getAttribute('data-dmode') === 'guided'; if (g === drawGuided()) return;
-      drawStore().guided = g; draw.borrowed = false; save(); sfx.pick();
+      drawStore().guided = g; draw.borrowed = false; save(); sfx.pick(); if (g && !drawStore().gIntro) { drawStore().gIntro = true; save(); drawIntro(function () {}, true); }
       drawNext(); drawTop();
     });
     if ((b = $('#draw-guide'))) b.addEventListener('click', function () {   // Normal → Guided for this question only
-      sfx.pick(); drawStore().guided = true; draw.borrowed = true; draw.paid = false;
+      sfx.pick(); drawStore().guided = true; draw.borrowed = true; draw.paid = false; if (!drawStore().gIntro) { drawStore().gIntro = true; save(); setTimeout(function () { drawIntro(function () {}, true); }, 50); }
       draw.step = 0; draw.gres = null; draw.res = null; draw.afterDemo = false; draw.stage = 'question'; WB.strokes = [];
       save(); renderDraw(); drawTop();
       var gs = $('.g-steps'); if (gs) gs.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -1557,7 +1557,7 @@
       renderDraw();
     }
   }
-  function drawIntro(then) {   // PROTOTYPE: short looping demo (propan-2-ol) so first-time players see what Draw It! does
+  function drawIntro(then, guided) {   // PROTOTYPE: short looping demos (propan-2-ol): Normal and Guided (step by step)
     var q = DQ.filter(function (x) { return x.id === 'd140'; })[0];
     var pic = q ? q.askel.replace(/width='260px' height='150px' viewBox='0 0 260 150'/, "viewBox='86 36 88 76'") : '';
     var demo = '<div class="snap-demo draw-demo" role="img" aria-label="Demo: the question asks for propan-2-ol, you draw it on the board, the game shows how it read your drawing and you tap Yes, then it is marked correct for +' + DRAW_COINS + ' coins.">' +
@@ -1570,9 +1570,31 @@
       '</div>' +
       '<div class="sd-caps">' + ['Read the question', 'Draw it on the board', 'Check how it was read', 'Get it marked'].map(function (c, i) { return '<span class="sd-cap sd-c' + (i + 1) + '"><b>' + (i + 1) + '</b>' + c + '</span>'; }).join('') + '</div>' +
       '<div class="sd-dots"><i class="d1"></i><i class="d2"></i><i class="d3"></i><i class="d4"></i></div></div>';
-    openModal('<h2>How Draw It! works</h2>' + demo +
-      '<p class="small-note">You can also draw on paper and take a photo. Stuck? Switch to Guided and it shows you step by step.</p>', [{ label: 'Start drawing', onClick: then }]);
+    var chain = '<path d="M48 112 Q74 96 100 84 Q126 98 152 112"/>', ohb = '<path d="M100 84 Q101 66 100 50"/>';
+    var board = function (cls, inner) { return '<svg viewBox="0 0 200 140" class="dd-ink ' + cls + '" aria-hidden="true">' + inner + '</svg>'; };
+    var gdemo = '<div class="snap-demo guide-demo" role="img" aria-label="Guided demo: open step 1, Carbon skeleton, and tap Show me this step. The demo draws the 3-carbon chain and disappears. You draw it yourself and check the step. Step 2, Functional group: add the OH on carbon 2 and check it. Both steps done.">' +
+      '<div class="sd-screen">' +
+        '<div class="sd-s g-1"><div class="gd-step"><i>1</i><b>Carbon skeleton</b></div><small>propan-2-ol: <b>prop-</b> = 3 carbons in a chain</small><span class="gd-btn gd-show">▶ Show me this step</span></div>' +
+        '<div class="sd-s g-2 dd-board gd-watch"><span class="gd-tag">Watch: Carbon skeleton</span>' + board('gd-demo', chain) + '</div>' +
+        '<div class="sd-s g-3 dd-board"><span class="gd-tag mine">Your turn! Step 1</span>' + board('gd-mine', chain) + '<span class="dd-pen gd-pen1">' + ico('pencil') + '</span><span class="dd-mark gd-c1">' + ico('check') + ' Check step 1</span><span class="gd-ok gd-ok1">✓</span></div>' +
+        '<div class="sd-s g-4 dd-board"><span class="gd-tag mine">Step 2 · add the –OH on carbon 2</span>' + board('gd-fg', chain + ohb + '<text class="gd-oh" x="100" y="40" text-anchor="middle">OH</text>') + '<span class="dd-pen gd-pen2">' + ico('pencil') + '</span><span class="dd-mark gd-c2">' + ico('check') + ' Check step 2</span><span class="gd-ok gd-ok2">✓</span></div>' +
+        '<div class="sd-s g-5"><div class="gd-step done"><i>✓</i><b>Carbon skeleton</b></div><div class="gd-step done"><i>✓</i><b>Functional group</b></div><b class="gd-fin">All steps done!</b></div>' +
+      '</div>' +
+      '<div class="sd-caps">' + ['Open a step', 'Watch the demo', 'Draw it yourself', 'Do the next step', 'Done!'].map(function (c, i) { return '<span class="sd-cap g-c' + (i + 1) + '"><b>' + (i + 1) + '</b>' + c + '</span>'; }).join('') + '</div>' +
+      '<div class="sd-dots"><i class="g-d1"></i><i class="g-d2"></i><i class="g-d3"></i><i class="g-d4"></i><i class="g-d5"></i></div></div>';
+    openModal('<h2>How Draw It! works</h2>' +
+      '<div class="seg dd-seg" role="tablist"><button role="tab" data-m="n"' + (guided ? '' : ' class="on" aria-selected="true"') + '>Normal</button><button role="tab" data-m="g"' + (guided ? ' class="on" aria-selected="true"' : '') + '>Guided</button></div>' +
+      '<div class="dd-pane" data-m="n"' + (guided ? ' hidden' : '') + '>' + demo + '<p class="small-note">You can also draw on paper and take a photo. Stuck? Switch to Guided and it shows you step by step.</p></div>' +
+      '<div class="dd-pane" data-m="g"' + (guided ? '' : ' hidden') + '>' + gdemo + '<p class="small-note">Guided breaks each question into steps. Watch the demo, then draw that step yourself – the demo disappears so you do the thinking. Practice only – no coins.</p></div>',
+      [{ label: 'Start drawing', onClick: then }]);
     $('#modal').classList.add('wide');
+    $('#modal').querySelectorAll('.dd-seg button').forEach(function (bt) {
+      bt.addEventListener('click', function () {
+        var m = bt.getAttribute('data-m');
+        $('#modal').querySelectorAll('.dd-seg button').forEach(function (x) { var on = x === bt; x.classList.toggle('on', on); x.setAttribute('aria-selected', on ? 'true' : 'false'); });
+        $('#modal').querySelectorAll('.dd-pane').forEach(function (pn) { pn.hidden = pn.getAttribute('data-m') !== m; if (!pn.hidden) pn.getAnimations({ subtree: true }).forEach(function (an) { an.currentTime = 0; }); });
+      });
+    });
   }
   function openDraw() {
     if (!DQ.length) $('#draw-body').innerHTML = '<div class="card snap-mission snap-checking"><div class="spinner" aria-hidden="true"></div><p>Loading questions…</p></div>';

@@ -1577,3 +1577,50 @@ body[data-screen="snap"] .home-fab, body[data-screen="draw"] .home-fab { display
 .draw-demo .sd-4 .sd-pts { animation-name: ddpts; }
 @keyframes ddpts { 0%, 80% { opacity: 0; transform: translateY(10px); } 85%, 100% { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .dd-ink path { stroke-dashoffset: 0 !important; } .dd-oh { opacity: 1; } .draw-demo .sd-3, .draw-demo .sd-c3 { opacity: 1; } }
+/* PROTOTYPE: Draw It! Guided demo – 5 scenes, 9 s loop */
+.dd-seg { margin: 4px 0 8px; }
+.guide-demo { --sd: 9s; }
+.g-1 { animation: g1 var(--sd) infinite; } .g-2 { animation: g2 var(--sd) infinite; } .g-3 { animation: g3 var(--sd) infinite; } .g-4 { animation: g4 var(--sd) infinite; } .g-5 { animation: g5 var(--sd) infinite; }
+.g-c1 { animation: g1 var(--sd) infinite; } .g-c2 { animation: g2 var(--sd) infinite; } .g-c3 { animation: g3 var(--sd) infinite; } .g-c4 { animation: g4 var(--sd) infinite; } .g-c5 { animation: g5 var(--sd) infinite; }
+@keyframes g1 { 0% { opacity: 0; transform: translateY(12px); } 3%, 17% { opacity: 1; transform: none; } 20%, 100% { opacity: 0; } }
+@keyframes g2 { 0%, 18% { opacity: 0; } 21%, 37% { opacity: 1; } 40%, 100% { opacity: 0; } }
+@keyframes g3 { 0%, 38% { opacity: 0; } 41%, 57% { opacity: 1; } 60%, 100% { opacity: 0; } }
+@keyframes g4 { 0%, 58% { opacity: 0; } 61%, 77% { opacity: 1; } 80%, 100% { opacity: 0; } }
+@keyframes g5 { 0%, 78% { opacity: 0; transform: scale(.9); } 82%, 97% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+.sd-dots .g-d1 { animation: gdd1 var(--sd) infinite; } .sd-dots .g-d2 { animation: gdd2 var(--sd) infinite; } .sd-dots .g-d3 { animation: gdd3 var(--sd) infinite; } .sd-dots .g-d4 { animation: gdd4 var(--sd) infinite; } .sd-dots .g-d5 { animation: gdd5 var(--sd) infinite; }
+@keyframes gdd1 { 0%, 19.9% { background: var(--forest); width: 18px; } 20%, 100% { background: var(--sage); width: 7px; } }
+@keyframes gdd2 { 0%, 19.9% { background: var(--sage); width: 7px; } 20%, 39.9% { background: var(--forest); width: 18px; } 40%, 100% { background: var(--sage); width: 7px; } }
+@keyframes gdd3 { 0%, 39.9% { background: var(--sage); width: 7px; } 40%, 59.9% { background: var(--forest); width: 18px; } 60%, 100% { background: var(--sage); width: 7px; } }
+@keyframes gdd4 { 0%, 59.9% { background: var(--sage); width: 7px; } 60%, 79.9% { background: var(--forest); width: 18px; } 80%, 100% { background: var(--sage); width: 7px; } }
+@keyframes gdd5 { 0%, 79.9% { background: var(--sage); width: 7px; } 80%, 100% { background: var(--forest); width: 18px; } }
+.gd-step { display: flex; align-items: center; gap: 10px; border: 2.5px solid var(--forest); border-radius: 14px; padding: 8px 14px; background: #fff; min-width: 200px; }
+.gd-step i { font-style: normal; width: 26px; height: 26px; border-radius: 50%; background: var(--forest); color: var(--on-dark); display: grid; place-items: center; font-weight: 900; font-size: 13px; }
+.gd-step b { font-size: 16px !important; }
+.gd-step.done { border-color: var(--sage-dk); background: var(--mint); padding: 6px 14px; }
+.gd-step.done i { background: var(--sage-dk); }
+.g-5 { gap: 8px; } .gd-fin { margin-top: 4px; }
+.gd-btn { margin-top: 6px; background: var(--mint); color: var(--forest); border-radius: 10px; padding: 7px 14px; font-weight: 900; font-size: 13.5px; box-shadow: 0 3px 0 var(--sage-dk); animation: gdshow var(--sd) infinite; }
+@keyframes gdshow { 0%, 12% { transform: none; } 14% { transform: translateY(3px); box-shadow: none; } 16%, 100% { transform: none; } }
+.gd-tag { position: absolute; top: 8px; left: 10px; right: 10px; text-align: left; font: 700 10px var(--mono-font); letter-spacing: .08em; text-transform: uppercase; color: var(--gold-tx); }
+.gd-tag.mine { color: var(--forest); }
+.gd-watch .dd-ink path { stroke: var(--gold); }
+.gd-demo path { animation: gdp var(--sd) infinite; }
+@keyframes gdp { 0%, 22% { stroke-dashoffset: 160; opacity: 1; } 30%, 34% { stroke-dashoffset: 0; opacity: 1; } 38%, 100% { stroke-dashoffset: 0; opacity: 0; } }
+.gd-mine path { animation: gmp var(--sd) infinite; }
+@keyframes gmp { 0%, 43% { stroke-dashoffset: 160; } 50%, 100% { stroke-dashoffset: 0; } }
+.gd-fg path:first-child { stroke-dashoffset: 0; }
+.gd-fg path:nth-child(2) { stroke-dasharray: 40; stroke-dashoffset: 40; animation: gfp var(--sd) infinite; }
+@keyframes gfp { 0%, 63% { stroke-dashoffset: 40; } 67%, 100% { stroke-dashoffset: 0; } }
+.gd-oh { font: 900 20px var(--ui-font); fill: var(--ink); opacity: 0; animation: goh var(--sd) infinite; }
+@keyframes goh { 0%, 67% { opacity: 0; } 69%, 100% { opacity: 1; } }
+.gd-pen1 { animation: gpen1 var(--sd) infinite; } .gd-pen2 { animation: gpen2 var(--sd) infinite; }
+@keyframes gpen1 { 0%, 43% { transform: translate(-61px, 24px); opacity: 1; } 46.5% { transform: translate(-4px, -7px); opacity: 1; } 50% { transform: translate(53px, 24px); opacity: 1; } 53%, 100% { transform: translate(80px, 40px); opacity: 0; } }
+@keyframes gpen2 { 0%, 63% { transform: translate(-4px, -7px); opacity: 1; } 67% { transform: translate(-4px, -44px); opacity: 1; } 69% { transform: translate(10px, -50px); opacity: 1; } 72%, 100% { transform: translate(60px, 30px); opacity: 0; } }
+.gd-c1 { animation: gc1 var(--sd) infinite; } .gd-c2 { animation: gc2 var(--sd) infinite; }
+@keyframes gc1 { 0%, 52% { transform: none; } 53.5% { transform: translateY(3px); box-shadow: none; } 55%, 100% { transform: none; } }
+@keyframes gc2 { 0%, 72% { transform: none; } 73.5% { transform: translateY(3px); box-shadow: none; } 75%, 100% { transform: none; } }
+.gd-ok { position: absolute; top: 28px; right: 14px; width: 34px; height: 34px; border-radius: 50%; background: var(--forest); color: var(--on-dark); display: grid; place-items: center; font-weight: 900; font-size: 18px; opacity: 0; }
+.gd-ok1 { animation: gok1 var(--sd) infinite; } .gd-ok2 { animation: gok2 var(--sd) infinite; }
+@keyframes gok1 { 0%, 54% { opacity: 0; transform: scale(.3); } 56% { opacity: 1; transform: scale(1.15); } 57.5%, 100% { opacity: 1; transform: none; } }
+@keyframes gok2 { 0%, 74% { opacity: 0; transform: scale(.3); } 76% { opacity: 1; transform: scale(1.15); } 77.5%, 100% { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .guide-demo .g-5, .guide-demo .g-c5 { opacity: 1; } }
