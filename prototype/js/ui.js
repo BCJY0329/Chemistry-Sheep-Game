@@ -595,24 +595,9 @@
     lab: '<svg viewBox="0 0 120 90"><rect x="8" y="56" width="104" height="10" rx="3" fill="#1F4035"/><rect x="14" y="66" width="40" height="20" fill="#FBFAEF" stroke="#1F4035" stroke-width="3"/><rect x="66" y="66" width="40" height="20" fill="#FBFAEF" stroke="#1F4035" stroke-width="3"/>' +
       '<path d="M26 56V36h10v20M22 36h18" fill="#B7D0B2" stroke="#1F4035" stroke-width="3"/><path d="M62 24h12v10l12 22H50l12-22z" fill="#DCD1E8" stroke="#1F4035" stroke-width="3" stroke-linejoin="round"/><rect x="90" y="30" width="12" height="26" rx="3" fill="#EAC8B8" stroke="#1F4035" stroke-width="3"/></svg>'
   };
-  function homeLayout(d) {   // PROTOTYPE: Lab ID on top, then a carousel of the original home cards (Orgo-Snap!, Draw It!, Today's Experiment, My Lab), then Play
-    var stack = $('#home-stack'), feat = $('#home-feature');
-    $('#layout-pick').classList.add('hidden');
-    stack.classList.remove('lay-carousel', 'lay-tiles', 'lay-current');
-    var row = $('#hc-row');
-    if (!row) {
-      feat.innerHTML = '<div class="hc-orig" id="hc-row"></div><div class="hc-dots" id="hc-dots"></div>';
-      row = $('#hc-row');
-      var lab = document.createElement('div'); lab.className = 'card snapcard labcard'; lab.id = 'labcard';
-      [$('#snapcard'), $('#drawcard'), $('#daily'), lab].forEach(function (c) { row.appendChild(c); });
-      row.addEventListener('scroll', function () { var n = row.children.length, i = Math.round(row.scrollLeft / (row.scrollWidth - row.clientWidth || 1) * (n - 1)); $('#hc-dots').querySelectorAll('i').forEach(function (x, k) { x.classList.toggle('on', k === i); }); }, { passive: true });
-    }
-    $('#labcard').innerHTML = '<div class="in"><div class="snap-ico">' + ico('shop') + '</div><div><div class="eyebrow">My Lab</div><h3>Renovate &amp; decorate</h3>' +
-      '<p>' + coinsNow() + ' coins to spend</p></div><button class="go" id="btn-lab">Open</button></div>';
-    $('#btn-lab').addEventListener('click', function () { show('lab'); });
-    $('#hc-dots').innerHTML = [0, 1, 2, 3].map(function (i) { return '<i class="' + (i ? '' : 'on') + '"></i>'; }).join('');
-    ['labid', 'home-feature', 'sec-play', 'sec-collection', 'sec-today', 'sec-more', 'layout-pick'].forEach(function (id) { stack.appendChild($('#' + id)); });
-    $('#sec-today').classList.add('hidden'); $('#sec-more').classList.add('hidden');
+  function homeLayout(d) {   // Original home layout (same as the live game): Lab ID, Today, Play, More ways to learn, Collection
+    $('#layout-pick').classList.add('hidden'); $('#home-feature').classList.add('hidden');
+    $('#sec-today').classList.remove('hidden'); $('#sec-more').classList.remove('hidden');
   }
   function renderModeSeg() {
     var s = load(), sel = isUnlocked(s.lastMode) ? s.lastMode : 'beginner';
