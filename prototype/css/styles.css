@@ -1624,3 +1624,6 @@ body[data-screen="snap"] .home-fab, body[data-screen="draw"] .home-fab { display
 @keyframes gok1 { 0%, 54% { opacity: 0; transform: scale(.3); } 56% { opacity: 1; transform: scale(1.15); } 57.5%, 100% { opacity: 1; transform: none; } }
 @keyframes gok2 { 0%, 74% { opacity: 0; transform: scale(.3); } 76% { opacity: 1; transform: scale(1.15); } 77.5%, 100% { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) { .guide-demo .g-5, .guide-demo .g-c5 { opacity: 1; } }
+.guide-demo .sd-caps { height: 44px; }
+.guide-demo .sd-cap { font-size: 14px; line-height: 1.25; text-align: left; padding: 0 6px; }
+.guide-demo .sd-cap b { flex: none; }
