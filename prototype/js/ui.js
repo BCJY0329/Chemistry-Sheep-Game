@@ -1563,21 +1563,21 @@
     var demo = '<div class="snap-demo draw-demo" role="img" aria-label="Demo: the question asks for propan-2-ol, you draw it on the board, the game shows how it read your drawing and you tap Yes, then it is marked correct for +' + DRAW_COINS + ' coins.">' +
       '<div class="sd-screen">' +
         '<div class="sd-s sd-1"><div class="eyebrow">Name → structure</div><small>Draw the structure of</small><b class="dd-name">propan-2-ol</b></div>' +
-        '<div class="sd-s sd-2 dd-board"><svg viewBox="0 0 200 140" class="dd-ink" aria-hidden="true"><path class="dd-p1" d="M48 112 Q74 96 100 84 Q126 98 152 112"/><path class="dd-p2" d="M100 84 Q101 66 100 50"/>' +
-          '<text class="dd-oh" x="100" y="40" text-anchor="middle">OH</text></svg><span class="dd-pen">' + ico('pencil') + '</span><span class="dd-mark">' + ico('check') + ' Check</span></div>' +
+        '<div class="sd-s sd-2 dd-board"><svg viewBox="0 0 200 140" class="dd-ink" aria-hidden="true"><path class="dd-p1" d="M48 112 Q74 96 100 84 Q126 98 152 112"/><path class="dd-p2" d="M100 84 Q101 68 100 52"/>' +
+          '<text class="dd-oh" y="44" text-anchor="middle"><tspan x="100">O</tspan><tspan x="115">H</tspan></text></svg><span class="dd-pen">' + ico('pencil') + '</span><span class="dd-mark">' + ico('check') + ' Check</span></div>' +
         '<div class="sd-s sd-3"><div class="eyebrow">Is this what you drew?</div><div class="dd-mol">' + pic + '</div><span class="dd-yes">Yes, mark it</span></div>' +
         '<div class="sd-s sd-4"><span class="dd-tick">' + ico('check') + '</span><b>Correct!</b><span class="sd-pts">+' + DRAW_COINS + ' coins</span></div>' +
       '</div>' +
       '<div class="sd-caps">' + ['Read the question', 'Draw it on the board', 'Check how it was read', 'Get it marked'].map(function (c, i) { return '<span class="sd-cap sd-c' + (i + 1) + '"><b>' + (i + 1) + '</b>' + c + '</span>'; }).join('') + '</div>' +
       '<div class="sd-dots"><i class="d1"></i><i class="d2"></i><i class="d3"></i><i class="d4"></i></div></div>';
-    var chain = '<path d="M48 112 Q74 96 100 84 Q126 98 152 112"/>', ohb = '<path d="M100 84 Q101 66 100 50"/>';
+    var chain = '<path d="M48 112 Q74 96 100 84 Q126 98 152 112"/>', ohb = '<path d="M100 84 Q101 68 100 52"/>';
     var board = function (cls, inner) { return '<svg viewBox="0 0 200 140" class="dd-ink ' + cls + '" aria-hidden="true">' + inner + '</svg>'; };
     var gdemo = '<div class="snap-demo guide-demo" role="img" aria-label="Guided demo: open step 1, Carbon skeleton, and tap Show me this step. The demo draws the 3-carbon chain and disappears. You draw it yourself and check the step. Step 2, Functional group: add the OH on carbon 2 and check it. Both steps done.">' +
       '<div class="sd-screen">' +
         '<div class="sd-s g-1"><div class="gd-step"><i>1</i><b>Carbon skeleton</b></div><small>propan-2-ol: <b>prop-</b> = 3 carbons in a chain</small><span class="gd-btn gd-show">▶ Show me this step</span></div>' +
         '<div class="sd-s g-2 dd-board gd-watch"><span class="gd-tag">Watch: how to draw the carbon skeleton</span>' + board('gd-demo', chain) + '</div>' +
         '<div class="sd-s g-3 dd-board"><span class="gd-tag mine">Step 1 · draw the carbon skeleton</span>' + board('gd-mine', chain) + '<span class="dd-pen gd-pen1">' + ico('pencil') + '</span><span class="dd-mark gd-c1">' + ico('check') + ' Check step 1</span><span class="gd-ok gd-ok1">✓</span></div>' +
-        '<div class="sd-s g-4 dd-board"><span class="gd-tag mine">Step 2 · draw the functional group on it</span>' + board('gd-fg', chain + ohb + '<text class="gd-oh" x="100" y="40" text-anchor="middle">OH</text>') + '<span class="dd-pen gd-pen2">' + ico('pencil') + '</span><span class="dd-mark gd-c2">' + ico('check') + ' Check step 2</span><span class="gd-ok gd-ok2">✓</span></div>' +
+        '<div class="sd-s g-4 dd-board"><span class="gd-tag mine">Step 2 · draw the functional group on it</span>' + board('gd-fg', chain + ohb + '<text class="gd-oh" y="44" text-anchor="middle"><tspan x="100">O</tspan><tspan x="115">H</tspan></text>') + '<span class="dd-pen gd-pen2">' + ico('pencil') + '</span><span class="dd-mark gd-c2">' + ico('check') + ' Check step 2</span><span class="gd-ok gd-ok2">✓</span></div>' +
         '<div class="sd-s g-5"><div class="gd-step done"><i>✓</i><b>Carbon skeleton</b></div><div class="gd-step done"><i>✓</i><b>Functional group</b></div><b class="gd-fin">All steps done!</b></div>' +
       '</div>' +
       '<div class="sd-caps">' + ['Step 1: tap “Show me this step”', 'Watch how to draw the carbon skeleton', 'Step 1: draw the carbon skeleton yourself', 'Step 2: draw the functional group on it', 'Done – both steps are right!'].map(function (c, i) { return '<span class="sd-cap g-c' + (i + 1) + '"><b>' + (i + 1) + '</b>' + c + '</span>'; }).join('') + '</div>' +
