@@ -1504,7 +1504,7 @@ body[data-screen="snap"] .home-fab, body[data-screen="draw"] .home-fab { display
 .tug-nums small { font-size: 10px; font-weight: 700; opacity: .75; margin-left: 2px; }
 .tug-nums .me { color: #8fb8ff; } .tug-nums .op { color: #ff9a8d; }
 /* PROTOTYPE: Orgo-Snap! intro demo – 4 scenes, 7.2 s loop */
-.snap-demo { --sd: 7.2s; margin: 6px auto 4px; width: 100%; max-width: 300px; }
+.snap-demo { --sd: 11s; margin: 6px auto 4px; width: 100%; max-width: 300px; }
 .sd-screen { position: relative; height: 200px; border-radius: 22px; background: var(--cream); border: 3px solid var(--forest); box-shadow: 0 5px 0 var(--forest-dk); overflow: hidden; }
 .sd-s { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; opacity: 0; text-align: center; padding: 10px; }
 .sd-s b { font-size: 18px; font-weight: 900; color: var(--ink); }
@@ -1579,7 +1579,7 @@ body[data-screen="snap"] .home-fab, body[data-screen="draw"] .home-fab { display
 @media (prefers-reduced-motion: reduce) { .dd-ink path { stroke-dashoffset: 0 !important; } .dd-oh { opacity: 1; } .draw-demo .sd-3, .draw-demo .sd-c3 { opacity: 1; } }
 /* PROTOTYPE: Draw It! Guided demo – 5 scenes, 9 s loop */
 .dd-seg { margin: 4px 0 8px; }
-.guide-demo { --sd: 9s; }
+.guide-demo { --sd: 14s; }
 .g-1 { animation: g1 var(--sd) infinite; } .g-2 { animation: g2 var(--sd) infinite; } .g-3 { animation: g3 var(--sd) infinite; } .g-4 { animation: g4 var(--sd) infinite; } .g-5 { animation: g5 var(--sd) infinite; }
 .g-c1 { animation: g1 var(--sd) infinite; } .g-c2 { animation: g2 var(--sd) infinite; } .g-c3 { animation: g3 var(--sd) infinite; } .g-c4 { animation: g4 var(--sd) infinite; } .g-c5 { animation: g5 var(--sd) infinite; }
 @keyframes g1 { 0% { opacity: 0; transform: translateY(12px); } 3%, 17% { opacity: 1; transform: none; } 20%, 100% { opacity: 0; } }
