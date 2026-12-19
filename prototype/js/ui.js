@@ -1463,9 +1463,11 @@
         '<label class="btn alt">' + ico('upload') + ' Upload screenshot<input type="file" accept="image/*" class="snap-file"></label></div>' +
         '<div class="draw-row">' + (draw.shown ? '' : '<button class="btn small alt" id="draw-show">Show answer</button>') + '<button class="btn small alt" id="draw-skip">Next question</button></div>' +
         '<p class="draw-wait">' + ico('clock') + '<span><b>Reading your drawing takes about 5–10 seconds.</b> You then check what we read before it is marked – if we misread it, tap “That\'s not what I drew”.</span></p>' +
-        '<p class="small-note">Your picture is sent to Google\'s Gemini AI only to read your drawing. Orgo-Go does not save your pictures.</p></div>';
+        '<p class="small-note">Your picture is sent to Google\'s Gemini AI only to read your drawing. Orgo-Go does not save your pictures.</p></div>' +
+        '<button class="link-btn" id="draw-how">How Draw It! works</button>';
     }
     box.innerHTML = html;
+    if ($('#draw-how')) $('#draw-how').addEventListener('click', function () { drawIntro(function () {}); });
     box.querySelectorAll('.snap-file').forEach(function (inp) { inp.addEventListener('change', function () { var f = inp.files && inp.files[0]; if (f) { draw.src = 'photo'; drawCheck(f); } }); });
     drawButtons(box);
   }
@@ -1555,12 +1557,30 @@
       renderDraw();
     }
   }
+  function drawIntro(then) {   // PROTOTYPE: short looping demo (propan-2-ol) so first-time players see what Draw It! does
+    var q = DQ.filter(function (x) { return x.id === 'd140'; })[0];
+    var pic = q ? q.askel.replace(/width='260px' height='150px' viewBox='0 0 260 150'/, "viewBox='86 36 88 76'") : '';
+    var demo = '<div class="snap-demo draw-demo" role="img" aria-label="Demo: the question asks for propan-2-ol, you draw it on the board, the game shows how it read your drawing and you tap Yes, then it is marked correct for +' + DRAW_COINS + ' coins.">' +
+      '<div class="sd-screen">' +
+        '<div class="sd-s sd-1"><div class="eyebrow">Name → structure</div><small>Draw the structure of</small><b class="dd-name">propan-2-ol</b></div>' +
+        '<div class="sd-s sd-2 dd-board"><svg viewBox="0 0 200 140" class="dd-ink" aria-hidden="true"><path class="dd-p1" d="M48 112 Q74 96 100 84 Q126 98 152 112"/><path class="dd-p2" d="M100 84 Q101 66 100 50"/>' +
+          '<text class="dd-oh" x="100" y="40" text-anchor="middle">OH</text></svg><span class="dd-pen">' + ico('pencil') + '</span><span class="dd-mark">' + ico('check') + ' Check</span></div>' +
+        '<div class="sd-s sd-3"><div class="eyebrow">Is this what you drew?</div><div class="dd-mol">' + pic + '</div><span class="dd-yes">Yes, mark it</span></div>' +
+        '<div class="sd-s sd-4"><span class="dd-tick">' + ico('check') + '</span><b>Correct!</b><span class="sd-pts">+' + DRAW_COINS + ' coins</span></div>' +
+      '</div>' +
+      '<div class="sd-caps">' + ['Read the question', 'Draw it on the board', 'Check how it was read', 'Get it marked'].map(function (c, i) { return '<span class="sd-cap sd-c' + (i + 1) + '"><b>' + (i + 1) + '</b>' + c + '</span>'; }).join('') + '</div>' +
+      '<div class="sd-dots"><i class="d1"></i><i class="d2"></i><i class="d3"></i><i class="d4"></i></div></div>';
+    openModal('<h2>How Draw It! works</h2>' + demo +
+      '<p class="small-note">You can also draw on paper and take a photo. Stuck? Switch to Guided and it shows you step by step.</p>', [{ label: 'Start drawing', onClick: then }]);
+    $('#modal').classList.add('wide');
+  }
   function openDraw() {
     if (!DQ.length) $('#draw-body').innerHTML = '<div class="card snap-mission snap-checking"><div class="spinner" aria-hidden="true"></div><p>Loading questions…</p></div>';
     DW.load().catch(function () {});   // start loading the marker (RDKit) while the player draws
     loadDrawBank().then(function () {
       if (current !== 'draw') return;
       if (!draw.q) drawNext(); else renderDraw();
+      var dst = drawStore(); if (!dst.intro) { dst.intro = true; save(); drawIntro(function () {}); }
     }, function () { $('#draw-body').innerHTML = '<div class="card snap-mission"><h2>Could not load Draw It!</h2><p>Check your internet, then open it again.</p><div class="btns"><button class="btn" id="draw-reload">Try again</button></div></div>';
       $('#draw-reload').addEventListener('click', openDraw); });
     if (window.OrgoVision && OrgoVision.warm) OrgoVision.warm();   // and get the AI connection ready, so the first marking is quicker

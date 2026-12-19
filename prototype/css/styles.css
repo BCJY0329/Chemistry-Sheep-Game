@@ -1551,3 +1551,29 @@ body[data-screen="snap"] .home-fab, body[data-screen="draw"] .home-fab { display
   .snap-demo *, .snap-demo { animation: none !important; }
   .sd-s, .sd-cap { opacity: 0; } .sd-3, .sd-c3 { opacity: 1; }
 }
+/* PROTOTYPE: Draw It! intro demo (uses the Orgo-Snap! demo timing) */
+.dd-name { font-size: 24px !important; }
+.dd-board { background-color: #fff; background-image: linear-gradient(var(--line) 1px, transparent 1px), linear-gradient(90deg, var(--line) 1px, transparent 1px); background-size: 20px 20px; background-position: center; }
+.dd-ink { width: 220px; height: 154px; }
+.dd-ink path { fill: none; stroke: var(--ink); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 160; stroke-dashoffset: 160; }
+.dd-p1 { animation: ddp1 var(--sd) infinite; } .dd-p2 { stroke-dasharray: 40 !important; stroke-dashoffset: 40; animation: ddp2 var(--sd) infinite; }
+@keyframes ddp1 { 0%, 26% { stroke-dashoffset: 160; } 36%, 100% { stroke-dashoffset: 0; } }
+@keyframes ddp2 { 0%, 36% { stroke-dashoffset: 40; } 40%, 100% { stroke-dashoffset: 0; } }
+.dd-oh { font: 900 20px var(--ui-font); fill: var(--ink); opacity: 0; animation: ddoh var(--sd) infinite; }
+@keyframes ddoh { 0%, 40% { opacity: 0; } 42%, 100% { opacity: 1; } }
+.dd-pen { position: absolute; left: 50%; top: 50%; margin: 0; pointer-events: none; width: 28px; height: 28px; color: var(--forest); animation: ddpen var(--sd) infinite; }
+.dd-pen .ico { display: block; width: 26px; height: 26px; }
+@keyframes ddpen { 0%, 26% { transform: translate(-61px, 24px); opacity: 1; } 31% { transform: translate(-4px, -7px); opacity: 1; } 36% { transform: translate(53px, 24px); opacity: 1; } 37% { transform: translate(-4px, -7px); opacity: 1; } 40% { transform: translate(-4px, -44px); opacity: 1; } 44%, 100% { transform: translate(40px, 10px); opacity: 0; } }
+.dd-mark { position: absolute; right: 10px; bottom: 10px; display: flex; align-items: center; gap: 4px; background: var(--forest); color: var(--on-dark); border-radius: 10px; padding: 6px 10px; font-weight: 900; font-size: 12.5px; box-shadow: 0 3px 0 var(--forest-dk); animation: ddmark var(--sd) infinite; }
+.dd-mark .ico { width: 14px; height: 14px; }
+@keyframes ddmark { 0%, 43% { transform: none; } 45% { transform: translateY(3px); box-shadow: none; } 47%, 100% { transform: none; } }
+.dd-mol svg { width: 120px; height: auto; display: block; }
+.dd-mol svg rect { fill: transparent !important; }
+.dd-yes { background: var(--forest); color: var(--on-dark); border-radius: 10px; padding: 7px 16px; font-weight: 900; font-size: 13.5px; box-shadow: 0 3px 0 var(--forest-dk); animation: ddyes var(--sd) infinite; }
+@keyframes ddyes { 0%, 66% { transform: none; } 68% { transform: translateY(3px); box-shadow: none; } 70%, 100% { transform: none; } }
+.dd-tick { width: 58px; height: 58px; border-radius: 50%; background: var(--mint); color: var(--forest); border: 3px solid var(--forest); display: grid; place-items: center; animation: ddtick var(--sd) infinite; }
+.dd-tick .ico { width: 30px; height: 30px; }
+@keyframes ddtick { 0%, 74% { transform: scale(.3); } 79% { transform: scale(1.15); } 82%, 100% { transform: none; } }
+.draw-demo .sd-4 .sd-pts { animation-name: ddpts; }
+@keyframes ddpts { 0%, 80% { opacity: 0; transform: translateY(10px); } 85%, 100% { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .dd-ink path { stroke-dashoffset: 0 !important; } .dd-oh { opacity: 1; } .draw-demo .sd-3, .draw-demo .sd-c3 { opacity: 1; } }
