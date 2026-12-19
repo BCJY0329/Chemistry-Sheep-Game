@@ -1503,3 +1503,51 @@ body[data-screen="snap"] .home-fab, body[data-screen="draw"] .home-fab { display
 .tug-nums { display: flex; justify-content: space-between; margin-top: 3px; font-size: 15px; font-weight: 800; }
 .tug-nums small { font-size: 10px; font-weight: 700; opacity: .75; margin-left: 2px; }
 .tug-nums .me { color: #8fb8ff; } .tug-nums .op { color: #ff9a8d; }
+/* PROTOTYPE: Orgo-Snap! intro demo – 4 scenes, 7.2 s loop */
+.snap-demo { --sd: 7.2s; margin: 6px auto 4px; width: 100%; max-width: 300px; }
+.sd-screen { position: relative; height: 200px; border-radius: 22px; background: var(--cream); border: 3px solid var(--forest); box-shadow: 0 5px 0 var(--forest-dk); overflow: hidden; }
+.sd-s { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; opacity: 0; text-align: center; padding: 10px; }
+.sd-s b { font-size: 18px; font-weight: 900; color: var(--ink); }
+.sd-s small { font-size: 12px; font-weight: 700; color: var(--muted); }
+.sd-s .eyebrow { font: 700 10px var(--mono-font); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.sd-bottle { width: 46px; height: 84px; }
+.sd-1 { animation: sd1 var(--sd) infinite; } .sd-2 { animation: sd2 var(--sd) infinite; } .sd-3 { animation: sd3 var(--sd) infinite; } .sd-4 { animation: sd4 var(--sd) infinite; }
+@keyframes sd1 { 0% { opacity: 0; transform: translateY(14px); } 4%, 21% { opacity: 1; transform: none; } 25%, 100% { opacity: 0; } }
+@keyframes sd2 { 0%, 23% { opacity: 0; } 27%, 46% { opacity: 1; } 50%, 100% { opacity: 0; } }
+@keyframes sd3 { 0%, 48% { opacity: 0; transform: scale(.7); } 53% { opacity: 1; transform: scale(1.06); } 56%, 71% { opacity: 1; transform: none; } 75%, 100% { opacity: 0; } }
+@keyframes sd4 { 0%, 73% { opacity: 0; } 77%, 97% { opacity: 1; } 100% { opacity: 0; } }
+.sd-2 .sd-bottle { width: 56px; height: 100px; }
+.sd-corner { position: absolute; width: 22px; height: 22px; border: 3px solid var(--gold); animation: sdc var(--sd) infinite; }
+.sd-corner.c1 { top: 30px; left: 80px; border-right: 0; border-bottom: 0; } .sd-corner.c2 { top: 30px; right: 80px; border-left: 0; border-bottom: 0; }
+.sd-corner.c3 { bottom: 30px; left: 80px; border-right: 0; border-top: 0; } .sd-corner.c4 { bottom: 30px; right: 80px; border-left: 0; border-top: 0; }
+@keyframes sdc { 0%, 27% { transform: scale(1.5); opacity: 0; } 33%, 46% { transform: none; opacity: 1; } }
+.sd-shutter { position: absolute; bottom: 10px; right: 12px; width: 34px; height: 34px; border-radius: 50%; background: var(--forest); color: var(--on-dark); display: grid; place-items: center; animation: sds var(--sd) infinite; }
+.sd-shutter .ico { width: 18px; height: 18px; }
+@keyframes sds { 0%, 37% { transform: none; } 39% { transform: scale(.8); } 42%, 100% { transform: none; } }
+.sd-flash { position: absolute; inset: 0; background: #fff; opacity: 0; animation: sdf var(--sd) infinite; }
+@keyframes sdf { 0%, 38% { opacity: 0; } 40% { opacity: .95; } 46%, 100% { opacity: 0; } }
+.sd-mol svg { display: block; max-width: 100%; height: auto; }
+.sd-chip { display: flex; align-items: center; gap: 8px; border: 2px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 12px; font-weight: 800; font-size: 13px; animation: sdchip var(--sd) infinite; }
+.sd-tick { width: 18px; height: 18px; border-radius: 5px; border: 2px solid var(--sage-dk); display: grid; place-items: center; font-size: 12px; color: transparent; animation: sdtick var(--sd) infinite; }
+@keyframes sdchip { 0%, 81% { border-color: var(--line); background: #fff; transform: none; } 83% { transform: scale(.94); } 85%, 100% { border-color: var(--forest); background: var(--mint); transform: none; } }
+@keyframes sdtick { 0%, 82% { background: transparent; color: transparent; } 85%, 100% { background: var(--forest); border-color: var(--forest); color: var(--on-dark); } }
+.sd-pts { font: 900 16px var(--ui-font); color: var(--gold-tx); background: var(--gold-lt); border-radius: 999px; padding: 3px 12px; opacity: 0; animation: sdpts var(--sd) infinite; }
+@keyframes sdpts { 0%, 85% { opacity: 0; transform: translateY(10px); } 89%, 100% { opacity: 1; transform: none; } }
+.sd-caps { position: relative; height: 24px; margin-top: 10px; }
+.sd-cap { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 900; font-size: 15px; color: var(--ink); opacity: 0; }
+.sd-cap b { width: 22px; height: 22px; border-radius: 50%; background: var(--gold); color: var(--ink); display: grid; place-items: center; font-size: 12px; }
+.sd-c1 { animation: sd1 var(--sd) infinite; } .sd-c2 { animation: sd2 var(--sd) infinite; } .sd-c3 { animation: sd2b var(--sd) infinite; } .sd-c4 { animation: sd4 var(--sd) infinite; }
+@keyframes sd2b { 0%, 48% { opacity: 0; } 52%, 71% { opacity: 1; } 75%, 100% { opacity: 0; } }
+.sd-dots { display: flex; justify-content: center; gap: 6px; margin-top: 8px; }
+.sd-dots i { width: 7px; height: 7px; border-radius: 4px; background: var(--sage); }
+.sd-dots .d1 { animation: sdd1 var(--sd) infinite; } .sd-dots .d2 { animation: sdd2 var(--sd) infinite; } .sd-dots .d3 { animation: sdd3 var(--sd) infinite; } .sd-dots .d4 { animation: sdd4 var(--sd) infinite; }
+@keyframes sdd1 { 0%, 24% { background: var(--forest); width: 18px; } 25%, 100% { background: var(--sage); width: 7px; } }
+@keyframes sdd2 { 0%, 24% { background: var(--sage); width: 7px; } 25%, 49% { background: var(--forest); width: 18px; } 50%, 100% { background: var(--sage); width: 7px; } }
+@keyframes sdd3 { 0%, 49% { background: var(--sage); width: 7px; } 50%, 74% { background: var(--forest); width: 18px; } 75%, 100% { background: var(--sage); width: 7px; } }
+@keyframes sdd4 { 0%, 74% { background: var(--sage); width: 7px; } 75%, 100% { background: var(--forest); width: 18px; } }
+.snap-more { text-align: left; margin: 10px 0 2px; }
+.snap-more summary { cursor: pointer; font-weight: 800; font-size: 13.5px; color: var(--accent-tx); text-align: center; }
+@media (prefers-reduced-motion: reduce) {
+  .snap-demo *, .snap-demo { animation: none !important; }
+  .sd-s, .sd-cap { opacity: 0; } .sd-3, .sd-c3 { opacity: 1; }
+}

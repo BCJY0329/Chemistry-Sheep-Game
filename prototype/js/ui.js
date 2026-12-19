@@ -663,13 +663,29 @@
       '<button class="go" id="btn-snap">Play</button></div>';
     $('#btn-snap').addEventListener('click', function () { show('snap'); });
   }
-  function snapTutorial(then) {
+  function snapTutorial(then) {   // PROTOTYPE: short looping demo (Vinegar mission) so first-time players see what Orgo-Snap! does
     var steps = [
       ['camera', 'Find it', 'Each mission names an everyday item, like toothpaste or vinegar. Find it at home, then take a photo or upload one. The game checks that it is the right item.'],
       ['flask', 'Discover it', 'A Discovery Card shows the main organic compound inside that item and its structure.'],
       ['tubes', 'Name the groups', 'Tick every functional group you can see in the structure. You get +' + SNAP_PTS.right + ' marks for each right group and −' + SNAP_PTS.wrong + ' for each wrong pick, plus +' + SNAP_PTS.perfect + ' if you get them all.'],
       ['hint', 'Win power-ups', 'Get them all right for +1 hint and +1 shuffle in your next round. Get at least half right for +1 hint. Missions are unlimited!']];
-    openModal('<h2>How Orgo-Snap! works</h2><ol class="snap-steps">' + steps.map(function (x) { return '<li>' + ico(x[0]) + '<div><b>' + x[1] + '</b><p>' + x[2] + '</p></div></li>'; }).join('') + '</ol>' +
+    var vin = SNAP.filter(function (x) { return x.item === 'Vinegar'; })[0];
+    var mol = vin ? MV.svg(vin.mol, { width: 200, height: 96, maxBond: 34, title: 'Ethanoic acid structure' }) : '';
+    var molHi = vin ? MV.svg(vin.mol, { width: 200, height: 96, maxBond: 34, marks: vin.marks.carboxylic.map(function (a) { return { atoms: a, color: MARK_COLORS[0] }; }), title: 'Ethanoic acid structure, carboxyl group shown' }) : '';
+    var bottle = '<svg class="sd-bottle" viewBox="0 0 60 110" aria-hidden="true"><rect x="22" y="2" width="16" height="12" rx="3" fill="#c2412d"/><path d="M24 14h12v12l10 14v62a6 6 0 0 1-6 6H20a6 6 0 0 1-6-6V40l10-14z" fill="#F5EDCF" stroke="#1F4035" stroke-width="3"/>' +
+      '<rect x="14" y="54" width="32" height="30" fill="#FBFAEF" stroke="#1F4035" stroke-width="2.5"/><text x="30" y="73" text-anchor="middle" font-size="5.6" font-weight="900" fill="#1F4035" font-family="Nunito,sans-serif">VINEGAR</text></svg>';
+    var cap = ['Find the item at home', 'Snap a photo of it', 'See the compound inside', 'Tick its functional group'];
+    var demo = '<div class="snap-demo" role="img" aria-label="Demo: the mission asks for vinegar, you photograph the bottle, the Discovery Card shows ethanoic acid, then you tick the carboxyl group for +20 marks.">' +
+      '<div class="sd-screen">' +
+        '<div class="sd-s sd-1"><div class="eyebrow">Mission</div><b>Find: Vinegar</b>' + bottle + '</div>' +
+        '<div class="sd-s sd-2">' + bottle + '<i class="sd-corner c1"></i><i class="sd-corner c2"></i><i class="sd-corner c3"></i><i class="sd-corner c4"></i><span class="sd-shutter">' + ico('camera') + '</span><i class="sd-flash"></i></div>' +
+        '<div class="sd-s sd-3"><div class="eyebrow">Discovery Card</div><b>Ethanoic acid</b><small>CH<sub>3</sub>COOH · in vinegar</small><div class="sd-mol">' + mol + '</div></div>' +
+        '<div class="sd-s sd-4"><div class="sd-mol">' + molHi + '</div><div class="sd-chip"><span class="sd-tick">✓</span>Carboxyl group –COOH</div><div class="sd-pts">+' + SNAP_PTS.right + ' marks</div></div>' +
+      '</div>' +
+      '<div class="sd-caps">' + cap.map(function (c, i) { return '<span class="sd-cap sd-c' + (i + 1) + '"><b>' + (i + 1) + '</b>' + c + '</span>'; }).join('') + '</div>' +
+      '<div class="sd-dots"><i class="d1"></i><i class="d2"></i><i class="d3"></i><i class="d4"></i></div></div>';
+    openModal('<h2>How Orgo-Snap! works</h2>' + demo +
+      '<details class="snap-more"><summary>How marks work</summary><ol class="snap-steps">' + steps.map(function (x) { return '<li>' + ico(x[0]) + '<div><b>' + x[1] + '</b><p>' + x[2] + '</p></div></li>'; }).join('') + '</ol></details>' +
       '<p class="small-note">To check that the photo shows the right item, a small copy is sent to Google\'s Gemini AI. Orgo-Go does not save your photos.</p>', [{ label: 'Start my first mission', onClick: then }]);
     $('#modal').classList.add('wide');
   }
