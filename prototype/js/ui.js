@@ -227,10 +227,10 @@
       cl = validClass(cl);
       if (!cl) { err.textContent = 'Class: enter a chemistry class – H01–H39, F01–F19, T01–T15, X01–X08, Z01–Z05 or Y01–Y08'; c.focus(); return; }
       store.profile = { username: un, className: cl }; store.welcomed = true; save();
-      if (guest) { closeModal(); toast('Welcome, ' + un + ' (' + cl + ')! Playing as a guest on this device', 2600); renderHome(); setTimeout(offerTutorial, 2700); return; }
+      if (guest) { closeModal(); toast('Welcome, ' + un + ' (' + cl + ')! Playing as a guest on this device', 2600); renderHome(); setTimeout(firstRun, 2700); return; }
       C.push(progressOf(store), store.profile).then(function () {
         closeModal(); toast('Welcome, ' + un + ' (' + cl + ')! Your progress is saved to your account', 2600);
-        setTimeout(offerTutorial, 2700);
+        setTimeout(firstRun, 2700);
         if (current === 'home') renderHome();
       }).catch(function (e2) { err.textContent = C.explain(e2); });
     }
@@ -2130,10 +2130,12 @@
       '<div class="set-row">' + ico('sun') + '<div><b>Real weather in the window</b><small id="wx-desc">' + weatherDesc() + '</small></div><button class="switch' + (s.weather.on ? ' on' : '') + '" id="sw-wx" aria-label="Real weather"></button></div>' +
       (s.weather.on ? '<button class="btn small alt" id="wx-city">' + ico('pin') + ' Change location</button>' : '') +
       (inst ? '<button class="btn small" id="btn-install">Install app on this phone</button>' : '') +
+      '<div class="set-row">' + ico('flask') + '<div><b>App tour</b><small>See where everything is in the app again</small></div><button class="btn small alt" id="btn-tour">Replay</button></div>' +
       (ME ? '<div class="set-row">' + ico('learn') + '<div><b>Help centre</b><small>How to play, sign-in problems, coins and the lab</small></div><button class="btn small alt" id="btn-help">Open</button></div>' +
         '<div class="set-row">' + ico('pencil') + '<div><b>Feedback centre</b><small>Report a bug or share an idea</small></div><button class="btn small alt" id="btn-feedback">Open</button></div>' : '') +
       '<div class="share-qr"><img src="icons/share-qr.svg" alt="QR code for the Orgo-Go! game" width="168" height="168"><p>Share the game to your friends!</p></div>' +
       '</div>', [{ label: 'Done' }]);
+    $('#btn-tour', m).addEventListener('click', function () { closeModal(); setTimeout(function () { tourStart(null); }, 200); });
     if (ME) { $('#btn-help', m).addEventListener('click', function () { ME.openHelp(); }); $('#btn-feedback', m).addEventListener('click', function () { ME.openFeedback(); }); }
     $('#sw-sound', m).addEventListener('click', function () { s.muted = !s.muted; save(); this.classList.toggle('on', !s.muted); sfx.pick(); });
     $('#sw-music', m).addEventListener('click', function () { s.musicOff = !s.musicOff; save(); this.classList.toggle('on', !s.musicOff); musicUpdate(); });
@@ -2635,8 +2637,8 @@
     $('.coach-txt', c).innerHTML = step.text;
     var bb = $('.coach-btns', c); bb.innerHTML = '';
     if (step.btn) { var b = el('<button class="btn small">' + step.btn + '</button>'); b.addEventListener('click', function () { sfx.pick(); var f = step.next; step.next = null; if (f) f(); }); bb.appendChild(b); }
-    if (step.skip !== false) { var sk = el('<button class="link-btn coach-skip">Skip tutorial</button>'); sk.addEventListener('click', tutSkip); bb.appendChild(sk); }
-    c.classList.remove('hidden'); c.classList.toggle('no-dim', !step.dim);
+    if (step.skip !== false) { var sk = el('<button class="link-btn coach-skip">' + (ui.tut && ui.tut.kind === 'tour' ? 'Skip tour' : 'Skip tutorial') + '</button>'); sk.addEventListener('click', tutSkip); bb.appendChild(sk); }
+    c.classList.remove('hidden'); c.classList.toggle('no-dim', !step.dim); c.classList.toggle('tour', !!(ui.tut && ui.tut.kind === 'tour'));
     c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop');
     coachPlace();
   }
@@ -2751,6 +2753,7 @@
   }
   function easyDone() { coachHide(); ui.tut = null; var s = load(); s.easyTut = true; save(); startTimer(); }
   function tutSkip() {
+    if (ui.tut && ui.tut.kind === 'tour') { tourEnd(); return; }
     if (ui.tut && ui.tut.kind === 'easy') { easyDone(); return; }
     coachHide(); var s = load(); s.tutAsked = true; save();
     if (ui.tut && G && G.status === 'playing') { ui.tut.phase = 'free'; startTimer(); toast('Tutorial tips off – clear the board your way', 2200); }
@@ -2775,6 +2778,62 @@
       { label: 'Maybe later', cls: 'alt', onClick: function () { toast('You can start it any time from the Tutorial tab', 2600); } }
     ]);
     return true;
+  }
+
+  /* PROTOTYPE: app tour for new players – shows where everything is, then offers the tutorial round */
+  function tourSteps() {
+    var n = function (go) { return function () { return $('#tabbar [data-go="' + go + '"]'); }; };
+    return [
+      { target: null, dim: true, btn: 'Show me around', text: '<b>Welcome to Orgo-Go!</b><br>Here\'s a quick tour so you know where everything is. It takes about a minute.' },
+      { target: '#sec-play .play-card', text: '<b>The main game</b><br>Match cards of the same class of compound to clear the board. Pick a level here and press <b>Play</b>. Start with <b>Beginner</b> – win 3 rounds to unlock the next level.' },
+      { target: '#labid', text: '<b>Your lab rank</b><br>Games from <b>Easy</b> up earn XP. Fill the bar to rank up, from Lab Visitor all the way to Professor of Chemistry. The flame counts how many days in a row you\'ve played.' },
+      { target: '#daily', text: '<b>Today\'s Experiment</b><br>A new challenge every day, with <b>bonus points</b>.' },
+      { target: '#snapcard', text: '<b>Orgo-Snap!</b><br>Find chemistry in everyday things at home. Snap a photo, discover the compound inside and name its functional groups.' },
+      { target: '#drawcard', text: '<b>Draw It!</b><br>Draw structures on the whiteboard or on paper and get them marked. Stuck? Switch to <b>Guided</b> and it shows you step by step.' },
+      { target: '#sec-collection .shelf-card', text: '<b>Plushie shelf</b><br>Each class of compound has a plushie trapped in a tube. Clear its set 3 times in games to free it. Tap a tube to revise that class.' },
+      { target: '#lab-chip', scroll: 'top', text: '<b>My lab and the shop</b><br>Spend the coins you win on renovations and decorations for your lab.' },
+      { target: n('tutorial'), place: 'above', text: '<b>Tutorial</b><br>The full rules of the main game, step by step, plus the guided tutorial round.' },
+      { target: n('notes'), place: 'above', text: '<b>Notes</b><br>Revision notes for all 17 classes of compound, plus memory tricks and flashcards.' },
+      { target: n('battle'), place: 'above', text: '<b>Battle</b><br>Play 1 vs 1 – race a friend online or play against a bot. Fastest to clear wins.' },
+      { target: n('records'), place: 'above', text: '<b>Ranks</b><br>Your own records, plus the online rankings for players and classes.' },
+      { target: function () { return $('#btn-settings'); }, place: 'above', text: '<b>Settings</b><br>Sound, music, your account, the help centre – and you can replay this tour here.' },
+      { target: '#btn-play', scroll: 'center', btn: 'Let\'s play!', last: true, skip: false, text: '<b>That\'s everything!</b><br>Orgo-Snap! and Draw It! each have their own short how-to the first time you open them. Ready? Let\'s start with a game.' }
+    ];
+  }
+  function tourStart(done) {
+    if (G && G.status === 'playing') return false;
+    closeModal(); show('home');
+    var steps = tourSteps(), i = 0, total = steps.length;
+    ui.tut = { kind: 'tour', done: done };
+    function run() {
+      var st = steps[i++]; if (!st) { tourEnd(); return; }
+      if (!st.btn) st.btn = 'Next';
+      st.next = st.last ? tourEnd : run;
+      if (i > 1) st.text += '<div class="tour-count">' + (i - 1) + ' / ' + (total - 1) + '</div>';
+      var t = typeof st.target === 'function' ? st.target() : st.target ? $(st.target) : null;
+      var sc = $('#screen-home .scroll');
+      if (t && sc && sc.contains(t)) {
+        if (st.scroll === 'top') sc.scrollTo({ top: 0, behavior: 'smooth' });
+        else { var r = t.getBoundingClientRect(), sr = sc.getBoundingClientRect(); sc.scrollTo({ top: sc.scrollTop + r.top - sr.top - Math.max(16, (sr.height - r.height) / 2), behavior: 'smooth' }); }
+        $('#coach') && $('#coach').classList.add('hidden');
+        setTimeout(function () { if (ui.tut && ui.tut.kind === 'tour') coach(st); }, 420);
+      } else coach(st);
+    }
+    run();
+    return true;
+  }
+  function tourEnd() {
+    var done = ui.tut && ui.tut.kind === 'tour' ? ui.tut.done : null;
+    coachHide(); var c = $('#coach'); if (c) c.classList.remove('tour');
+    ui.tut = null; var s = load(); s.tourDone = true; save();
+    var sc = $('#screen-home .scroll'); if (sc) sc.scrollTo({ top: 0, behavior: 'smooth' });
+    if (done) setTimeout(done, 300);
+  }
+  /* new players: the app tour first, then the tutorial-round offer */
+  function firstRun() {
+    var s = load();
+    if (!s.tourDone && !(s.history || []).length && s.profile && s.profile.username) { tourStart(function () { offerTutorial(); }); return true; }
+    return offerTutorial();
   }
 
   /* ---------------- Records ---------------- */
@@ -3817,7 +3876,7 @@
     afterSplash(function () { studyReady = true; setTimeout(function () { STUDY.maybeAsk(); }, 1200); });
   }
   if (C && !(load().profile && load().profile.username) && !load().cloud) afterSplash(function () { setTimeout(openWelcome, 250); });
-  else afterSplash(function () { setTimeout(function () { if (!offerTutorial()) offerSavedOnOpen(); }, 250); });
+  else afterSplash(function () { setTimeout(function () { if (!firstRun()) offerSavedOnOpen(); }, 250); });
   window.addEventListener('online', function () { refreshWeather(); });
   document.addEventListener('visibilitychange', function () { if (!document.hidden) { refreshWeather(); paintScenes(); } });
   // re-measure card text once the bundled font has loaded (sizes change slightly)
@@ -3831,6 +3890,6 @@
     var go = function () { if (navigator.onLine === false) return; loadDrawBank().catch(function () {}); DW.load().catch(function () {}); };
     if (window.requestIdleCallback) requestIdleCallback(go, { timeout: 6000 }); else go();
   }, 4000);
-  window.ChemSheep = { drawState: function () { return draw; }, drawRender: function () { renderDraw(); }, music: function () { return { key: mus.key, playing: !!(mus.cur && mus.cur.src && !mus.cur.stopped), ctx: mus.ctx ? mus.ctx.state : 'none' }; }, battle: function () { return BT; }, bot: function () { return BOT; }, snapState: function () { return snap; }, freeResult: function (v) { OrgoDraw.load().then(function (R) { freeResult(v, R); }); }, snapRender: function () { renderSnap(); }, render: function () { render(); }, merge: mergeProgress, syncNow: syncNow, start: startGame, tutStart: function () { tutStart(); }, offerTutorial: function () { return offerTutorial(); }, state: function () { return G; }, show: show, elapsed: elapsed, store: load, daily: dailyInfo, ui: ui,
+  window.ChemSheep = { drawState: function () { return draw; }, drawRender: function () { renderDraw(); }, music: function () { return { key: mus.key, playing: !!(mus.cur && mus.cur.src && !mus.cur.stopped), ctx: mus.ctx ? mus.ctx.state : 'none' }; }, battle: function () { return BT; }, bot: function () { return BOT; }, snapState: function () { return snap; }, freeResult: function (v) { OrgoDraw.load().then(function (R) { freeResult(v, R); }); }, snapRender: function () { renderSnap(); }, render: function () { render(); }, merge: mergeProgress, syncNow: syncNow, start: startGame, tutStart: function () { tutStart(); }, offerTutorial: function () { return offerTutorial(); }, tour: function () { return tourStart(null); }, state: function () { return G; }, show: show, elapsed: elapsed, store: load, daily: dailyInfo, ui: ui,
                        reload: function () { store = null; return load(); } };
 })();

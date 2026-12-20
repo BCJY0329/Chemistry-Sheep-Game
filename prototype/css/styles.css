@@ -1628,3 +1628,6 @@ body[data-screen="snap"] .home-fab, body[data-screen="draw"] .home-fab { display
 .guide-demo .sd-cap { font-size: 14px; line-height: 1.25; text-align: left; padding: 0 6px; }
 .guide-demo .sd-cap b { flex: none; }
 .link-btn.how-top { display: block; margin: 0 auto -4px; }
+/* PROTOTYPE: app tour */
+.coach.tour { pointer-events: auto; }
+.tour-count { margin-top: 6px; font: 700 11px var(--mono-font); letter-spacing: .1em; color: var(--muted); }
