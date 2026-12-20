@@ -3797,6 +3797,7 @@
     if (ui.boss && ui.boss.bonus != null) extra = '<div class="badge-new">Boss beaten: ' + ui.boss.name + ' · +' + ui.boss.bonus + '</div>' + extra;
     if (mode === 'beginner') xp = 0;   // PROTOTYPE: Beginner rounds give no XP, so the lab role (rank) does not rise from Beginner
     s.xp += xp;
+    var newLevel = null;
     if (mode !== 'practice') {
       var hadStreak = streakNow(); bumpStreak();
       if (streakNow() > hadStreak) extra += '<div class="badge-new">Streak: ' + streakNow() + ' day' + (streakNow() === 1 ? '' : 's') + '</div>';
@@ -3806,6 +3807,7 @@
       if (s.history.length > 50) s.history = s.history.slice(-50);
       if (won) {
         var wasEasy = isUnlocked('easy'), wasMed = isUnlocked('medium'), wasHard = isUnlocked('hard'), wasExt = isUnlocked('extreme');
+        var wasOpen = MODE_ORDER.map(isUnlocked);
         s.wins[mode]++;
         if (!ui.daily && MODE_ORDER.indexOf(mode) >= 0) queueRank(mode, G.score, time, G.picks || 0, G.setsCleared * G.types.length);
         var b = s.best[mode] || {};
@@ -3823,6 +3825,7 @@
         if (mode === 'medium' && !isUnlocked('hard')) extra += '<p>Medium wins: ' + s.wins.medium + '/' + E.UNLOCK_WINS + ' to unlock Hard</p>';
         if (mode === 'hard' && !isUnlocked('extreme')) extra += '<p>Hard wins: ' + s.wins.hard + '/' + E.UNLOCK_WINS + ' to unlock Extreme</p>';
         if (!wasExt && isUnlocked('extreme')) { extra += '<div class="badge-unlock">Extreme mode unlocked!</div>'; s.lastMode = 'extreme'; }
+        MODE_ORDER.forEach(function (m, k) { if (!wasOpen[k] && isUnlocked(m)) newLevel = m; });   // PROTOTYPE: offer the level that just opened
       }
     }
     if (ui.newSpecimens.length) extra += '<div class="badge-unlock">Plushie shelf: ' + ui.newSpecimens.join(', ') + '</div>';
@@ -3838,10 +3841,12 @@
       (G.qTotal ? '<div><small>? answered</small><b>' + G.qRight + ' right · ' + G.qWrong + ' wrong</b></div>' : '<div><small>Hints used</small><b>' + G.hintsUsed + '/' + G.cfg.hints + '</b></div>') + '</div>';
     if (won) {
       sfx.win();
-      openModal(bigIcon('trophy') + '<h2>Board cleared!</h2>' + grid + extra, [
+      openModal(bigIcon('trophy') + '<h2>Board cleared!</h2>' + grid + extra, (newLevel ? [
+        { label: 'Next level: ' + E.MODES[newLevel].label + ' ▶', onClick: function () { var s2 = load(); s2.lastMode = newLevel; save(); startGame(newLevel); } },
+        { label: ui.daily ? 'Play a normal round' : 'Another ' + E.MODES[mode].label + ' round', cls: 'alt', onClick: function () { startGame(ui.daily ? 'beginner' : mode); } }
+      ] : [
         { label: mode === 'practice' ? 'Play Beginner' : ui.daily ? 'Play a normal round' : 'Next round', onClick: function () { startGame(mode === 'practice' ? 'beginner' : ui.daily ? (isUnlocked(load().lastMode) ? load().lastMode : 'beginner') : mode); } },
-        { label: 'Home', cls: 'alt', onClick: function () { show('home'); } }
-      ]);
+      ]).concat([{ label: 'Home', cls: 'alt', onClick: function () { show('home'); } }]));
     } else {
       sfx.lose();
       var why = { tray: ['Tray full!', G.traySize + ' cards in the tray without a complete set.'], questions: ['Too many wrong answers', '4 wrong answers on ? blocks end the round.'],
