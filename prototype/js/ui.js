@@ -2787,9 +2787,9 @@
       { target: null, dim: true, btn: 'Show me around', text: '<b>Welcome to Orgo-Go!</b><br>Here\'s a quick tour so you know where everything is. It takes about a minute.' },
       { target: '#sec-play .play-card', text: '<b>The main game</b><br>Match cards of the same class of compound to clear the board. Pick a level here and press <b>Play</b>. Start with <b>Beginner</b> – win 3 rounds to unlock the next level.' },
       { target: '#snapcard', text: '<b>Orgo-Snap!</b><br>Find chemistry in everyday things at home. Snap a photo, discover the compound inside and name its functional groups.' },
+      { target: '#drawcard', text: '<b>Draw It!</b><br>Draw structures on the whiteboard or on paper and get them marked. Stuck? Switch to <b>Guided</b> and it shows you step by step.' },
       { target: '#daily', text: '<b>Today\'s Experiment</b><br>A new challenge every day, with <b>bonus points</b>.' },
       { target: '#labid', text: '<b>Your lab rank</b><br>Games from <b>Easy</b> up earn XP. Fill the bar to rank up, from Lab Visitor all the way to Professor of Chemistry. The flame counts how many days in a row you\'ve played.' },
-      { target: '#drawcard', text: '<b>Draw It!</b><br>Draw structures on the whiteboard or on paper and get them marked. Stuck? Switch to <b>Guided</b> and it shows you step by step.' },
       { target: '#sec-collection .shelf-card', text: '<b>Plushie shelf</b><br>Each class of compound has a plushie trapped in a tube. Clear its set 3 times in games to free it. Tap a tube to revise that class.' },
       { target: '#lab-chip', scroll: 'top', text: '<b>My lab and the shop</b><br>Spend the coins you win on renovations and decorations for your lab.' },
       { target: n('tutorial'), place: 'above', text: '<b>Tutorial</b><br>The full rules of the main game, step by step, plus the guided tutorial round.' },
@@ -2806,6 +2806,8 @@
     var steps = tourSteps(), i = 0, total = steps.length;
     if (!done) { var lastStep = steps[steps.length - 1]; lastStep.btn = 'Done'; lastStep.text = '<b>That\'s everything!</b><br>Orgo-Snap! and Draw It! each have their own short how-to the first time you open them.'; }
     ui.tut = { kind: 'tour', done: done };
+    var scH = $('#screen-home .scroll');
+    if (scH && !tourStart.bound) { tourStart.bound = true; scH.addEventListener('scroll', function () { if (ui.tut && ui.tut.kind === 'tour' && ui.tut.step) coachPlace(); }, { passive: true }); }
     function run() {
       var st = steps[i++]; if (!st) { tourEnd(false); return; }
       if (!st.btn) st.btn = 'Next';
@@ -2814,10 +2816,9 @@
       var t = typeof st.target === 'function' ? st.target() : st.target ? $(st.target) : null;
       var sc = $('#screen-home .scroll');
       if (t && sc && sc.contains(t)) {
-        if (st.scroll === 'top') sc.scrollTo({ top: 0, behavior: 'smooth' });
-        else { var r = t.getBoundingClientRect(), sr = sc.getBoundingClientRect(); sc.scrollTo({ top: sc.scrollTop + r.top - sr.top - Math.max(16, (sr.height - r.height) / 2), behavior: 'smooth' }); }
-        $('#coach') && $('#coach').classList.add('hidden');
-        setTimeout(function () { if (ui.tut && ui.tut.kind === 'tour') coach(st); }, 420);
+        if (st.scroll === 'top') sc.scrollTop = 0;
+        else { var r = t.getBoundingClientRect(), sr = sc.getBoundingClientRect(); sc.scrollTop = sc.scrollTop + r.top - sr.top - Math.max(16, (sr.height - r.height) / 2); }
+        requestAnimationFrame(function () { requestAnimationFrame(function () { if (ui.tut && ui.tut.kind === 'tour') coach(st); }); });
       } else coach(st);
     }
     run();
@@ -2871,6 +2872,8 @@
     else if (c) { RK.mode = c.getAttribute('data-rkmode'); renderRecords(); }
     else if (r) loadBoard(rkMode(), true);
   });
+  /* test accounts (class that isn't a real chemistry class, e.g. ADADA) stay off the rankings */
+  function realClassRows(rows) { return (rows || []).filter(function (x) { return !x.cls || !!validClass(x.cls); }); }
   function loadBoard(mode, force) {
     var area = $('#rk-board'); if (!area) return;
     var hit = RK.cache[mode];
@@ -2879,8 +2882,9 @@
     if (!C || location.protocol === 'file:') { area.innerHTML = rkError('Online rankings only work on the online version of the game.'); return; }
     if (!navigator.onLine) { if (!hit) area.innerHTML = rkError('You\'re offline. Connect to the internet to see the rankings.'); return; }
     (mode === 'overall' ? Promise.all(MODE_ORDER.map(function (m) {   // all five difficulties together
-      var h = RK.cache[m]; return h && !force && Date.now() - h.at < RK_TTL ? h.rows : C.fetchRanks(m).then(function (r) { RK.cache[m] = { rows: r, at: Date.now() }; return r; });
+      var h = RK.cache[m]; return h && !force && Date.now() - h.at < RK_TTL ? h.rows : C.fetchRanks(m).then(function (r) { r = realClassRows(r); RK.cache[m] = { rows: r, at: Date.now() }; return r; });
     })).then(function (lists) { return [].concat.apply([], lists); }) : C.fetchRanks(mode)).then(function (rows) {
+      rows = realClassRows(rows);
       RK.cache[mode] = { rows: rows, at: Date.now() };
       if (rkMode() === mode && current === 'records') drawBoard(mode, rows, Date.now());
     }).catch(function (e) { if (rkMode() === mode && $('#rk-board')) $('#rk-board').innerHTML = rkError(C.explain(e)); });
