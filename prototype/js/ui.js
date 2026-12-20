@@ -2753,7 +2753,7 @@
   }
   function easyDone() { coachHide(); ui.tut = null; var s = load(); s.easyTut = true; save(); startTimer(); }
   function tutSkip() {
-    if (ui.tut && ui.tut.kind === 'tour') { tourEnd(); return; }
+    if (ui.tut && ui.tut.kind === 'tour') { tourEnd(false); return; }
     if (ui.tut && ui.tut.kind === 'easy') { easyDone(); return; }
     coachHide(); var s = load(); s.tutAsked = true; save();
     if (ui.tut && G && G.status === 'playing') { ui.tut.phase = 'free'; startTimer(); toast('Tutorial tips off – clear the board your way', 2200); }
@@ -2786,9 +2786,9 @@
     return [
       { target: null, dim: true, btn: 'Show me around', text: '<b>Welcome to Orgo-Go!</b><br>Here\'s a quick tour so you know where everything is. It takes about a minute.' },
       { target: '#sec-play .play-card', text: '<b>The main game</b><br>Match cards of the same class of compound to clear the board. Pick a level here and press <b>Play</b>. Start with <b>Beginner</b> – win 3 rounds to unlock the next level.' },
-      { target: '#labid', text: '<b>Your lab rank</b><br>Games from <b>Easy</b> up earn XP. Fill the bar to rank up, from Lab Visitor all the way to Professor of Chemistry. The flame counts how many days in a row you\'ve played.' },
-      { target: '#daily', text: '<b>Today\'s Experiment</b><br>A new challenge every day, with <b>bonus points</b>.' },
       { target: '#snapcard', text: '<b>Orgo-Snap!</b><br>Find chemistry in everyday things at home. Snap a photo, discover the compound inside and name its functional groups.' },
+      { target: '#daily', text: '<b>Today\'s Experiment</b><br>A new challenge every day, with <b>bonus points</b>.' },
+      { target: '#labid', text: '<b>Your lab rank</b><br>Games from <b>Easy</b> up earn XP. Fill the bar to rank up, from Lab Visitor all the way to Professor of Chemistry. The flame counts how many days in a row you\'ve played.' },
       { target: '#drawcard', text: '<b>Draw It!</b><br>Draw structures on the whiteboard or on paper and get them marked. Stuck? Switch to <b>Guided</b> and it shows you step by step.' },
       { target: '#sec-collection .shelf-card', text: '<b>Plushie shelf</b><br>Each class of compound has a plushie trapped in a tube. Clear its set 3 times in games to free it. Tap a tube to revise that class.' },
       { target: '#lab-chip', scroll: 'top', text: '<b>My lab and the shop</b><br>Spend the coins you win on renovations and decorations for your lab.' },
@@ -2797,18 +2797,19 @@
       { target: n('battle'), place: 'above', text: '<b>Battle</b><br>Play 1 vs 1 – race a friend online or play against a bot. Fastest to clear wins.' },
       { target: n('records'), place: 'above', text: '<b>Ranks</b><br>Your own records, plus the online rankings for players and classes.' },
       { target: function () { return $('#btn-settings'); }, place: 'above', text: '<b>Settings</b><br>Sound, music, your account, the help centre – and you can replay this tour here.' },
-      { target: '#btn-play', scroll: 'center', btn: 'Let\'s play!', last: true, skip: false, text: '<b>That\'s everything!</b><br>Orgo-Snap! and Draw It! each have their own short how-to the first time you open them. Ready? Let\'s start with a game.' }
+      { target: '#btn-play', scroll: 'center', btn: 'Let\'s play!', last: true, skip: false, text: '<b>That\'s everything!</b><br>Orgo-Snap! and Draw It! each have their own short how-to the first time you open them. Ready? Tap <b>Let\'s play!</b> for a quick guided first game.' }
     ];
   }
   function tourStart(done) {
     if (G && G.status === 'playing') return false;
     closeModal(); show('home');
     var steps = tourSteps(), i = 0, total = steps.length;
+    if (!done) { var lastStep = steps[steps.length - 1]; lastStep.btn = 'Done'; lastStep.text = '<b>That\'s everything!</b><br>Orgo-Snap! and Draw It! each have their own short how-to the first time you open them.'; }
     ui.tut = { kind: 'tour', done: done };
     function run() {
-      var st = steps[i++]; if (!st) { tourEnd(); return; }
+      var st = steps[i++]; if (!st) { tourEnd(false); return; }
       if (!st.btn) st.btn = 'Next';
-      st.next = st.last ? tourEnd : run;
+      st.next = st.last ? function () { tourEnd(true); } : run;
       if (i > 1) st.text += '<div class="tour-count">' + (i - 1) + ' / ' + (total - 1) + '</div>';
       var t = typeof st.target === 'function' ? st.target() : st.target ? $(st.target) : null;
       var sc = $('#screen-home .scroll');
@@ -2822,17 +2823,17 @@
     run();
     return true;
   }
-  function tourEnd() {
+  function tourEnd(play) {
     var done = ui.tut && ui.tut.kind === 'tour' ? ui.tut.done : null;
     coachHide(); var c = $('#coach'); if (c) c.classList.remove('tour');
-    ui.tut = null; var s = load(); s.tourDone = true; save();
+    ui.tut = null; var s = load(); s.tourDone = true; if (done) s.tutAsked = true; save();
     var sc = $('#screen-home .scroll'); if (sc) sc.scrollTo({ top: 0, behavior: 'smooth' });
-    if (done) setTimeout(done, 300);
+    if (play === true && done) setTimeout(done, 300);   // only "Let's play!" goes on to the tutorial round
   }
   /* new players: the app tour first, then the tutorial-round offer */
   function firstRun() {
     var s = load();
-    if (!s.tourDone && !(s.history || []).length && s.profile && s.profile.username) { tourStart(function () { offerTutorial(); }); return true; }
+    if (!s.tourDone && !(s.history || []).length && s.profile && s.profile.username) { tourStart(function () { tutStart(); }); return true; }
     return offerTutorial();
   }
 
