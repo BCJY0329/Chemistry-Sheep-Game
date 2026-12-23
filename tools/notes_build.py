@@ -229,10 +229,12 @@ def skeletal(p):
     o = d.drawOptions()
     o.clearBackground = False; o.bondLineWidth = 2; o.fixedBondLength = 50; o.padding = 0.12
     o.useBWAtomPalette(); o.baseFontSize = 0.55; o.minFontSize = 15; o.maxFontSize = 19; o.annotationFontScale = 0.75
-    o.setHighlightColour(HL); o.highlightRadius = 0.32; o.fillHighlights = True; o.highlightBondWidthMultiplier = 11
+    o.setHighlightColour(HL); o.highlightRadius = 0.22; o.fillHighlights = True; o.highlightBondWidthMultiplier = 11
     o.setAnnotationColour((0.12, 0.45, 0.45))
+    # even highlight: carbons get a circle as wide as the bond band; atoms drawn with letters (O, N, Cl, OH…) a circle that covers the letters
+    radii = {i: (0.22 if m.GetAtomWithIdx(i).GetSymbol() == 'C' else 0.40) for i in hatoms}
     d.DrawMolecule(m, highlightAtoms=sorted(hatoms), highlightBonds=sorted(hbonds),
-                   highlightAtomColors={i: HL for i in hatoms}, highlightBondColors={i: HL for i in hbonds})
+                   highlightAtomColors={i: HL for i in hatoms}, highlightBondColors={i: HL for i in hbonds}, highlightAtomRadii=radii)
     d.FinishDrawing()
     svg = d.GetDrawingText()
     svg = svg[svg.index('<svg'):]
@@ -351,9 +353,10 @@ def grid_svg(p, cells):
             cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
             if x['hl']:
                 pad = 3
-                if x['atom']: hl.append((x0 - 1, y0 + 1, x1 - x0 + 2, y1 - y0 - 2))
-                elif t in ('|', '||'): hl.append((cx - 9, y0 - 2, 18, y1 - y0 + 4))
-                else: hl.append((x0 - 2, cy - 12, x1 - x0 + 4, 24))
+                # one even strip: every piece is 26 px tall (or 22 px wide when vertical) and overlaps its neighbours, so there are no gaps or lumps
+                if x['atom']: hl.append((x0 - 1, cy - 13, x1 - x0 + 2, 26))
+                elif t in ('|', '||'): hl.append((cx - 11, y0 - 8, 22, y1 - y0 + 16))
+                else: hl.append((x0 - 6, cy - 13, x1 - x0 + 12, 26))
             if x['atom']:
                 ink.append(text_svg(t, cx, cy + 6.5))
             elif t in ('-', '=', '#'):

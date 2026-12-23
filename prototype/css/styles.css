@@ -1727,3 +1727,7 @@ body[data-screen="snap"] .home-fab, body[data-screen="draw"] .home-fab { display
 .nc-trick p::before { content: "💡 "; }
 .nc-trick .doodle { display: block; width: 100%; max-width: 120px; height: auto; margin: 4px auto 0; transform: rotate(-2deg); }
 .nc-trick .doodle.wide { max-width: 150px; transform: none; }
+/* PROTOTYPE: a card left on its own in a Notes row fills the row (no empty gap) */
+.ngrid > .ncard:last-child:nth-child(odd) { grid-column: span 2; }
+.ngrid > .ncard:last-child:nth-child(odd) .nc-pic img { height: 90px; }
+.tut-row .tcard .tc-lbl { white-space: normal; line-height: 1.15; text-align: center; padding: 2px 6px; }

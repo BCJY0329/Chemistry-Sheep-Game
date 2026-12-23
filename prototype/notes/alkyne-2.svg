@@ -6,8 +6,8 @@
 width='265px' height='166px' viewBox='0 0 265 166'>
 <!-- END OF HEADER -->
 <path class='bond-1 atom-1 atom-2' d='M 139.3,72.3 L 139.4,94.2 L 89.4,94.5 L 89.3,72.5 Z' style='fill:#FFD86B;fill-rule:evenodd;fill-opacity:1;stroke:#FFD86B;stroke-width:0.0px;stroke-linecap:butt;stroke-linejoin:miter;stroke-miterlimit:10;stroke-opacity:1;' />
-<ellipse cx='89.3' cy='83.5' rx='16.0' ry='16.0' class='atom-1'  style='fill:#FFD86B;fill-rule:evenodd;stroke:#FFD86B;stroke-width:1.0px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
-<ellipse cx='139.3' cy='83.3' rx='16.0' ry='16.0' class='atom-2'  style='fill:#FFD86B;fill-rule:evenodd;stroke:#FFD86B;stroke-width:1.0px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<ellipse cx='89.3' cy='83.5' rx='11.0' ry='11.0' class='atom-1'  style='fill:#FFD86B;fill-rule:evenodd;stroke:#FFD86B;stroke-width:1.0px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
+<ellipse cx='139.3' cy='83.3' rx='11.0' ry='11.0' class='atom-2'  style='fill:#FFD86B;fill-rule:evenodd;stroke:#FFD86B;stroke-width:1.0px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
 <path class='bond-0 atom-0 atom-1' d='M 39.3,83.7 L 89.3,83.5' style='fill:none;fill-rule:evenodd;stroke:#000000;stroke-width:2.0px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
 <path class='bond-1 atom-1 atom-2' d='M 89.3,83.5 L 139.3,83.3' style='fill:none;fill-rule:evenodd;stroke:#000000;stroke-width:2.0px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />
 <path class='bond-1 atom-1 atom-2' d='M 89.3,76.0 L 139.3,75.8' style='fill:none;fill-rule:evenodd;stroke:#000000;stroke-width:2.0px;stroke-linecap:butt;stroke-linejoin:miter;stroke-opacity:1' />

@@ -8,7 +8,8 @@
   'use strict';
   var D = window.CHEM_DATA, E = window.ChemEngine, S = window.ChemScene, Q = window.ChemQuiz, MV = window.MolView;
   var TYPE_LABEL = {}; D.CARD_TYPES.forEach(function (t) { TYPE_LABEL[t.id] = t.label; });
-  var SHORT_LABEL = { fg: 'Group', gf: 'Formula', ex: 'Example', name: 'Class', q: 'Question' };
+  var SHORT_LABEL = { fg: 'Group', gf: 'Formula', ex: 'Example', name: 'Class', q: 'Question' };   // small game tiles only
+  var FULL_LABEL = { fg: 'Functional group', gf: 'General formula', ex: 'Example', name: 'Class of compound', q: 'Question' };   // PROTOTYPE: full names wherever there is room
   var MODE_ORDER = ['beginner', 'easy', 'medium', 'hard', 'extreme'];
   var BOSS_MODES = { medium: 'medium', hard: 'hard', extreme: 'hard' };      // modes that end with a boss, and its tier
   var BOSS_BASE = { medium: 200, hard: 350, extreme: 500 };
@@ -2150,7 +2151,7 @@
     var left = 15;
     var rows = G.seriesIds.map(function (sid) { var sr = SERIES_BY_ID[sid]; return '<tr><th>' + sr.name + '</th><td>' + D.fmt(sr.fg) + '</td><td>' + D.fmt(sr.gf) + '</td><td>' + sr.ex.map(function (x) { return D.fmt(x[0]); }).join(', ') + '</td></tr>'; }).join('');
     var m = openModal('<div class="peek-head">' + ICON.peeker + '<h2>The Peeker</h2><b id="peek-left">15</b></div><div class="peek-bar"><i id="peek-bar"></i></div>' +
-      '<div class="peek-wrap"><table class="peek"><thead><tr><th>Series</th><th>Group</th><th>Formula</th><th>Examples</th></tr></thead><tbody>' + rows + '</tbody></table></div>', [{ label: 'Back to the board', onClick: endPeek }]);
+      '<div class="peek-wrap"><table class="peek"><thead><tr><th>Series</th><th>Functional group</th><th>General formula</th><th>Examples</th></tr></thead><tbody>' + rows + '</tbody></table></div>', [{ label: 'Back to the board', onClick: endPeek }]);
     m.classList.add('peek-modal'); ui.peek = true;
     ui.peekTimer = setInterval(function () {
       left -= 0.1; var lb = $('#peek-left'), bar = $('#peek-bar');
@@ -2372,8 +2373,8 @@
     var trick = TRICK[sr.id] || OWN_TRICK[sr.id];
     var ex = sr.ex.map(function (e) { return '<li><b>' + D.fmt(e[0]) + '</b> <span class="exname">(' + e[1] + ')</span></li>'; }).join('');
     return '<div class="note ncard" id="note-' + sr.id + '"><h3>' + n + '. ' + sr.name + '</h3>' +
-      '<div class="nc-line t-fg"><span>Group</span><b>' + noteFg(sr) + '</b></div>' +
-      '<div class="nc-line t-gf"><span>Formula</span><b>' + (sr.id === 'phenol' ? 'None <small class="fg-name">(phenol: C<sub>6</sub>H<sub>5</sub>OH)</small>' : D.fmt(sr.gf)) + '</b></div>' +
+      '<div class="nc-line t-fg"><span>Functional group</span><b>' + noteFg(sr) + '</b></div>' +
+      '<div class="nc-line t-gf"><span>General formula</span><b>' + (sr.id === 'phenol' ? 'None <small class="fg-name">(phenol: C<sub>6</sub>H<sub>5</sub>OH)</small>' : D.fmt(sr.gf)) + '</b></div>' +
       (p0 ? '<figure class="nc-pic"><img src="' + p0.f + '" alt="' + KIND_LABEL[p0.k] + ' of ' + p0.n + ' with the ' + p0.g + ' highlighted" loading="lazy"><figcaption>' + p0.n + '</figcaption></figure>' : '') +
       (trick ? '<div class="nc-trick"><p>' + trick.replace(/_\{([^}]*)\}/g, '<sub>$1</sub>') + '</p>' + (DOODLE[sr.id] || '') + '</div>' : '') +
       '<button class="nc-more" aria-expanded="false">More examples <span aria-hidden="true">▾</span></button>' +
@@ -2615,8 +2616,8 @@
   function openCards() { renderCardsSetup(); loadFlashPics().catch(function () {}); }
 
   /* ---------------- Tutorial ---------------- */
-  function miniCard(type, text) {
-    return '<div class="tcard static t-' + type + '"><div class="tc-lbl">' + SHORT_LABEL[type] + '</div><div class="tc-txt' + (String(text).length > 10 ? ' long' : '') + '"><span class="tw">' + D.fmt(text) + '</span></div></div>';   // wrapped like the board tiles, so subscripts sit below the line
+  function miniCard(type, text, short) {
+    return '<div class="tcard static t-' + type + '"><div class="tc-lbl">' + (short ? SHORT_LABEL : FULL_LABEL)[type] + '</div><div class="tc-txt' + (String(text).length > 10 ? ' long' : '') + '"><span class="tw">' + D.fmt(text) + '</span></div></div>';   // wrapped like the board tiles, so subscripts sit below the line
   }
   var alc = SERIES_BY_ID.alcohol;
   var TUT = [
@@ -2624,7 +2625,7 @@
       '<div class="tut-row">' + miniCard('name', alc.name) + miniCard('fg', alc.fg) + miniCard('gf', alc.gf) + miniCard('ex', alc.ex[0][0]) + '</div>' +
       '<p>When all 4 are in your tray, they disappear and you score points.</p>' },
     { t: 'Card colours', h: '<p>Each card type has its own colour and label, so you always know what you still need:</p>' +
-      '<div class="tut-row">' + miniCard('name', 'Class of compound') + miniCard('fg', 'Group') + miniCard('gf', 'Formula') + miniCard('ex', 'Example') + '</div>' +
+      '<div class="tut-row">' + miniCard('name', 'Class of compound') + miniCard('fg', 'Functional group') + miniCard('gf', 'General formula') + miniCard('ex', 'Example') + '</div>' +
       '<p>The colour never tells you the class – you need your chemistry for that!</p>' },
     { t: 'Layers', h: '<div id="tut-layers" class="tut-demo"></div><p>Cards are stacked in layers. You can always <b>read</b> covered cards, but they are dimmed with a small lock ' +
       'and <b>cannot be picked</b> until every card on top of them is gone. Plan ahead!</p>' },
@@ -2651,7 +2652,7 @@
       var row = function (m, n, cards, unlock) { return '<div class="tv-mode"><b>' + m + '</b><span class="tv-cls">' + n + '</span>' + sets(cards) + '<small>' + unlock + '</small></div>'; };
       return '<div class="tv-ladder">' + row('Beginner', '3 classes', 3, 'Start here') + row('Easy', '6 classes', 4, ico('lock') + ' 3 Beginner wins') +
           row('Medium', '9 classes', 4, ico('lock') + ' 3 Easy wins') + row('Hard', '13 classes', 4, ico('lock') + ' 3 Medium wins') + row('Extreme', '17 + ? blocks', 4, ico('lock') + ' 3 Hard wins') + '</div>' +
-        '<p class="tv-key"><span><i class="t-name"></i>Class</span><span><i class="t-fg"></i>Group</span><span><i class="t-gf"></i>Formula</span><span><i class="t-ex"></i>Example</span><br>Beginner sets have no Formula card</p>' +
+        '<p class="tv-key"><span><i class="t-name"></i>Class</span><span><i class="t-fg"></i>Functional group</span><span><i class="t-gf"></i>General formula</span><span><i class="t-ex"></i>Example</span><br>Beginner sets have no General formula card</p>' +
         '<div class="tv-grid four">' +
           '<div class="tv-tile">' + ico('flask') + '<b>XP & rank</b><small>Easy and up</small></div>' +
           '<div class="tv-tile">' + ico('flame') + '<b>Streak</b><small>Play every day</small></div>' +
@@ -2839,7 +2840,7 @@
     ui.tut = { kind: 'easy', picks: 0, warned: true };
     var gfTile = g.tiles.filter(function (t) { return t.card.type === 'gf' && free(t); })[0] || g.tiles.filter(function (t) { return t.card.type === 'gf'; })[0];
     var steps = [{ target: null, dim: true, btn: 'Show me', text: '<b>Easy mode unlocked!</b> From now on every set has <b>4 cards</b>:' +
-      '<div class="tut-row coach-row">' + miniCard('name', 'Class') + miniCard('fg', 'Group') + miniCard('gf', 'Formula') + miniCard('ex', 'Example') + '</div>' }];
+      '<div class="tut-row coach-row">' + miniCard('name', 'Class') + miniCard('fg', 'Functional group') + miniCard('gf', 'General formula') + miniCard('ex', 'Example') + '</div>' }];
     if (gfTile) steps.push({ target: function () { return tutTile(gfTile.id); }, btn: 'Next', text: 'This is the new <b>General formula</b> card (orange label). It is the formula for the whole class – like <b>' + D.fmt(SERIES_BY_ID.alcohol.gf) + '</b> for alcohols.' });
     if (sid) {
       var order = ['name', 'fg', 'gf', 'ex'];
@@ -3330,7 +3331,7 @@
       var sN = load(); sN.easyNote = true; save();
       openModal(bigIcon('tubes') + '<h2>Easy mode: match 4 cards</h2><p>From Easy mode onwards, every set has <b>4 cards</b>: the <b>Class of compound</b>, ' +
         '<b>Functional group</b>, <b>General formula</b> and <b>Example</b> of the same class of compound.</p>' +
-        '<div class="tut-row">' + miniCard('name', 'Class of compound') + miniCard('fg', 'Group') + miniCard('gf', 'Formula') + miniCard('ex', 'Example') + '</div>',
+        '<div class="tut-row">' + miniCard('name', 'Class of compound') + miniCard('fg', 'Functional group') + miniCard('gf', 'General formula') + miniCard('ex', 'Example') + '</div>',
         [{ label: 'Got it', onClick: startTimer }]);
     } else startTimer();
   }
@@ -3411,7 +3412,7 @@
     var n = cards.length, html = '<div class="set-fan" id="set-fan" aria-hidden="true"><div class="sf-row">';
     cards.forEach(function (c, k) {
       var rot = (k - (n - 1) / 2) * 9, lift = Math.abs(k - (n - 1) / 2) * 7;
-      html += '<div class="sf-card" style="--r:' + rot + 'deg;--y:' + lift + 'px;--d:' + (k * 60) + 'ms">' + miniCard(c.type, c.text) + '</div>';
+      html += '<div class="sf-card" style="--r:' + rot + 'deg;--y:' + lift + 'px;--d:' + (k * 60) + 'ms">' + miniCard(c.type, c.text, true) + '</div>';
     });
     html += '</div><div class="sf-name">' + SERIES_BY_ID[m.series].name + '</div></div>';
     var f = el(html); document.body.appendChild(f);
