@@ -2351,7 +2351,7 @@
       '<div class="nc-line t-fg"><span>Group</span><b>' + noteFg(sr) + '</b></div>' +
       '<div class="nc-line t-gf"><span>Formula</span><b>' + (sr.id === 'phenol' ? 'None <small class="fg-name">(phenol: C<sub>6</sub>H<sub>5</sub>OH)</small>' : D.fmt(sr.gf)) + '</b></div>' +
       (p0 ? '<figure class="nc-pic"><img src="' + p0.f + '" alt="' + KIND_LABEL[p0.k] + ' of ' + p0.n + ' with the ' + p0.g + ' highlighted" loading="lazy"><figcaption>' + p0.n + '</figcaption></figure>' : '') +
-      (trick ? '<div class="nc-trick">' + trick.replace(/_\{([^}]*)\}/g, '<sub>$1</sub>') + '</div>' : '') +
+      (trick ? '<div class="nc-trick"><p>' + trick.replace(/_\{([^}]*)\}/g, '<sub>$1</sub>') + '</p>' + (DOODLE[sr.id] || '') + '</div>' : '') +
       '<button class="nc-more" aria-expanded="false">More examples <span aria-hidden="true">▾</span></button>' +
       '<div class="nc-extra"><ul class="nc-ex">' + ex + '</ul>' + notePics(sr) + '</div></div>';
   }

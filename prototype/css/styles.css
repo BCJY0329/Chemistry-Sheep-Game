@@ -1641,7 +1641,6 @@ body[data-screen="snap"] .home-fab, body[data-screen="draw"] .home-fab { display
 /* PROTOTYPE: Notes – 2 cards per row, memory trick inside each card */
 .npool { padding: 10px; }
 .npool .trick.shared { margin-bottom: 12px; }
-.npool .trick.shared .doodle { display: none; }
 .ngrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .ncard { padding: 9px 9px 8px; display: flex; flex-direction: column; gap: 4px; }
 .ncard h3 { font-size: 15px; margin: 0 0 2px; line-height: 1.2; }
@@ -1722,3 +1721,9 @@ body[data-screen="snap"] .home-fab, body[data-screen="draw"] .home-fab { display
 .warm-bar .wb-txt { font-size: 13.5px; line-height: 1.35; font-weight: 700; color: var(--ink); }
 .warm-bar .link-btn { justify-self: start; font-size: 12.5px; padding: 0; }
 .warm-sample { margin: 8px auto 0; display: flex; }
+
+.nc-trick p { margin: 0; }
+.nc-trick::before { content: none; }
+.nc-trick p::before { content: "💡 "; }
+.nc-trick .doodle { display: block; width: 100%; max-width: 120px; height: auto; margin: 4px auto 0; transform: rotate(-2deg); }
+.nc-trick .doodle.wide { max-width: 150px; transform: none; }
