@@ -3326,7 +3326,8 @@
     if (!resume && opts.easyGuide) { easyBegin(); return; }
     ui.tut = null;
     if (resume) { updateTime(); toast('Welcome back! Your saved game continues from ' + fmtTime(elapsed()), 2400); startTimer(); }
-    else if (mode === 'easy') {   // reminder: from Easy onwards, sets have 4 cards
+    else if (mode === 'easy' && !load().easyTut && !load().easyNote) {   // PROTOTYPE: only the first time (when the Easy intro was not seen), not every Easy round
+      var sN = load(); sN.easyNote = true; save();
       openModal(bigIcon('tubes') + '<h2>Easy mode: match 4 cards</h2><p>From Easy mode onwards, every set has <b>4 cards</b>: the <b>Class of compound</b>, ' +
         '<b>Functional group</b>, <b>General formula</b> and <b>Example</b> of the same class of compound.</p>' +
         '<div class="tut-row">' + miniCard('name', 'Class of compound') + miniCard('fg', 'Group') + miniCard('gf', 'Formula') + miniCard('ex', 'Example') + '</div>',
