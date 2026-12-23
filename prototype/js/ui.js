@@ -487,6 +487,7 @@
   /* ---------------- Screens & tab bar ---------------- */
   var current = 'home';
   function show(name) {
+    if (name === 'lab' && !labOpen()) { labLockedModal(); return; }   // PROTOTYPE: lab locked until Level 3
     if (name !== 'game' && ui && ui.tut) { coachHide(); ui.tut = null; }
     if (name === 'menu' || name === 'modes') name = 'home';
     if (name !== current) closeModal();
@@ -511,7 +512,7 @@
     if (name === 'records') renderRecords();
     if (name === 'progress' && STUDY) STUDY.renderProgress($('#progress-body'));
     if (name === 'battle' && !BT && !BOT) renderBattleLobby();
-    if (name === 'lab') renderLab();
+    if (name === 'lab') { renderLab(); if (load().labTutPending) setTimeout(labTour, 450); }
     if (name === 'snap') openSnap();
     if (name === 'draw') openDraw();
     if (name !== 'game') paintScenes();
@@ -657,9 +658,7 @@
   function snapStore() { var s = load(); s.snap = s.snap || { done: 0, points: 0, recent: [], bankHints: 0, bankShuffles: 0, tutorial: false }; return s.snap; }
   function renderSnapCard() {
     var st = snapStore();
-    $('#snapcard').innerHTML = '<div class="in"><div class="snap-ico">' + ico('camera') + '</div><div><div class="eyebrow">Orgo-Snap!</div><h3>Find the chemistry at home</h3>' +
-      '<p>' + (st.done ? st.done + ' snap' + (st.done === 1 ? '' : 's') + ' · ' + st.points + ' bonus marks' : 'Missions or snap anything · fun facts & eco score') +
-      (st.bankHints || st.bankShuffles ? ' · banked: ' + (st.bankHints ? '+' + st.bankHints + ' hint' + (st.bankHints > 1 ? 's' : '') : '') + (st.bankHints && st.bankShuffles ? ', ' : '') + (st.bankShuffles ? '+' + st.bankShuffles + ' shuffle' + (st.bankShuffles > 1 ? 's' : '') : '') : '') + '</p></div>' +
+    $('#snapcard').innerHTML = '<div class="in"><div class="snap-ico">' + ico('camera') + '</div><div><h3>Orgo-Snap!</h3></div>' +   // PROTOTYPE: title only
       '<button class="go" id="btn-snap">Play</button></div>';
     $('#btn-snap').addEventListener('click', function () { show('snap'); });
   }
@@ -698,7 +697,8 @@
     snap.photo = null; snap.picked = {}; snap.stage = 'mission'; snap.verdict = null;
     renderSnap();
   }
-  function renderSnap() {
+  function renderSnap() { renderSnapInner(); try { warmSnapDecor(); } catch (e) { /* warm-up decoration only */ } }
+  function renderSnapInner() {
     var st = snapStore(), it = snap.item, box = $('#snap-body');
     snap.mode = snap.mode || st.mode || 'missions';
     // Snap anything never shows a mission screen (fixes: opening Snap anything sometimes showed a mission)
@@ -1199,8 +1199,7 @@
   }
   function renderDrawCard() {
     var st = drawStore();
-    $('#drawcard').innerHTML = '<div class="in"><div class="snap-ico draw-ico">' + ico('pencil') + '</div><div><div class="eyebrow">Draw It!</div><h3>Draw the structure</h3>' +
-      '<p>' + (st.done ? st.right + ' right of ' + st.done + ' · ' + st.coins + ' coins earned' : 'Unlimited questions · ' + DRAW_COINS + ' coins for each right answer') + '</p></div>' +
+    $('#drawcard').innerHTML = '<div class="in"><div class="snap-ico draw-ico">' + ico('pencil') + '</div><div><h3>Draw It!</h3></div>' +   // PROTOTYPE: title only
       '<button class="go" id="btn-draw">Play</button></div>';
     $('#btn-draw').addEventListener('click', function () { show('draw'); });
   }
@@ -1362,7 +1361,8 @@
       (q.ans ? '<div><small>Condensed</small><div class="draw-cond">' + condHtml(q.ans) + '</div></div>' : '') +
       '<div><small>Expanded</small><div class="mol-box">' + q.aexp + '</div></div></div>' + why + '</div>';
   }
-  function renderDraw() {
+  function renderDraw() { renderDrawInner(); try { warmDrawDecor(); } catch (e) { /* warm-up decoration only */ } }
+  function renderDrawInner() {
     var q = draw.q, box = $('#draw-body'), st = drawStore();
     if (!q) { drawNext(); return; }
     var gWait = drawGuided() && DW.GUIDE_TYPES[q.t] && !DW.ready();   // RDKit still downloading: show the question now, the steps when it is ready
@@ -1599,7 +1599,7 @@
     DW.load().catch(function () {});   // start loading the marker (RDKit) while the player draws
     loadDrawBank().then(function () {
       if (current !== 'draw') return;
-      if (!draw.q) drawNext(); else renderDraw();
+      if (!warmDrawPick()) { if (!draw.q) drawNext(); else renderDraw(); }
       var dst = drawStore(); if (!dst.intro) { dst.intro = true; save(); drawIntro(function () {}); }
     }, function () { $('#draw-body').innerHTML = '<div class="card snap-mission"><h2>Could not load Draw It!</h2><p>Check your internet, then open it again.</p><div class="btns"><button class="btn" id="draw-reload">Try again</button></div></div>';
       $('#draw-reload').addEventListener('click', openDraw); });
@@ -1891,8 +1891,36 @@
     return true;
   }
 
+  /* PROTOTYPE: the lab opens at Level 3 (Lab Technician). Players who already started their lab keep it. */
+  var LAB_LEVEL = 3;
+  function labOpen() {
+    var s = load(); if (s.labOpen) return true;
+    var b = bank(); if (rankInfo(s.xp).level >= LAB_LEVEL || LB.fixedCount(b) > 0 || Object.keys(b.deco || {}).length || Object.keys(b.up || {}).length || Object.keys(b.buys || {}).length) { s.labOpen = true; save(); return true; }
+    return false;
+  }
+  function labLockedInfo() { var s = load(), need = RANKS[LAB_LEVEL - 1][0]; return { need: need, left: Math.max(0, need - (s.xp || 0)), name: RANKS[LAB_LEVEL - 1][1], pct: Math.min(100, Math.round((s.xp || 0) / need * 100)) }; }
+  function labLockedModal() {
+    var li = labLockedInfo();
+    openModal(bigIcon('lock') + '<h2>Your lab opens at Level ' + LAB_LEVEL + '</h2><p>Reach <b>' + li.name + '</b> to open your lab and its shop. You need <b>' + li.left + ' more XP</b>.</p>' +
+      '<div class="lab-lock-bar"><i style="width:' + li.pct + '%"></i></div><p class="small-note">Win rounds from Easy up to earn XP. Keep the coins you win – you can spend them as soon as the lab opens.</p>', [{ label: 'OK' }]);
+  }
   /* --- home banner: your own lab --- */
   function renderLabChip() {
+    var band = $('#home-scene') && $('#home-scene').parentElement;
+    if (!labOpen()) {
+      var li = labLockedInfo();
+      if (band) {
+        band.classList.add('lab-locked');
+        var v = $('#lab-veil') || band.appendChild(el('<div class="lab-veil" id="lab-veil" role="button" tabindex="0"></div>'));
+        v.innerHTML = '<span class="lk">' + ICON.lock + '</span><b>Your lab opens at Level ' + LAB_LEVEL + '</b><small>' + li.name + ' · ' + li.left + ' XP to go</small><div class="bar"><i style="width:' + li.pct + '%"></i></div>';
+        v.onclick = labLockedModal; v.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); labLockedModal(); } };
+      }
+      $('#lab-chip').classList.add('locked');
+      $('#lab-chip').innerHTML = ICON.lock + '<span>My lab · Level ' + LAB_LEVEL + '</span>';
+      return;
+    }
+    if (band) { band.classList.remove('lab-locked'); var ov = $('#lab-veil'); if (ov) ov.remove(); }
+    $('#lab-chip').classList.remove('locked');
     var b = bank(), n = LB.fixedCount(b);
     $('#lab-chip').innerHTML = coinHtml(coinsNow()) + '<span>' + (n < LB.RENO.length ? 'My lab · ' + n + '/' + LB.RENO.length + ' renovated' : 'My lab · Shop') + '</span>' + ICON.back.replace('<svg', '<svg class="chev"');
   }
@@ -2281,7 +2309,7 @@
     return '<div class="trick ' + (cls || '') + '"><div class="trick-txt"><span class="trick-tag">💬 Memory trick</span><p>' + txt + '</p></div>' + (DOODLE[key] || '') + '</div>';
   }
   /* Notes page = 3 tabs: the summary notes (as before), memory tricks (pools), flashcards */
-  var notesTab = 'notes', tricksDone = false;
+  var notesTab = 'notes', tricksDone = false;   // PROTOTYPE: the tricks tab is merged into Notes
   /* Notes page: the functional group with its name in brackets, as in the user's SK025 notes (Sir Haikal). Alkane has none: "–". */
   var FG_NAME = { alkene: 'carbon–carbon double bond', alkyne: 'carbon–carbon triple bond', alcohol: 'hydroxyl', carboxylic: 'carboxyl',
     ester: 'carboalkoxy', haloalkane: 'halogen', aldehyde: 'carbonyl', ketone: 'carbonyl', ether: 'alkoxy', acylchloride: 'acyl chloride',
@@ -2291,22 +2319,41 @@
     var tabs = $('#notes-tabs');
     if (!tabs.dataset.ready) {
       tabs.dataset.ready = 1;
-      var LBL = { notes: [ico('notes'), 'Notes'], tricks: [ico('hint'), 'Memory tricks'], cards: [ico('cards'), 'Flashcards'] };
+      var LBL = { notes: [ico('notes'), 'Notes & tricks'], tricks: [ico('hint'), 'Memory tricks'], cards: [ico('cards'), 'Flashcards'] };
+      var tb = tabs.querySelector('[data-ntab="tricks"]'); if (tb) tb.remove();
       tabs.querySelectorAll('[data-ntab]').forEach(function (b) {
         var k = b.getAttribute('data-ntab'); b.innerHTML = LBL[k][0] + '<span>' + LBL[k][1] + '</span>';
         b.addEventListener('click', function () { setNotesTab(k); });
       });
     }
+    if (notesTab === 'tricks') notesTab = 'notes';
     setNotesTab(notesTab, true);
     if (notesDone) return; notesDone = true;
-    var list = $('#notes-list');
-    D.SERIES.forEach(function (s, i) {
-      var ex = s.ex.map(function (e) { return '<b>' + D.fmt(e[0]) + '</b> <span class="exname">(' + e[1] + ')</span>'; }).join('<br>');
-      list.appendChild(el('<div class="note" id="note-' + s.id + '"><h3>' + (i + 1) + '. ' + s.name + (s.aka ? ' <small>/ ' + s.aka.charAt(0).toUpperCase() + s.aka.slice(1) + '</small>' : '') + '</h3>' +
-        '<div class="note-row t-fg"><span>Functional group</span><b>' + noteFg(s) + '</b></div>' +
-        '<div class="note-row t-gf"><span>General formula</span><b>' + (s.id === 'phenol' ? 'None <small class="fg-name">(molecular formula of phenol: C<sub>6</sub>H<sub>5</sub>OH)</small>' : D.fmt(s.gf)) + '</b></div>' +
-        '<div class="note-row t-ex"><span>Examples</span><div>' + ex + '</div></div>' + notePics(s) + '</div>'));
+    /* PROTOTYPE: notes + memory tricks in one place – pools of related classes, 2 cards per row */
+    var list = $('#notes-list'), num = {};
+    D.SERIES.forEach(function (x, i) { num[x.id] = i + 1; });
+    POOLS.forEach(function (pl, pi) {
+      var html = '<section class="pool npool"><div class="pool-head"><span>Pool ' + (pi + 1) + '</span>' + pl.t + '</div>';
+      if (pl.trick) html += bubbleHtml(pl.trick, pl.key, 'shared');
+      html += '<div class="ngrid">' + pl.ids.map(function (id) { return noteCard(SERIES_BY_ID[id], num[id]); }).join('') + '</div></section>';
+      list.appendChild(el(html));
     });
+    list.querySelectorAll('.nc-more').forEach(function (b) {
+      b.addEventListener('click', function () { var c = b.closest('.ncard'), open = c.classList.toggle('open'); b.setAttribute('aria-expanded', open); b.firstChild.textContent = open ? 'Less ' : 'More examples '; });
+    });
+  }
+  var OWN_TRICK = { alkane: 'Alk-<b>A</b>NE: <b>a</b> is the 1st vowel → <b>1</b> bond, C–C.', alkene: 'Alk-<b>E</b>NE: <b>e</b> is the 2nd → <b>2</b> bonds, C=C.', alkyne: 'Alk-<b>Y</b>NE: <b>y</b> is the 3rd → <b>3</b> bonds, C≡C.' };
+  function noteCard(sr, n) {
+    var pics = (window.NOTES_PICS || {})[sr.id] || [], p0 = pics[0];
+    var trick = TRICK[sr.id] || OWN_TRICK[sr.id];
+    var ex = sr.ex.map(function (e) { return '<li><b>' + D.fmt(e[0]) + '</b> <span class="exname">(' + e[1] + ')</span></li>'; }).join('');
+    return '<div class="note ncard" id="note-' + sr.id + '"><h3>' + n + '. ' + sr.name + '</h3>' +
+      '<div class="nc-line t-fg"><span>Group</span><b>' + noteFg(sr) + '</b></div>' +
+      '<div class="nc-line t-gf"><span>Formula</span><b>' + (sr.id === 'phenol' ? 'None <small class="fg-name">(phenol: C<sub>6</sub>H<sub>5</sub>OH)</small>' : D.fmt(sr.gf)) + '</b></div>' +
+      (p0 ? '<figure class="nc-pic"><img src="' + p0.f + '" alt="' + KIND_LABEL[p0.k] + ' of ' + p0.n + ' with the ' + p0.g + ' highlighted" loading="lazy"><figcaption>' + p0.n + '</figcaption></figure>' : '') +
+      (trick ? '<div class="nc-trick">' + trick.replace(/_\{([^}]*)\}/g, '<sub>$1</sub>') + '</div>' : '') +
+      '<button class="nc-more" aria-expanded="false">More examples <span aria-hidden="true">▾</span></button>' +
+      '<div class="nc-extra"><ul class="nc-ex">' + ex + '</ul>' + notePics(sr) + '</div></div>';
   }
   function setNotesTab(k, quiet) {
     notesTab = k;
@@ -2527,8 +2574,7 @@
       '<div class="fc-score"><span><b>' + known + '</b> / ' + total + '</span><small>known first time</small></div>' +
       '<div class="fc-bar big"><i style="width:' + pct + '%"></i></div>' +
       (miss.length ? '<div class="fc-review"><h4>Review these classes</h4>' + miss.map(function (s) {
-        return '<div class="fc-rev-row"><b>' + s.name + '</b><span><button class="chip small" data-goto="note" data-id="' + s.id + '">' + ico('notes') + ' Notes</button>' +
-          (TRICK[s.id] || s.id === 'alkane' || s.id === 'alkene' || s.id === 'alkyne' ? '<button class="chip small" data-goto="trick" data-id="' + s.id + '">' + ico('hint') + ' Trick</button>' : '') + '</span></div>';
+        return '<div class="fc-rev-row"><b>' + s.name + '</b><span><button class="chip small" data-goto="note" data-id="' + s.id + '">' + ico('notes') + ' Notes & trick</button></span></div>';
       }).join('') + '</div>' : '<p>You knew every card on the first try.</p>') +
       '<div class="btns"><button class="btn" id="fc-again">New set of ' + total + '</button><button class="btn alt" id="fc-change">Change settings</button></div></div>';
     $('#fc-again').addEventListener('click', startDeck);
@@ -2536,8 +2582,8 @@
     document.querySelectorAll('#cards-body [data-goto]').forEach(function (b) {
       b.addEventListener('click', function () {
         var id = b.getAttribute('data-id'), toTrick = b.getAttribute('data-goto') === 'trick';
-        setNotesTab(toTrick ? 'tricks' : 'notes');
-        var target = toTrick ? $('#trick-' + id) : $('#note-' + id);
+        setNotesTab('notes');
+        var target = $('#note-' + id);
         if (target) setTimeout(function () { target.scrollIntoView({ behavior: 'smooth', block: 'start' }); target.classList.remove('flash-hl'); void target.offsetWidth; target.classList.add('flash-hl'); }, 60);
       });
     });
@@ -2563,16 +2609,33 @@
     { t: 'Undo, Hint, Shuffle', h: '<ul><li><b>Undo (unlimited):</b> tap a tray card twice, or press Undo, to send it back to its exact spot on the board. ' +
       'Each undo adds <b>+20 seconds</b> to your time and takes away <b>10 points</b>.</li>' +
       '<li><b>Hint (3 per round):</b> highlights a good card to pick next.</li><li><b>Shuffle (1 per round):</b> re-deals the cards still on the board.</li></ul>' },
-    { t: 'Boss and ? blocks', h: '<p><b>Boss (Medium, Hard, Extreme):</b> after you clear the board, a real molecule appears. Tick <b>every</b> functional group in it and press Submit. ' +
-      'You must beat the boss to pass the round, and you have 5 tries. The faster you answer, the bigger the bonus; wrong tries cost bonus points. ' +
-      'After 5 wrong tries the round is lost and the answer is shown with every group circled.</p>' +
-      '<p><b>? blocks (Extreme):</b> tap a free ? block to answer an SK025 question. Right = the block disappears and frees the cards under it. ' +
-      'Wrong or too slow (2 minutes) = +30 s, and the block asks a new question next time. 4 wrong answers end the round.</p>' },
-    { t: 'Modes, rank and streak', h: '<ul><li><b>Beginner:</b> 3 of the 17 classes – match only Class of compound, Functional group and Example.</li>' +
-      '<li><b>Easy:</b> 6 classes – from Easy onwards each set has 4 cards: Class of compound, Functional group, General formula and Example.</li><li><b>Medium:</b> 9 classes – unlock by winning 3 Easy rounds.</li>' +
-      '<li><b>Hard:</b> 13 of the 17 classes – unlock by winning 3 Medium rounds.</li><li><b>Extreme:</b> all 17 classes plus ? question blocks – unlock by winning 3 Hard rounds.</li></ul><p>Every round earns XP for your Lab ID rank. Play every day to grow your streak, ' +
-      'try <b>Today\'s Experiment</b> (a different twist every day) for bonus points, and free the plushies on the <b>Plushie shelf</b> – each class\' glass cracks a little more every time you clear one of its sets.</p>' +
-      '<div class="btns" style="margin-top:14px"><button class="btn" id="tut-practice">Try a practice round</button></div>' }
+    { t: 'Boss and ? blocks', h: (function () {   // PROTOTYPE: pictures instead of long text
+      var chip = function (cls, t) { return '<span class="tv-chip ' + cls + '">' + t + '</span>'; };
+      return '<div class="tv-grid">' +
+        '<div class="tv-panel"><div class="tv-head"><span class="tv-ico boss">' + ico('trophy') + '</span><div><b>Boss</b><small>Medium · Hard · Extreme</small></div></div>' +
+          '<ol class="tv-flow"><li>Clear the board</li><li>A real molecule appears</li><li>Tick <b>every</b> functional group</li><li>Submit</li></ol>' +
+          '<div class="tv-chips">' + chip('ok', 'Faster = bigger bonus') + chip('', '5 tries') + chip('bad', '5 wrong = round lost') + '</div></div>' +
+        '<div class="tv-panel"><div class="tv-head"><span class="tv-ico q">?</span><div><b>? blocks</b><small>Extreme</small></div></div>' +
+          '<ol class="tv-flow"><li>Tap a free ? block</li><li>Answer an SK025 question</li></ol>' +
+          '<div class="tv-res"><span class="ok">' + ico('check') + ' Right</span>Block disappears, cards under it are free</div>' +
+          '<div class="tv-res"><span class="bad">' + ico('close') + ' Wrong or 2 min</span>+30 s, new question next time</div>' +
+          '<div class="tv-chips">' + chip('bad', '4 wrong = round over') + '</div></div>' +
+        '</div>';
+    })() },
+    { t: 'Modes, rank and streak', h: (function () {
+      var sets = function (n) { var t = ['name', 'fg', 'gf', 'ex'], o = ''; for (var i = 0; i < 4; i++) if (n === 4 || t[i] !== 'gf') o += '<i class="t-' + t[i] + '"></i>'; return '<span class="tv-set">' + o + '</span>'; };
+      var row = function (m, n, cards, unlock) { return '<div class="tv-mode"><b>' + m + '</b><span class="tv-cls">' + n + '</span>' + sets(cards) + '<small>' + unlock + '</small></div>'; };
+      return '<div class="tv-ladder">' + row('Beginner', '3 classes', 3, 'Start here') + row('Easy', '6 classes', 4, ico('lock') + ' 3 Beginner wins') +
+          row('Medium', '9 classes', 4, ico('lock') + ' 3 Easy wins') + row('Hard', '13 classes', 4, ico('lock') + ' 3 Medium wins') + row('Extreme', '17 + ? blocks', 4, ico('lock') + ' 3 Hard wins') + '</div>' +
+        '<p class="tv-key"><span><i class="t-name"></i>Class</span><span><i class="t-fg"></i>Group</span><span><i class="t-gf"></i>Formula</span><span><i class="t-ex"></i>Example</span><br>Beginner sets have no Formula card</p>' +
+        '<div class="tv-grid four">' +
+          '<div class="tv-tile">' + ico('flask') + '<b>XP & rank</b><small>Easy and up</small></div>' +
+          '<div class="tv-tile">' + ico('flame') + '<b>Streak</b><small>Play every day</small></div>' +
+          '<div class="tv-tile">' + ico('star') + '<b>Today\'s Experiment</b><small>Daily twist, bonus pts</small></div>' +
+          '<div class="tv-tile">' + ico('tubes') + '<b>Plushie shelf</b><small>Clear sets to free them</small></div>' +
+        '</div>' +
+        '<div class="btns" style="margin-top:14px"><button class="btn" id="tut-practice">Try a practice round</button></div>';
+    })() }
   ];
   var tutIdx = 0;
   function renderTutorial() {
@@ -2629,6 +2692,8 @@
     return c;
   }
   var BEE_MINI = '<img src="icons/icon-192.png" alt="" width="40" height="40">';
+  /* PROTOTYPE: a random plushie from the shelf guides each tutorial */
+  function guidePlush() { var ids = Object.keys(Plush.ANIMALS); return ids[Math.floor(Math.random() * ids.length)]; }
   /* step = { target: element or selector function, text, btn, only (tile id the player must tap), dim } */
   function coach(step) {
     var c = coachEl(); ui.tut.step = step;
@@ -2636,8 +2701,18 @@
     ui.tut.wait = !!step.btn;
     $('.coach-txt', c).innerHTML = step.text;
     var bb = $('.coach-btns', c); bb.innerHTML = '';
-    if (step.btn) { var b = el('<button class="btn small">' + step.btn + '</button>'); b.addEventListener('click', function () { sfx.pick(); var f = step.next; step.next = null; if (f) f(); }); bb.appendChild(b); }
-    if (step.skip !== false) { var sk = el('<button class="link-btn coach-skip">' + (ui.tut && ui.tut.kind === 'tour' ? 'Skip tour' : 'Skip tutorial') + '</button>'); sk.addEventListener('click', tutSkip); bb.appendChild(sk); }
+    // PROTOTYPE: "tap anywhere to continue" instead of a Next button (choice steps keep real buttons)
+    var go = function () { sfx.pick(); var f = step.next; step.next = null; if (f) f(); };
+    c.onclick = null; c.classList.remove('tapnext');
+    if (step.choices) step.choices.forEach(function (ch) { var b = el('<button class="btn small' + (ch.alt ? ' alt' : '') + '">' + ch.label + '</button>'); b.addEventListener('click', function (e) { e.stopPropagation(); sfx.pick(); step.next = null; ch.go(); }); bb.appendChild(b); });
+    else if (step.btn) {
+      bb.appendChild(el('<span class="coach-tap">Tap anywhere to continue</span>'));
+      var shown = Date.now(); c.classList.add('tapnext');
+      c.onclick = function (e) { if (e.target.closest && e.target.closest('.coach-skip')) return; if (Date.now() - shown < 350) return; c.onclick = null; c.classList.remove('tapnext'); go(); };
+    }
+    if (step.skip !== false) { var sk = el('<button class="link-btn coach-skip">' + (ui.tut && ui.tut.kind === 'tour' ? 'Skip tour' : 'Skip tutorial') + '</button>'); sk.addEventListener('click', function (e) { e.stopPropagation(); tutSkip(); }); bb.appendChild(sk); }
+    if (!ui.tut.guide) ui.tut.guide = guidePlush();
+    $('.coach-who', c).innerHTML = '<svg viewBox="4 8 92 92" role="img" aria-label="' + Plush.ANIMALS[ui.tut.guide].name + ' plushie">' + Plush.plush(ui.tut.guide) + '</svg>';
     c.classList.remove('hidden'); c.classList.toggle('no-dim', !step.dim); c.classList.toggle('tour', !!(ui.tut && ui.tut.kind === 'tour'));
     c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop');
     coachPlace();
@@ -2664,10 +2739,11 @@
     arrow.style.top = (useBelow ? r.bottom + 6 : r.top - 62) + 'px';
     arrow.classList.toggle('up', useBelow);
   }
-  function coachHide() { var c = $('#coach'); if (c) c.classList.add('hidden'); if (ui.tut) { ui.tut.step = null; ui.tut.only = null; ui.tut.wait = false; } }
+  function coachHide() { var c = $('#coach'); if (c) { c.classList.add('hidden'); c.classList.remove('tapnext'); c.onclick = null; } if (ui.tut) { ui.tut.step = null; ui.tut.only = null; ui.tut.wait = false; } }
   function tutStart() {
     var s = load(); s.tutAsked = true; save();
     var pool = shuffled(['alcohol', 'alkene', 'carboxylic', 'ketone', 'aldehyde', 'amine', 'ester', 'alkane', 'haloalkane']);
+    if (s.warm === 'game') { pool = ['carboxylic'].concat(pool.filter(function (x) { return x !== 'carboxylic'; })); s.warm = 'done'; save(); }
     startGame('practice', { tutorial: true, types: TUT_TYPES, shape: 'pyramid', seriesIds: pool.slice(0, 3) });
   }
   function tutBegin() {
@@ -2754,6 +2830,7 @@
   function easyDone() { coachHide(); ui.tut = null; var s = load(); s.easyTut = true; save(); startTimer(); }
   function tutSkip() {
     if (ui.tut && ui.tut.kind === 'tour') { tourEnd(false); return; }
+    if (ui.tut && ui.tut.kind === 'lab') { coachHide(); ui.tut = null; return; }
     if (ui.tut && ui.tut.kind === 'easy') { easyDone(); return; }
     coachHide(); var s = load(); s.tutAsked = true; save();
     if (ui.tut && G && G.status === 'playing') { ui.tut.phase = 'free'; startTimer(); toast('Tutorial tips off – clear the board your way', 2200); }
@@ -2781,23 +2858,18 @@
   }
 
   /* PROTOTYPE: app tour for new players – shows where everything is, then offers the tutorial round */
-  function tourSteps() {
-    var n = function (go) { return function () { return $('#tabbar [data-go="' + go + '"]'); }; };
+  function tourSteps() {   // PROTOTYPE: short tour – where things are; the warm-up comes right after
+    var lab = labOpen() ? '<b>My lab and the shop</b><br>Spend the coins you win on renovations and decorations for your lab.'
+      : '<b>Your lab</b> 🔒<br>Opens at <b>Level ' + LAB_LEVEL + '</b> (' + RANKS[LAB_LEVEL - 1][1] + '). Keep the coins you win – you\'ll spend them on renovations and decorations.';
     return [
-      { target: null, dim: true, btn: 'Show me around', text: '<b>Welcome to Orgo-Go!</b><br>Here\'s a quick tour so you know where everything is. It takes about a minute.' },
-      { target: '#sec-play .play-card', text: '<b>The main game</b><br>Match cards of the same class of compound to clear the board. Pick a level here and press <b>Play</b>. Start with <b>Beginner</b> – win 3 rounds to unlock the next level.' },
-      { target: '#snapcard', text: '<b>Orgo-Snap!</b><br>Find chemistry in everyday things at home. Snap a photo, discover the compound inside and name its functional groups.' },
-      { target: '#drawcard', text: '<b>Draw It!</b><br>Draw structures on the whiteboard or on paper and get them marked. Stuck? Switch to <b>Guided</b> and it shows you step by step.' },
-      { target: '#daily', text: '<b>Today\'s Experiment</b><br>A new challenge every day, with <b>bonus points</b>.' },
-      { target: '#labid', text: '<b>Your lab rank</b><br>Games from <b>Easy</b> up earn XP. Fill the bar to rank up, from Lab Visitor all the way to Professor of Chemistry. The flame counts how many days in a row you\'ve played.' },
-      { target: '#sec-collection .shelf-card', text: '<b>Plushie shelf</b><br>Each class of compound has a plushie trapped in a tube. Clear its set 3 times in games to free it. Tap a tube to revise that class.' },
-      { target: '#lab-chip', scroll: 'top', text: '<b>My lab and the shop</b><br>Spend the coins you win on renovations and decorations for your lab.' },
-      { target: n('tutorial'), place: 'above', text: '<b>Tutorial</b><br>The full rules of the main game, step by step, plus the guided tutorial round.' },
-      { target: n('notes'), place: 'above', text: '<b>Notes</b><br>Revision notes for all 17 classes of compound, plus memory tricks and flashcards.' },
-      { target: n('battle'), place: 'above', text: '<b>Battle</b><br>Play 1 vs 1 – race a friend online or play against a bot. Fastest to clear wins.' },
-      { target: n('records'), place: 'above', text: '<b>Ranks</b><br>Your own records, plus the online rankings for players and classes.' },
-      { target: function () { return $('#btn-settings'); }, place: 'above', text: '<b>Settings</b><br>Sound, music, your account, the help centre – and you can replay this tour here.' },
-      { target: '#btn-play', scroll: 'center', btn: 'Let\'s play!', last: true, skip: false, text: '<b>That\'s everything!</b><br>Orgo-Snap! and Draw It! each have their own short how-to the first time you open them. Ready? Tap <b>Let\'s play!</b> for a quick guided first game.' }
+      { target: null, dim: true, btn: 'Show me around', text: '<b>Welcome to Orgo-Go!</b><br>Here\'s a quick look at where everything is.' },
+      { target: '#snapcard', text: '<b>Orgo-Snap!</b><br>Find chemistry in everyday things at home: snap a photo and discover the compound inside.' },
+      { target: '#drawcard', text: '<b>Draw It!</b><br>Draw structures and get them marked. Stuck? <b>Guided</b> shows you step by step.' },
+      { target: '#sec-play .play-card', text: '<b>The main game</b><br>Match cards of the same class of compound to clear the board. Start with <b>Beginner</b>.' },
+      { target: '#sec-collection .shelf-card', text: '<b>Plushie shelf</b><br>Clear a class\'s set 3 times in games to free its plushie.' },
+      { target: '#lab-chip', scroll: 'top', text: lab },
+      { target: function () { return $('#tabbar'); }, place: 'above', text: '<b>Down here</b><br>Tutorial, Notes & memory tricks, Battle, Ranks and Settings (you can replay this tour there).' },
+      { target: null, dim: true, last: true, skip: false, text: '<b>Let\'s warm up!</b><br>Before your first game: snap something from home, draw it, then play a board with it. About 5 minutes.' }
     ];
   }
   function tourStart(done) {
@@ -2805,6 +2877,7 @@
     closeModal(); show('home');
     var steps = tourSteps(), i = 0, total = steps.length;
     if (!done) { var lastStep = steps[steps.length - 1]; lastStep.btn = 'Done'; lastStep.text = '<b>That\'s everything!</b><br>Orgo-Snap! and Draw It! each have their own short how-to the first time you open them.'; }
+    else steps[steps.length - 1].btn = 'Start warm-up';
     ui.tut = { kind: 'tour', done: done };
     var scH = $('#screen-home .scroll');
     if (scH && !tourStart.bound) { tourStart.bound = true; scH.addEventListener('scroll', function () { if (ui.tut && ui.tut.kind === 'tour' && ui.tut.step) coachPlace(); }, { passive: true }); }
@@ -2812,6 +2885,7 @@
       var st = steps[i++]; if (!st) { tourEnd(false); return; }
       if (!st.btn) st.btn = 'Next';
       st.next = st.last ? function () { tourEnd(true); } : run;
+      if (st.last && done) st.choices = [{ label: 'Start warm-up', go: function () { tourEnd(true); } }, { label: 'Skip warm-up', alt: true, go: function () { var s0 = load(); s0.warm = 'done'; save(); tourEnd(false); } }];
       if (i > 1) st.text += '<div class="tour-count">' + (i - 1) + ' / ' + (total - 1) + '</div>';
       var t = typeof st.target === 'function' ? st.target() : st.target ? $(st.target) : null;
       var sc = $('#screen-home .scroll');
@@ -2824,6 +2898,17 @@
     run();
     return true;
   }
+  /* PROTOTYPE: short lab tutorial, shown once when the lab opens */
+  function labTour() {
+    var s = load(); if (!s.labTutPending || current !== 'lab') return; s.labTutPending = false; save();
+    var steps = [
+      { target: '#lab-view', text: '<b>Welcome to your lab!</b><br>It starts out messy. Each marker is a job – tap one to fix it with your coins.' },
+      { target: '.lab-tabs', text: '<b>The shop</b><br><b>Renovate</b> the basics first. Then <b>Decorate</b> it, buy <b>Upgrades</b>, and stock up on <b>Power-ups</b> for your games.' },
+      { target: '#lab-head .lab-pill', text: '<b>Your coins</b><br>Win rounds from Easy up to earn more. Your freed plushies come and live here too.' }
+    ], i = 0;
+    ui.tut = { kind: 'lab' };
+    (function run() { var st = steps[i++]; if (!st) { coachHide(); ui.tut = null; return; } st.btn = 'Next'; st.next = run; coach(st); })();
+  }
   function tourEnd(play) {
     var done = ui.tut && ui.tut.kind === 'tour' ? ui.tut.done : null;
     coachHide(); var c = $('#coach'); if (c) c.classList.remove('tour');
@@ -2831,10 +2916,74 @@
     var sc = $('#screen-home .scroll'); if (sc) sc.scrollTo({ top: 0, behavior: 'smooth' });
     if (play === true && done) setTimeout(done, 300);   // only "Let's play!" goes on to the tutorial round
   }
+  /* PROTOTYPE: warm-up for new players – one compound all the way: Orgo-Snap! (vinegar) → Draw It! (ethanoic acid) → tutorial round with carboxylic acid */
+  var WARM_ITEM = 'Vinegar', WARM_DRAW = 'd148';
+  function warmNow() { return load().warm || ''; }
+  function warmSet(v) { var s = load(); s.warm = v; save(); }
+  function warmStart() {
+    warmSet('snap');
+    var it = SNAP.filter(function (x) { return x.item === WARM_ITEM; })[0];
+    var st = snapStore(); st.mode = 'missions'; st.tutorial = true; save();
+    snap.mode = 'missions'; snap.item = it; snap.stage = 'mission'; snap.verdict = null; snap.picked = {}; if (snap.photo) URL.revokeObjectURL(snap.photo); snap.photo = null;
+    show('snap');
+    setTimeout(function () { snapTutorial(function () {}); }, 300);
+  }
+  function warmBar(n, txt) {
+    return '<div class="warm-bar"><span class="wb-step">Warm-up ' + n + ' of 3</span><span class="wb-txt">' + txt + '</span><button class="link-btn" id="warm-skip">Skip warm-up</button></div>';
+  }
+  function warmBind() { var b = $('#warm-skip'); if (b) b.addEventListener('click', function () { warmSet('done'); toast('Warm-up skipped – the main game is on the home page', 2600); show('home'); }); }
+  var SAMPLE_VINEGAR = 'data:image/svg+xml;utf8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"><rect width="200" height="200" fill="#e9e3d2"/><rect y="150" width="200" height="50" fill="#b9a07a"/>' +
+    '<rect x="86" y="20" width="28" height="20" rx="4" fill="#c2412d"/><path d="M88 40h24v22l18 24v86a10 10 0 0 1-10 10H80a10 10 0 0 1-10-10V86l18-24z" fill="#f5edcf" stroke="#1f4035" stroke-width="4"/>' +
+    '<rect x="70" y="102" width="60" height="50" fill="#fbfaef" stroke="#1f4035" stroke-width="3"/><text x="100" y="124" text-anchor="middle" font-family="sans-serif" font-weight="900" font-size="12" fill="#1f4035">VINEGAR</text><text x="100" y="140" text-anchor="middle" font-family="sans-serif" font-size="8" fill="#1f4035">5% acidity</text></svg>');
+  function warmSnapDecor() {
+    if (warmNow() !== 'snap' || current !== 'snap' || snap.mode !== 'missions' || !snap.item || snap.item.item !== WARM_ITEM) return;
+    var box = $('#snap-body'); if (!box || box.querySelector('.warm-bar')) return;
+    var msg = snap.stage === 'mission' ? 'Find some vinegar at home and snap it. No vinegar nearby? Use our sample photo.'
+      : snap.stage === 'quiz' ? 'Vinegar contains <b>ethanoic acid</b>. Tick its functional group – look for <b>–COOH</b>.'
+      : snap.stage === 'result' ? 'Nice! Next, draw ethanoic acid yourself.' : 'Checking your photo…';
+    box.insertAdjacentHTML('afterbegin', warmBar(1, msg));
+    if (snap.stage === 'mission') {
+      var skip = $('#snap-skip'); if (skip) skip.remove();
+      var btns = box.querySelector('.snap-btns');
+      if (btns) { btns.insertAdjacentHTML('afterend', '<button class="btn alt warm-sample" id="warm-sample">' + ico('upload') + ' Use a sample photo</button>');
+        $('#warm-sample').addEventListener('click', function () { sfx.pick(); snap.photo = SAMPLE_VINEGAR; snap.verdict = { status: 'match' }; snap.stage = 'quiz'; renderSnap(); }); }
+    }
+    if (snap.stage === 'result') {
+      var nx = $('#snap-next'); if (nx) nx.remove();
+      box.insertAdjacentHTML('beforeend', '<div class="btns"><button class="btn" id="warm-to-draw">Next: Draw It! ▶</button></div>');
+      $('#warm-to-draw').addEventListener('click', function () {
+        sfx.pick(); warmSet('draw');
+        var d = drawStore(); d.guided = true; d.intro = true; save();
+        draw.q = null; show('draw');
+      });
+    }
+    warmBind();
+  }
+  function warmDrawPick() {   // Draw It! during the warm-up: the guided ethanoic acid question
+    if (warmNow() !== 'draw') return false;
+    var q = DQ.filter(function (x) { return x.id === WARM_DRAW; })[0]; if (!q) return false;
+    var d = drawStore(); d.guided = true; save();
+    draw.q = q; if (draw.photo) URL.revokeObjectURL(draw.photo);
+    draw.photo = null; draw.stage = 'question'; draw.res = null; draw.shown = false; draw.paid = false; draw.tries = 0; draw.step = 0; draw.gres = null; draw.afterDemo = false;
+    WB.strokes = []; WB.tool = 'pen'; renderDraw(); return true;
+  }
+  function warmDrawDecor() {
+    if (warmNow() !== 'draw' || current !== 'draw' || !draw.q || draw.q.id !== WARM_DRAW) return;
+    var box = $('#draw-body'); if (!box || box.querySelector('.warm-bar')) return;
+    var doneG = draw.stage === 'gstep' && draw.gres && draw.gres.ok && (DW.guide(draw.q)[draw.step] || {}).final;
+    var doneN = draw.stage === 'result' && draw.res && draw.res.result === 'right';
+    box.insertAdjacentHTML('afterbegin', warmBar(2, doneG || doneN ? 'Well done! Now play your first board – ethanoic acid\'s class is in it.' : 'Draw <b>ethanoic acid</b> step by step. Tap <b>Show me this step</b> if you\'re not sure.'));
+    if (doneG || doneN) {
+      box.insertAdjacentHTML('beforeend', '<div class="btns"><button class="btn" id="warm-to-game">Next: your first game ▶</button></div>');
+      $('#warm-to-game').addEventListener('click', function () { sfx.pick(); warmSet('game'); tutStart(); });
+    } else box.insertAdjacentHTML('beforeend', '<div class="btns"><button class="btn small alt" id="warm-to-game2">Skip to the game ▶</button></div>'),
+      $('#warm-to-game2').addEventListener('click', function () { sfx.pick(); warmSet('game'); tutStart(); });
+    warmBind();
+  }
   /* new players: the app tour first, then the tutorial-round offer */
   function firstRun() {
     var s = load();
-    if (!s.tourDone && !(s.history || []).length && s.profile && s.profile.username) { tourStart(function () { tutStart(); }); return true; }
+    if (!s.tourDone && !(s.history || []).length && s.profile && s.profile.username) { tourStart(function () { warmStart(); }); return true; }
     return offerTutorial();
   }
 
@@ -3229,6 +3378,22 @@
     box.innerHTML = '<div class="ml-head"><b>Matched</b><small>' + done + '/' + G.seriesIds.length + '</small></div><ul>' + rows + '</ul>';
     var j = box.querySelector('li.just'); if (j && j.scrollIntoView && box.scrollWidth > box.clientWidth) j.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
   }
+  /* PROTOTYPE: the matched set pops up as a fan of cards for a moment, so players see how the cards connect */
+  function setFan(m) {
+    var old = $('#set-fan'); if (old) old.remove();
+    var order = { name: 0, fg: 1, gf: 2, ex: 3 };
+    var cards = m.ids.map(function (i) { return G.tiles[i].card; }).sort(function (a, b) { return order[a.type] - order[b.type]; });
+    var n = cards.length, html = '<div class="set-fan" id="set-fan" aria-hidden="true"><div class="sf-row">';
+    cards.forEach(function (c, k) {
+      var rot = (k - (n - 1) / 2) * 9, lift = Math.abs(k - (n - 1) / 2) * 7;
+      html += '<div class="sf-card" style="--r:' + rot + 'deg;--y:' + lift + 'px;--d:' + (k * 60) + 'ms">' + miniCard(c.type, c.text) + '</div>';
+    });
+    html += '</div><div class="sf-name">' + SERIES_BY_ID[m.series].name + '</div></div>';
+    var f = el(html); document.body.appendChild(f);
+    var br = $('#board') && $('#board').getBoundingClientRect(); if (br) f.style.top = Math.round(br.top + br.height * 0.42) + 'px';
+    setTimeout(function () { f.classList.add('out'); }, 1250);
+    setTimeout(function () { if (f.parentNode) f.remove(); }, 1700);
+  }
   function matchPop(sid) {
     var p = $('#match-pop'); if (!p) return;
     p.innerHTML = '<span class="mp-tick">' + ICON.check + '</span><span>You matched <b>' + SERIES_BY_ID[sid].name + '</b>!</span>';
@@ -3393,7 +3558,7 @@
       var boosted = ui.pw && ui.pw.catalyst > 0;
       setTimeout(function () { floatScore('+' + res.gained + (boosted ? ' ×2 catalyst!' : res.bonus ? ' combo!' : ''), $('#tray'), true); }, 150);
       collectSpecimen(res.matched.series);
-      matchPop(res.matched.series); renderMatchList(res.matched.series);
+      matchPop(res.matched.series); setFan(res.matched); renderMatchList(res.matched.series);
       if (G.mode === 'battle') battleProgress();
       ui.pendingTimer = setTimeout(function () { ui.pendingTray = null; ui.pendingIds = null; renderTray(); }, 480);
     }
@@ -3834,6 +3999,7 @@
       : '<div class="coin-earned">' + coinHtml('+' + coinsWon) + ' coins for your lab <small>(5% of ' + G.score + ' points)</small></div>') + extra;
     var after = rankInfo(s.xp);
     if (after.level > before.level) extra += '<div class="badge-unlock">Promoted to ' + after.name + '!</div>';
+    if (!s.labOpen && after.level >= LAB_LEVEL) { s.labOpen = true; s.labTutPending = true; extra += '<div class="badge-unlock lab-open">' + ICON.home + ' Your lab is open! Spend your coins on it.</div>'; }
     save();
     var grid = '<div class="result-grid"><div><small>Time</small><b>' + fmtTime(time) + '</b></div><div><small>Score</small><b>' + G.score + '</b></div>' +
       '<div><small>Sets</small><b>' + G.setsCleared + '/' + G.totalSets + '</b></div><div><small>XP earned</small><b>+' + xp + '</b></div>' +
