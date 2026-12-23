@@ -658,7 +658,9 @@
   function snapStore() { var s = load(); s.snap = s.snap || { done: 0, points: 0, recent: [], bankHints: 0, bankShuffles: 0, tutorial: false }; return s.snap; }
   function renderSnapCard() {
     var st = snapStore();
-    $('#snapcard').innerHTML = '<div class="in"><div class="snap-ico">' + ico('camera') + '</div><div><h3>Orgo-Snap!</h3></div>' +   // PROTOTYPE: title only
+    $('#snapcard').innerHTML = '<div class="in"><div class="snap-ico">' + ico('camera') + '</div><div><div class="eyebrow">Orgo-Snap!</div><h3>Find the chemistry at home</h3>' +
+      '<p>' + (st.done ? st.done + ' snap' + (st.done === 1 ? '' : 's') + ' · ' + st.points + ' bonus marks' : 'Missions or snap anything · fun facts & eco score') +
+      (st.bankHints || st.bankShuffles ? ' · banked: ' + (st.bankHints ? '+' + st.bankHints + ' hint' + (st.bankHints > 1 ? 's' : '') : '') + (st.bankHints && st.bankShuffles ? ', ' : '') + (st.bankShuffles ? '+' + st.bankShuffles + ' shuffle' + (st.bankShuffles > 1 ? 's' : '') : '') : '') + '</p></div>' +
       '<button class="go" id="btn-snap">Play</button></div>';
     $('#btn-snap').addEventListener('click', function () { show('snap'); });
   }
@@ -1199,7 +1201,8 @@
   }
   function renderDrawCard() {
     var st = drawStore();
-    $('#drawcard').innerHTML = '<div class="in"><div class="snap-ico draw-ico">' + ico('pencil') + '</div><div><h3>Draw It!</h3></div>' +   // PROTOTYPE: title only
+    $('#drawcard').innerHTML = '<div class="in"><div class="snap-ico draw-ico">' + ico('pencil') + '</div><div><div class="eyebrow">Draw It!</div><h3>Draw the structure</h3>' +
+      '<p>' + (st.done ? st.right + ' right of ' + st.done + ' · ' + st.coins + ' coins earned' : 'Unlimited questions · ' + DRAW_COINS + ' coins for each right answer') + '</p></div>' +
       '<button class="go" id="btn-draw">Play</button></div>';
     $('#btn-draw').addEventListener('click', function () { show('draw'); });
   }
@@ -1499,6 +1502,14 @@
       sfx.pick(); draw.shown = true; renderDraw();
     });
   }
+  function markFailText(reason) {   // PROTOTYPE: say why marking failed, so it can be fixed
+    var x = String(reason || '');
+    if (/429|quota|exhaust|resource/i.test(x)) return 'The AI marker has hit its usage limit for now. Wait a minute and try again.';
+    if (/app.?check|attest|permission|403/i.test(x)) return 'The AI marker refused the request (App Check / permission). Ask the app owner to check Firebase.';
+    if (/timeout|slow|503|unavailable|overload/i.test(x)) return 'The AI marker is very busy right now and did not answer in time. Try again in a moment.';
+    if (/network|fetch|offline|failed to fetch/i.test(x)) return 'No internet connection. Connect and try again.';
+    return 'Marking is busy or offline. Please try again.' + (x ? ' (' + x.slice(0, 60) + ')' : '');
+  }
   function drawTop() { window.scrollTo(0, 0); var sc = $('#screen-draw .scroll'); if (sc) sc.scrollTop = 0; }
   function drawCheck(f) {
     if (!/^image\//.test(f.type)) { toast('Please choose an image'); return; }
@@ -1512,7 +1523,7 @@
       return Promise.all([OrgoVision.readDrawing(f, { careful: careful, board: draw.src === 'board' }), DW.load()]).then(function (r) {
         if (draw.q !== want || draw.cancelled) return;
         var read = r[0];
-        if (read.status !== 'ok') { draw.stage = drawBack(); renderDraw(); toast('Marking is busy or offline. Please try again.', 2600); return; }
+        if (read.status !== 'ok') { draw.stage = drawBack(); renderDraw(); toast(markFailText(read.reason), 4200); return; }
         draw.read = read; draw.second = !!careful;
         draw.stage = read.readable && read.structures.length ? 'confirm' : 'confirmNo';
         sfx.pick(); renderDraw();
@@ -1529,7 +1540,20 @@
       $('#draw-body .snap-checking p') && ($('#draw-body .snap-checking p').textContent = 'Taking a closer look with the stronger AI…');
       readNow(true);
     };
-    readNow(false);
+    // PROTOTYPE: a lines-only board drawing (a carbon skeleton) is read on the phone at once – no AI, no waiting.
+    // Only used when that reading is the right answer; anything else still goes to the AI as before.
+    function quickRead() {
+      if (draw.src !== 'board' || !DW.ready() || !DW.strokeSmiles) return false;
+      var smi = null; try { smi = DW.strokeSmiles(WB.strokes); } catch (e) { smi = null; }
+      if (!smi) return false;
+      var read = { status: 'ok', readable: true, structures: [{ smiles: smi, style: 'skeletal' }], seen: 'carbon skeleton', timing: { total: 0, model: 'on the phone' } };
+      var good = false;
+      try { good = guided ? DW.guideCheck(want, read, step).ok : DW.mark(want, read).result === 'right'; } catch (e) { good = false; }
+      if (!good) return false;
+      draw.read = read; draw.second = false; draw.stage = 'confirm'; sfx.pick(); renderDraw();
+      return true;
+    }
+    if (!quickRead()) readNow(false);
     function gfinish(g) {
       draw.gres = g; draw.stage = 'gstep';
       var last = DW.guide(want)[step].final;

@@ -742,7 +742,91 @@
     return { chunks: chunks };
   }
 
-  var api = { ready: function () { return !!R; }, graphSmiles: graphSmiles, condensedGraph: condensedGraph, svgExpanded: svgExpanded, load: loadRDKit, setRDKit: setRDKit, info: info, canon: canon, mark: mark, isomerKind: isomerKind, svg: svg,
+  /* PROTOTYPE: read a lines-only whiteboard drawing (a carbon skeleton) without the AI.
+     strokes: [{ tool, pts: [[x, y], …] }] in board units (board width = 1). Every corner and line end is a carbon.
+     Returns a SMILES of carbons, or null when the drawing has anything else (letters, rings, double bonds, the eraser…),
+     so those still go to the AI. It is only used when its reading matches the answer. */
+  function strokeSmiles(strokes) {
+    if (!strokes || !strokes.length || strokes.some(function (k) { return k.tool && k.tool !== 'pen'; })) return null;
+    var d = function (a, b) { return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+    function rdp(P, eps) {   // Ramer–Douglas–Peucker: keep only the corners
+      if (P.length < 3) return P.slice();
+      var a = P[0], b = P[P.length - 1], L = d(a, b) || 1e-9, best = 0, bi = 0;
+      for (var i = 1; i < P.length - 1; i++) {
+        var p = P[i], dist = Math.abs((b[0] - a[0]) * (a[1] - p[1]) - (a[0] - p[0]) * (b[1] - a[1])) / L;
+        if (dist > best) { best = dist; bi = i; }
+      }
+      if (best <= eps) return [a, b];
+      var l = rdp(P.slice(0, bi + 1), eps), r = rdp(P.slice(bi), eps);
+      return l.slice(0, -1).concat(r);
+    }
+    var all = [].concat.apply([], strokes.map(function (k) { return k.pts; }));
+    if (all.length < 2) return null;
+    var xs = all.map(function (p) { return p[0]; }), ys = all.map(function (p) { return p[1]; });
+    var size = Math.max(Math.max.apply(null, xs) - Math.min.apply(null, xs), Math.max.apply(null, ys) - Math.min.apply(null, ys));
+    if (size < 0.05) return null;   // a dot or a tiny scribble
+    var polys = [];
+    strokes.forEach(function (k) {
+      if (k.pts.length < 2) return;
+      var len = 0; for (var i = 1; i < k.pts.length; i++) len += d(k.pts[i - 1], k.pts[i]);
+      if (len < 0.02) return;
+      var P = rdp(k.pts, Math.max(0.012, len * 0.06));
+      var Q = [P[0]];   // drop very short pieces (a wobble at a corner)
+      for (var j = 1; j < P.length; j++) { if (d(Q[Q.length - 1], P[j]) >= Math.max(0.025, size * 0.06) || j === P.length - 1) Q.push(P[j]); }
+      if (Q.length >= 2 && d(Q[Q.length - 1], Q[Q.length - 2]) < Math.max(0.025, size * 0.06) && Q.length > 2) Q.splice(Q.length - 2, 1);
+      polys.push(Q);
+    });
+    if (!polys.length) return null;
+    var segs = [], minSeg = Infinity;
+    polys.forEach(function (Q) { for (var i = 1; i < Q.length; i++) { segs.push([Q[i - 1], Q[i]]); minSeg = Math.min(minSeg, d(Q[i - 1], Q[i])); } });
+    var snap = Math.max(0.03, Math.min(0.08, minSeg * 0.45)), nodes = [], edges = [];
+    function node(p) {
+      for (var i = 0; i < nodes.length; i++) if (d(nodes[i], p) < snap) return i;
+      nodes.push(p.slice()); return nodes.length - 1;
+    }
+    var segNodes = segs.map(function (sg) { return [node(sg[0]), node(sg[1])]; });
+    // a line end that lands on the middle of another line is a branch point: split that line there
+    var changed = true, guard = 0;
+    while (changed && guard++ < 20) {
+      changed = false;
+      for (var ni = 0; ni < nodes.length && !changed; ni++) {
+        for (var si = 0; si < segNodes.length && !changed; si++) {
+          var e = segNodes[si]; if (e[0] === ni || e[1] === ni) continue;
+          var A = nodes[e[0]], B = nodes[e[1]], P = nodes[ni], L2 = Math.pow(d(A, B), 2) || 1e-9;
+          var t = ((P[0] - A[0]) * (B[0] - A[0]) + (P[1] - A[1]) * (B[1] - A[1])) / L2;
+          if (t <= 0.15 || t >= 0.85) continue;
+          var proj = [A[0] + t * (B[0] - A[0]), A[1] + t * (B[1] - A[1])];
+          if (d(proj, P) < snap) { segNodes.splice(si, 1, [e[0], ni], [ni, e[1]]); changed = true; }
+        }
+      }
+    }
+    var seen = {};
+    for (var q = 0; q < segNodes.length; q++) {
+      var a = segNodes[q][0], b = segNodes[q][1]; if (a === b) continue;
+      var key = Math.min(a, b) + '-' + Math.max(a, b);
+      if (seen[key]) return null;   // two lines between the same carbons: a double bond (left to the AI)
+      seen[key] = 1; edges.push([a, b]);
+    }
+    if (!edges.length) return null;
+    var nb = nodes.map(function () { return []; });
+    edges.forEach(function (e) { nb[e[0]].push(e[1]); nb[e[1]].push(e[0]); });
+    var used = nb.map(function (x) { return x.length > 0; }), count = used.filter(Boolean).length;
+    if (count !== edges.length + 1) return null;   // not one connected chain without rings
+    if (nb.some(function (x) { return x.length > 4; })) return null;
+    var start = nb.findIndex(function (x) { return x.length === 1; }); if (start < 0) return null;
+    var visited = {};
+    function walk(v) {
+      visited[v] = 1;
+      var kids = nb[v].filter(function (w) { return !visited[w]; });
+      var out = 'C';
+      kids.forEach(function (w, i) { var sub = walk(w); out += i < kids.length - 1 ? '(' + sub + ')' : sub; });
+      return out;
+    }
+    var smi = walk(start);
+    return Object.keys(visited).length === count ? smi : null;
+  }
+
+  var api = { strokeSmiles: strokeSmiles, ready: function () { return !!R; }, graphSmiles: graphSmiles, condensedGraph: condensedGraph, svgExpanded: svgExpanded, load: loadRDKit, setRDKit: setRDKit, info: info, canon: canon, mark: mark, isomerKind: isomerKind, svg: svg,
     label: label, an: an, guide: guide, guideCheck: guideCheck, condWalk: condWalk, places: places, whereText: whereText, demo: demo, GUIDE_TYPES: GUIDE_TYPES, KIND_TIP: KIND_TIP, GROUP_TIP: GROUP_TIP, setBank: function (b) { Q = b; PATT = null; } };
   root.OrgoDraw = api;
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
