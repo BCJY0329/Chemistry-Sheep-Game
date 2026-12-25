@@ -1810,3 +1810,8 @@ body.at-home .tabbar [data-go="home"] { display: none; }
 .page-band .page-title { left: 62px; }
 /* PROTOTYPE: Tutorial page – app tour + guided round under "Start here" */
 .tut-start-h { font: 800 12px/1 var(--mono, monospace); letter-spacing: 1.6px; text-transform: uppercase; color: var(--botanical); margin: 6px 2px -4px; }
+/* PROTOTYPE: page title box stops before the window; no home button in the corner (the back arrow does that now) */
+.page-band .page-title { max-width: calc(100% - 62px - min(150px, 36%) - 20px); }
+.page-band .page-title h2 { font-size: 20px; white-space: nowrap; }
+.page-band .page-title p { font-size: 11.5px; line-height: 1.25; }
+.home-fab { display: none !important; }

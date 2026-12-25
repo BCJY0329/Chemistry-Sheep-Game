@@ -2063,7 +2063,7 @@
     view.innerHTML = LB.svg(b, labSky, { sparkle: done, label: 'Your lab, ' + n + ' of ' + LB.RENO.length + ' jobs done', extra: LP ? LP.plushLayer() : '' }) + spots;
     if (LP) LP.attach(view);
     $('#lab-head').innerHTML = '<button class="lab-back" data-go="home" aria-label="Back">' + ICON.back + '</button><div class="lab-h"><b>My lab</b><small>' +
-      (done ? 'Renovated! Decorate it in the shop' : n + '/' + LB.RENO.length + ' renovated · tap a job to fix it') + '</small></div><span class="lab-pill coins">' + coinHtml(coinsNow()) + '</span><button class="home-fab in-lab" data-go="home" aria-label="Home">' + ICON.home + '</button>';
+      (done ? 'Renovated! Decorate it in the shop' : n + '/' + LB.RENO.length + ' renovated · tap a job to fix it') + '</small></div><span class="lab-pill coins">' + coinHtml(coinsNow()) + '</span>';
     if (flash) { view.classList.remove('flash'); void view.offsetWidth; view.classList.add('flash'); }
     if (!labTab) labTab = done ? 'deco' : 'reno';
     var tabs = [['reno', 'Renovate'], ['deco', 'Decorate'], ['up', 'Upgrades'], ['power', 'Power-ups']];
