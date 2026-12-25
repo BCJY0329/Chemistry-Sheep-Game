@@ -197,7 +197,7 @@
     openModal(bigIcon('flask') + '<h2>Welcome to Orgo-Go!</h2><p>Sign in with your Google (Gmail) account to save your progress and continue on any phone or computer.</p>', [
       { label: GOOGLE_G + ' Sign in with Google', onClick: function () { var s = load(); s.welcomed = true; save(); doSignIn(); } },
       { label: 'Play as guest', cls: 'alt', onClick: function () { askProfile(true); } }
-    ]);
+    ], { noBack: true });
   }
   /* Only the classes that take chemistry. "h1", "H1" and "H01" all become "H01"; anything else gives null. */
   var CLASS_MAX = { H: 39, F: 19, T: 15, X: 8, Z: 5, Y: 8 };
@@ -217,7 +217,7 @@
       '<p class="pf-err" id="pf-err" role="alert"></p></form>', [
       { label: guest ? 'Start playing' : 'Continue', keepOpen: true, onClick: submit },
       guest ? (location.protocol === 'file:' ? null : { label: 'Back', cls: 'alt', onClick: openWelcome }) : { label: 'Cancel and sign out', cls: 'alt', onClick: doSignOut }
-    ]);
+    ], { noBack: true });
     var u = $('#pf-user', m), c = $('#pf-class', m), err = $('#pf-err', m);
     u.focus();
     c.addEventListener('input', function () { var p = c.selectionStart; c.value = c.value.toUpperCase(); c.setSelectionRange(p, p); });
@@ -492,8 +492,17 @@
 
   /* ---------------- Screens & tab bar ---------------- */
   var current = 'home';
-  function show(name) {
+  var navBack = [];   // PROTOTYPE: where the back arrows go
+  function goBack() {
+    var to = 'home';
+    while (navBack.length) { var t = navBack.pop(); if (t !== current && t !== 'game') { to = t; break; } }
+    show(to, true);
+  }
+  document.addEventListener('click', function (e) { if (e.target.closest('[data-back]')) { sfx.pick(); goBack(); } });
+  function show(name, isBack) {
     if (name === 'lab' && !labOpen()) { labLockedModal(); return; }   // PROTOTYPE: lab locked until Level 3
+    if (!isBack && current && current !== name && current !== 'game') { navBack.push(current); if (navBack.length > 12) navBack.shift(); }
+    if (name === 'home') navBack = [];
     if (name !== 'game' && ui && ui.tut) { coachHide(); ui.tut = null; }
     if (name === 'menu' || name === 'modes') name = 'home';
     if (name !== current) closeModal();
@@ -535,8 +544,14 @@
     var t = $('#toast'); t.textContent = msg; t.classList.add('show');
     clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove('show'); }, ms || 1700);
   }
-  function openModal(html, buttons) {
+  function openModal(html, buttons, opts) {   // PROTOTYPE: every pop-up gets a back arrow (not during a game round, or where opts.noBack)
+    opts = opts || {};
     var m = $('#modal'); m.className = 'modal'; m.innerHTML = html + '<div class="btns"></div>';
+    if (!opts.noBack && current !== 'game') {
+      var bk = el('<button class="modal-back" aria-label="Back">' + ICON.back + '</button>');
+      bk.addEventListener('click', function () { closeModal(); if (opts.back) opts.back(); });
+      m.insertBefore(bk, m.firstChild); m.classList.add('has-back');
+    }
     var box = $('.btns', m);
     (buttons || []).filter(Boolean).forEach(function (b) {
       var btn = el('<button class="btn ' + (b.cls || '') + '">' + b.label + '</button>');
@@ -571,7 +586,7 @@
     $('#lb-lab').setAttribute('aria-label', labOpen() ? 'Open my lab' : 'My lab – unlocks at Level ' + LAB_LEVEL);
 
     var d = dailyInfo();
-    $('#btn-daily').innerHTML = LB_ICO.gift + '<span>Daily bonus</span>' + (d.done ? '<i class="badge ok">' + ICON.check + '</i>' : '<i class="badge">+' + DAILY_BONUS + '</i>');
+    $('#btn-daily').innerHTML = LB_ICO.gift + '<span>Daily mission</span>' + (d.done ? '<i class="badge ok">' + ICON.check + '</i>' : '<i class="badge">+' + DAILY_BONUS + '</i>');
     $('#btn-daily').onclick = function (e) { e.stopPropagation(); openDaily(d); };
     $('.lb-tile[data-go="records"]').innerHTML = ICON.trophy + '<span>Ranks</span>';
 
@@ -599,9 +614,9 @@
     crown: svgI('<path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/>'),
     bolt: svgI('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>')
   };
-  function openDaily(d) {   // PROTOTYPE: the daily experiment, now behind the Daily bonus button
+  function openDaily(d) {   // PROTOTYPE: the daily experiment, now behind the Daily mission button
     d = d || dailyInfo();
-    openModal(bigIcon('flask', true) + '<div class="eyebrow">Today\'s experiment</div><h2>' + d.type.name + '</h2>' +
+    openModal(bigIcon('flask', true) + '<div class="eyebrow">Daily mission</div><h2>' + d.type.name + '</h2>' +
       '<p>' + (d.done ? 'Done! A new experiment arrives tomorrow. You can still replay it for fun.' : d.type.desc + '<br><b>Bonus +' + DAILY_BONUS + ' pts</b> when you win it.') + '</p>',
       [{ label: d.done ? 'Replay' : 'Start', onClick: function () { startGame(d.opts.mode, d.opts); } }, { label: 'Later', cls: 'alt' }]);
   }
@@ -694,7 +709,7 @@
         : c === 0 ? 'Something is trapped inside this frosted glass… Clear a full set of ' + sr.name.toLowerCase() + ' cards in any round to crack it.'
         : 'Clear ' + left + ' more ' + sr.name.toLowerCase() + ' set' + (left === 1 ? '' : 's') + ' to ' + (st + 1 >= 4 ? 'shatter the glass and free the plushie.' : 'break the glass further.')) + '</p>' +
       '<div class="result-grid"><div><small>Functional group</small><b>' + D.fmt(sr.fg) + '</b></div><div><small>General formula</small><b>' + D.fmt(sr.gf) + '</b></div></div>' +
-      '<p>Examples: ' + sr.ex.map(function (x) { return '<b>' + D.fmt(x[0]) + '</b> (' + x[1] + ')'; }).join(', ') + '</p>', [fromShelf ? { label: 'Back to shelf', onClick: openShelf } : null, { label: 'OK' }]);
+      '<p>Examples: ' + sr.ex.map(function (x) { return '<b>' + D.fmt(x[0]) + '</b> (' + x[1] + ')'; }).join(', ') + '</p>', [fromShelf ? { label: 'Back to shelf', onClick: openShelf } : null, { label: 'OK' }], fromShelf ? { back: openShelf } : null);
   }
 
   /* ---------------- Orgo-Snap! ----------------
@@ -2689,7 +2704,7 @@
         '<div class="tv-grid four">' +
           '<div class="tv-tile">' + ico('flask') + '<b>XP & rank</b><small>Easy and up</small></div>' +
           '<div class="tv-tile">' + ico('flame') + '<b>Streak</b><small>Play every day</small></div>' +
-          '<div class="tv-tile">' + ico('star') + '<b>Daily bonus</b><small>Daily twist, +' + DAILY_BONUS + ' pts</small></div>' +
+          '<div class="tv-tile">' + ico('star') + '<b>Daily mission</b><small>Daily twist, +' + DAILY_BONUS + ' pts</small></div>' +
           '<div class="tv-tile">' + ico('tubes') + '<b>Plushies</b><small>Free them, they walk in your lab</small></div>' +
         '</div>' +
         '<div class="btns" style="margin-top:14px"><button class="btn" id="tut-practice">Try a practice round</button></div>';
@@ -2701,6 +2716,13 @@
       var gb = el('<div class="card tut-guided" id="tut-guided"><div class="tg-ico">' + BEE_MINI.replace('width="40" height="40"', 'width="56" height="56"') + '</div><div><b>Guided tutorial round</b><p>Play a real board while I show you what to do, step by step.</p></div><button class="btn small" id="btn-tut-round">Start</button></div>');
       var stk = $('#tut-card').parentNode; stk.insertBefore(gb, stk.firstChild);
       $('#btn-tut-round').addEventListener('click', tutStart);
+      /* PROTOTYPE: the full app tour lives here too, as step 1 before the guided round */
+      var tb = el('<div class="card tut-guided tut-tour" id="tut-tour"><div class="tg-ico"><svg viewBox="4 8 92 92" width="56" height="56" aria-hidden="true">' + Plush.plush(guidePlush()) + '</svg></div>' +
+        '<div><b>App tour</b><p>A quick walk around the home screen: what each button does and where to find things.</p></div><button class="btn small" id="btn-tut-tour">Start</button></div>');
+      stk.insertBefore(tb, gb);
+      stk.insertBefore(el('<div class="tut-start-h">Start here</div>'), tb);
+      stk.insertBefore(el('<div class="tut-start-h">The rules</div>'), $('#tut-card'));
+      $('#btn-tut-tour').addEventListener('click', function () { sfx.pick(); tourStart(null); });
     }
     var s = TUT[tutIdx];
     $('#tut-card').innerHTML = '<h3>' + s.t + '</h3>' + s.h;
@@ -4015,7 +4037,7 @@
     var extra = '', before = rankInfo(s.xp), xp = 0;
     if (won && ui.daily && s.daily.done !== dayKey()) {
       G.score += DAILY_BONUS; s.daily.done = dayKey();
-      extra += '<div class="badge-new">Today\'s Experiment done · +' + DAILY_BONUS + ' bonus</div>';
+      extra += '<div class="badge-new">Daily mission done · +' + DAILY_BONUS + ' bonus</div>';
     }
     xp = G.setsCleared * 10 + (won ? WIN_XP[mode] : 0) + (won && ui.daily ? 25 : 0) + G.qRight * 5 + (ui.boss && ui.boss.bonus != null ? 20 : 0);
     if (ui.boss && ui.boss.bonus != null) extra = '<div class="badge-new">Boss beaten: ' + ui.boss.name + ' · +' + ui.boss.bonus + '</div>' + extra;
