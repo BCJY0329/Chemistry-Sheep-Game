@@ -197,7 +197,7 @@
     openModal(bigIcon('flask') + '<h2>Welcome to Orgo-Go!</h2><p>Sign in with your Google (Gmail) account to save your progress and continue on any phone or computer.</p>', [
       { label: GOOGLE_G + ' Sign in with Google', onClick: function () { var s = load(); s.welcomed = true; save(); doSignIn(); } },
       { label: 'Play as guest', cls: 'alt', onClick: function () { askProfile(true); } }
-    ]);
+    ], { noBack: true });
   }
   /* Only the classes that take chemistry. "h1", "H1" and "H01" all become "H01"; anything else gives null. */
   var CLASS_MAX = { H: 39, F: 19, T: 15, X: 8, Z: 5, Y: 8 };
@@ -217,7 +217,7 @@
       '<p class="pf-err" id="pf-err" role="alert"></p></form>', [
       { label: guest ? 'Start playing' : 'Continue', keepOpen: true, onClick: submit },
       guest ? (location.protocol === 'file:' ? null : { label: 'Back', cls: 'alt', onClick: openWelcome }) : { label: 'Cancel and sign out', cls: 'alt', onClick: doSignOut }
-    ]);
+    ], { noBack: true });
     var u = $('#pf-user', m), c = $('#pf-class', m), err = $('#pf-err', m);
     u.focus();
     c.addEventListener('input', function () { var p = c.selectionStart; c.value = c.value.toUpperCase(); c.setSelectionRange(p, p); });
@@ -453,6 +453,11 @@
     return w.on && w.cache && Date.now() - w.cache.t < 3 * 3600 * 1000 ? w.cache : null;
   }
   var lastSkyKey = '';
+  function SHOW_LAB() {   // PROTOTYPE: the finished lab shown on the home screen (every job fixed, every decoration, teal floor and benches)
+    var b = { fix: {}, deco: {}, up: { bench: 2, floor: 2, light: 1 } };
+    LB.RENO.forEach(function (r) { b.fix[r.id] = true; }); LB.DECO.forEach(function (r) { b.deco[r.id] = true; });
+    return b;
+  }
   function homePlush() { try { return LP ? LP.plushLayer(110) : ''; } catch (e) { return ''; } }   // LabPlay may not be ready on the very first paint
   function paintScenes() {
     var sky = S.skyFor(new Date(), weatherCache());
@@ -461,7 +466,7 @@
     scr.querySelectorAll('.scene').forEach(function (sc) {
       var W = sc.clientWidth, H = sc.clientHeight; if (!W || !H) return;
       var game = sc.id === 'game-scene', home = sc.id === 'home-scene';
-      if (home) { sc.innerHTML = LB.svg(bank(), labSky, { slice: true, sparkle: LB.renovated(bank()), extra: homePlush() }); return; }   // freed plushies walk around the home lab too
+      if (home) { sc.innerHTML = LB.svg(SHOW_LAB(), labSky, { slice: true }); return; }   // PROTOTYPE: home always shows the fully renovated lab; your own lab is inside
       var minX = 12;
       if (game) { var t = $('.g-title'); minX = Math.max(140, t.getBoundingClientRect().right - sc.getBoundingClientRect().left + 14); }
       else if (!home) minX = Math.min(W * 0.55, 230);
@@ -487,8 +492,17 @@
 
   /* ---------------- Screens & tab bar ---------------- */
   var current = 'home';
-  function show(name) {
+  var navBack = [];   // PROTOTYPE: where the back arrows go
+  function goBack() {
+    var to = 'home';
+    while (navBack.length) { var t = navBack.pop(); if (t !== current && t !== 'game') { to = t; break; } }
+    show(to, true);
+  }
+  document.addEventListener('click', function (e) { if (e.target.closest('[data-back]')) { sfx.pick(); goBack(); } });
+  function show(name, isBack) {
     if (name === 'lab' && !labOpen()) { labLockedModal(); return; }   // PROTOTYPE: lab locked until Level 3
+    if (!isBack && current && current !== name && current !== 'game') { navBack.push(current); if (navBack.length > 12) navBack.shift(); }
+    if (name === 'home') navBack = [];
     if (name !== 'game' && ui && ui.tut) { coachHide(); ui.tut = null; }
     if (name === 'menu' || name === 'modes') name = 'home';
     if (name !== current) closeModal();
@@ -504,6 +518,7 @@
     setTimeout(musicUpdate, 0);   // the right track for this page / round
     current = name;
     document.body.classList.toggle('in-game', name === 'game');
+    document.body.classList.toggle('at-home', name === 'home');   // PROTOTYPE: no Play tab on the home screen itself
     document.querySelectorAll('#tabbar [data-go]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-go') === (name === 'snap' || name === 'draw' || name === 'lab' ? 'home' : name === 'progress' ? 'records' : name)); });
     var sc = $('#screen-' + name + ' .scroll'); if (sc) sc.scrollTop = 0;
     window.scrollTo(0, 0);
@@ -529,8 +544,14 @@
     var t = $('#toast'); t.textContent = msg; t.classList.add('show');
     clearTimeout(toastTimer); toastTimer = setTimeout(function () { t.classList.remove('show'); }, ms || 1700);
   }
-  function openModal(html, buttons) {
+  function openModal(html, buttons, opts) {   // PROTOTYPE: every pop-up gets a back arrow (not during a game round, or where opts.noBack)
+    opts = opts || {};
     var m = $('#modal'); m.className = 'modal'; m.innerHTML = html + '<div class="btns"></div>';
+    if (!opts.noBack && current !== 'game') {
+      var bk = el('<button class="modal-back" aria-label="Back">' + ICON.back + '</button>');
+      bk.addEventListener('click', function () { closeModal(); if (opts.back) opts.back(); });
+      m.insertBefore(bk, m.firstChild); m.classList.add('has-back');
+    }
     var box = $('.btns', m);
     (buttons || []).filter(Boolean).forEach(function (b) {
       var btn = el('<button class="btn ' + (b.cls || '') + '">' + b.label + '</button>');
@@ -555,36 +576,75 @@
     var s = load(), r = rankInfo(s.xp), days = streakNow();
     var pct = r.next ? Math.round((s.xp - r.from) / (r.next - r.from) * 100) : 100;
     var pfh = s.profile || {}, who = pfh.username || (C && C.user() ? firstName() : '');
+    /* PROTOTYPE: lobby home – your own lab fills the screen, freed plushies walk around in it; tap the lab to open it */
     $('#labid').innerHTML = '<div class="badge-ico">' + ((ME && ME.avatarHtml()) || (C && C.user() && C.user().photoURL ? '<img src="' + C.user().photoURL + '" alt="" referrerpolicy="no-referrer">' : ico('flask'))) + '</div>' +
       '<div class="mid"><div class="eyebrow">Lab ID · Level ' + r.level + (who ? ' · ' + who.replace(/</g, '') : ' · Guest') + '</div>' +
       '<h3>' + r.name + '</h3><div class="xpbar"><i style="width:' + pct + '%"></i></div>' +
       '<div class="xp-txt">' + (r.next ? s.xp + ' / ' + r.next + ' XP to ' + r.nextName : s.xp + ' XP · top rank!') + '</div></div>' +
       '<div class="streak' + (days ? '' : ' off') + '" title="Days in a row you have played">' + ico('flame') + '<b>' + days + '</b><small>DAY' + (days === 1 ? '' : 'S') + '</small></div>';
+    $('#lb-lab').classList.toggle('locked', !labOpen());
+    if (window.Festive) { var fk = Festive.active(), fh = fk.join(','); if ($('#lb-fest').getAttribute('data-k') !== fh) { $('#lb-fest').setAttribute('data-k', fh); $('#lb-fest').innerHTML = Festive.html(fk); } }   // PROTOTYPE: festival decorations by date
+    $('#lb-lab').setAttribute('aria-label', labOpen() ? 'Open my lab' : 'My lab – unlocks at Level ' + LAB_LEVEL);
 
     var d = dailyInfo();
-    $('#daily').innerHTML = '<div class="hazard"></div><div class="in"><div><div class="eyebrow">Today\'s Experiment</div><h3>' + d.type.name + '</h3>' +
-      '<p>' + (d.done ? 'Done! A new experiment arrives tomorrow.' : d.type.desc + ' · bonus +' + DAILY_BONUS + ' pts') + '</p></div>' +
-      '<button class="go' + (d.done ? ' done' : '') + '" id="btn-daily">' + (d.done ? 'Replay' : 'Start') + '</button></div>';
-    $('#btn-daily').addEventListener('click', function () { startGame(d.opts.mode, d.opts); });
+    $('#btn-daily').innerHTML = LB_ICO.gift + '<span>Daily mission</span>' + (d.done ? '<i class="badge ok">' + ICON.check + '</i>' : '<i class="badge">+' + DAILY_BONUS + '</i>');
+    $('#btn-daily').onclick = function (e) { e.stopPropagation(); openDaily(d); };
+    $('.lb-tile[data-go="records"]').innerHTML = ICON.trophy + '<span>Ranks</span>';
 
     renderSnapCard(); renderDrawCard(); renderLabChip(); homeLayout(d);
     renderModeSeg();
-    /* Plushie shelf: each series' plushie is trapped in glass that cracks as you clear its sets */
-    var shelf = $('#shelf'), free = 0, seen = s.plushSeen = s.plushSeen || {}, changed = false;
-    shelf.innerHTML = D.SERIES.map(function (sr) {
+    var seen = s.plushSeen = s.plushSeen || {}, news = 0;
+    D.SERIES.forEach(function (sr) { if (PL.stage(s.mastery[sr.id] || 0) > (seen[sr.id] || 0)) news++; });
+    $('#btn-plush').innerHTML = LB_ICO.paw + '<span>Plushies</span>' + (news ? '<i class="dot"></i>' : '');
+    /* the bench: freed plushies walk along it; ones still trapped wait in their glass */
+    var free = [], jars = [];
+    D.SERIES.forEach(function (sr) { var c = s.mastery[sr.id] || 0, st = PL.stage(c); if (st >= 4) free.push(sr.id); else jars.push({ id: sr.id, st: st, c: c }); });
+    jars.sort(function (x, y) { return y.c - x.c; });
+    var row = free.slice(-5).map(function (id) { return { id: id, st: 4 }; }).concat(jars.slice(0, Math.max(0, 5 - free.length)));
+    $('#lb-bench').innerHTML = '<div class="row">' + row.map(function (p, i) {
+      var sr = SERIES_BY_ID[p.id], walk = p.st >= 4;
+      return '<button class="lb-pl' + (walk ? ' walk' : ' jar') + '" data-series="' + p.id + '" aria-label="' + sr.name + ' plushie" style="--d:' + (5 + (i % 3) * 1.3) + 's;--dl:-' + (i * 1.7) + 's;--dx:' + (i % 2 ? -14 : 14) + 'px">' +
+        (walk ? '<span class="bob"><svg viewBox="4 8 92 92">' + PL.plush(p.id) + '</svg></span>' : PL.jar(p.id, p.st, 44)) + '</button>';
+    }).join('') + '</div><div class="slab"></div>';
+  }
+  var LB_ICO = {
+    gift: svgI('<rect x="3" y="9" width="18" height="12" rx="2"/><path d="M12 9v12M3 13h18M12 9c-2-4-6-4-6-1s6 1 6 1zm0 0c2-4 6-4 6-1s-6 1-6 1z"/>'),
+    paw: svgI('<circle cx="6.5" cy="11" r="2"/><circle cx="17.5" cy="11" r="2"/><circle cx="10" cy="6.5" r="2"/><circle cx="14" cy="6.5" r="2"/><path d="M8 17.5c0-3 1.8-5 4-5s4 2 4 5c0 2-1.8 2.5-4 2.5s-4-.5-4-2.5z"/>'),
+    sprout: svgI('<path d="M12 21v-9M12 12c0-4-3-6-7-6 0 4 3 6 7 6zM12 14c0-4 3-6 7-6 0 4-3 6-7 6z"/>'),
+    star: svgI('<path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1L3.2 9.5l6.1-.9z"/>'),
+    crown: svgI('<path d="M3 8l4 4 5-7 5 7 4-4-2 11H5z"/>'),
+    bolt: svgI('<path d="M13 2L4 14h7l-1 8 9-12h-7z"/>')
+  };
+  function openDaily(d) {   // PROTOTYPE: the daily experiment, now behind the Daily mission button
+    d = d || dailyInfo();
+    openModal(bigIcon('flask', true) + '<div class="eyebrow">Daily mission</div><h2>' + d.type.name + '</h2>' +
+      '<p>' + (d.done ? 'Done! A new experiment arrives tomorrow. You can still replay it for fun.' : d.type.desc + '<br><b>Bonus +' + DAILY_BONUS + ' pts</b> when you win it.') + '</p>',
+      [{ label: d.done ? 'Replay' : 'Start', onClick: function () { startGame(d.opts.mode, d.opts); } }, { label: 'Later', cls: 'alt' }]);
+  }
+  function openShelf() {   // PROTOTYPE: the plushie shelf in a pop-up
+    var s = load(), seen = s.plushSeen = s.plushSeen || {}, free = 0;
+    var html = D.SERIES.map(function (sr) {
       var c = s.mastery[sr.id] || 0, st = PL.stage(c), was = seen[sr.id] || 0, anim = '';
       if (st >= 4) free++;
-      if (st > was) { anim = st >= 4 ? ' shatter' : ' crack'; seen[sr.id] = st; changed = true; }
+      if (st > was) { anim = st >= 4 ? ' shatter' : ' crack'; seen[sr.id] = st; }
       return '<button class="pjar st' + st + anim + '" data-series="' + sr.id + '" aria-label="' + sr.name + ' plushie, ' + PL.STAGES[st].name + '">' +
         PL.jar(sr.id, st, 64) + '<span class="pj-name">' + sr.name + '</span><span class="pj-pips">' +
         [1, 2, 3, 4].map(function (k) { return '<i class="' + (st >= k ? 'on' : '') + '"></i>'; }).join('') + '</span></button>';
     }).join('');
-    if (changed) save();
-    $('#shelf-count').textContent = free + ' / ' + D.SERIES.length + ' freed';
+    save();
+    var m = openModal('<h2>Plushie shelf</h2><div class="pj-stage"><b>' + free + ' / ' + D.SERIES.length + ' freed</b></div><div class="shelf shelf-pop">' + html + '</div>' +
+      '<p class="small-note">Clear a set to collect its series. Clear it 3 times to fill the tube. Tap a tube to revise it.</p>', [{ label: 'Close' }]);
+    $('.shelf-pop', m).addEventListener('click', function (e) { var b = e.target.closest('[data-series]'); if (b) openJar(b.getAttribute('data-series'), true); });
+    var dot = $('#btn-plush .dot'); if (dot) dot.remove();
   }
   /* ---------------- PROTOTYPE: two home layouts to compare ----------------
      carousel: big swipeable cards on top (Orgo-Snap! and Draw It! first), like the reference video, then Play.
      tiles: Orgo-Snap! and Draw It! as two big tiles on top, then Play.  current: the live game's layout. */
+  var LB_ART = {   // PROTOTYPE: pictures on the Orgo-Snap!, Draw It! and PLAY cards
+    snap: '<svg viewBox="0 0 64 52" aria-hidden="true"><rect x="4" y="12" width="56" height="36" rx="8" fill="#2F3A33"/><rect x="18" y="5" width="20" height="10" rx="3" fill="#2F3A33"/><circle cx="32" cy="30" r="13" fill="#5E6E64" stroke="#FBF7EC" stroke-width="3"/><circle cx="32" cy="30" r="7.5" fill="#1F2A25"/><circle cx="29" cy="27" r="2.5" fill="#FBF7EC" opacity=".75"/><circle cx="51" cy="19" r="2.6" fill="#E9C46A"/></svg>',
+    draw: '<svg viewBox="0 0 64 52" aria-hidden="true"><g transform="rotate(-7 30 26)"><rect x="8" y="6" width="40" height="42" rx="4" fill="#FBF7EC" stroke="#2F3A33" stroke-width="2.4"/><path d="M14 6V2M21 6V2M28 6V2M35 6V2M42 6V2" stroke="#2F3A33" stroke-width="2.4" stroke-linecap="round"/><path d="M14 36l7-9 7 6 7-10 7 7" fill="none" stroke="#2F3A33" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g><path d="M44 50l14-22 5 3-14 22-6 2z" fill="#E9C46A" stroke="#2F3A33" stroke-width="2.2" stroke-linejoin="round"/></svg>',
+    play: '<svg viewBox="0 0 64 52" aria-hidden="true"><circle cx="32" cy="26" r="21" fill="#FBF7EC"/><path d="M26 15l17 11-17 11z" fill="#33507E"/></svg>'
+  };
   var HC_ART = {
     snap: '<svg viewBox="0 0 120 90"><rect x="14" y="26" width="92" height="56" rx="12" fill="#1F4035"/><rect x="40" y="16" width="34" height="16" rx="5" fill="#1F4035"/><circle cx="60" cy="54" r="21" fill="#D9EBDD" stroke="#F4F5E5" stroke-width="5"/>' +
       '<path d="M60 43l9.5 5.5v11L60 65l-9.5-5.5v-11z" fill="none" stroke="#1F4035" stroke-width="3"/><circle cx="92" cy="38" r="4" fill="#D8B65D"/><path d="M98 10l3 7 7 3-7 3-3 7-3-7-7-3 7-3z" fill="#D8B65D"/></svg>',
@@ -598,18 +658,27 @@
       '<path d="M26 56V36h10v20M22 36h18" fill="#B7D0B2" stroke="#1F4035" stroke-width="3"/><path d="M62 24h12v10l12 22H50l12-22z" fill="#DCD1E8" stroke="#1F4035" stroke-width="3" stroke-linejoin="round"/><rect x="90" y="30" width="12" height="26" rx="3" fill="#EAC8B8" stroke="#1F4035" stroke-width="3"/></svg>'
   };
   function homeLayout(d) {   // Original home layout (same as the live game): Lab ID, Today, Play, More ways to learn, Collection
-    $('#layout-pick').classList.add('hidden'); $('#home-feature').classList.add('hidden');
-    $('#sec-today').classList.remove('hidden'); $('#sec-more').classList.remove('hidden');
   }
-  function renderModeSeg() {
+  function renderModeSeg() {   // PROTOTYPE: PLAY card with a small mode chip; tap the chip to pick a mode
     var s = load(), sel = isUnlocked(s.lastMode) ? s.lastMode : 'beginner';
-    $('#mode-seg').innerHTML = MODE_ORDER.map(function (m) {
-      var un = isUnlocked(m);
-      return '<button role="tab" data-mode="' + m + '" class="' + (m === sel ? 'on' : '') + (un ? '' : ' locked') + '">' + (un ? '' : ico('lock')) + E.MODES[m].label + '</button>';
-    }).join('');
-    $('#mode-note').innerHTML = modeNote(sel);
-    $('#btn-play').innerHTML = ico('play') + 'Play ' + E.MODES[sel].label;
+    $('#btn-play').innerHTML = '<span class="win">' + LB_ART.play + '</span><b>PLAY</b>';
+    $('#btn-play').setAttribute('aria-label', 'Play ' + E.MODES[sel].label);
+    $('#btn-mode').innerHTML = E.MODES[sel].label + ' ▾';
   }
+  function openModePick() {
+    var s = load(), sel = isUnlocked(s.lastMode) ? s.lastMode : 'beginner';
+    var m = openModal('<h2>Choose a mode</h2><div class="mode-pick">' + MODE_ORDER.map(function (k) {
+      var un = isUnlocked(k);
+      return '<button data-mode="' + k + '" class="' + (k === sel ? 'on' : '') + (un ? '' : ' locked') + '"><i class="ico">' + (un ? LB_ICO[MODE_ICO[k]] : ICON.lock) + '</i><span><b>' + E.MODES[k].label + '</b><small>' + (un ? modeNote(k) : unlockText(k)) + '</small></span></button>';
+    }).join('') + '</div>', [{ label: 'Close', cls: 'alt' }]);
+    $('.mode-pick', m).addEventListener('click', function (e) {
+      var b = e.target.closest('[data-mode]'); if (!b) return;
+      var k = b.getAttribute('data-mode');
+      if (!isUnlocked(k)) { sfx.bad(); toast(unlockText(k)); return; }
+      load().lastMode = k; save(); renderModeSeg(); sfx.pick(); closeModal();
+    });
+  }
+  var MODE_ICO = { beginner: 'sprout', easy: 'star', medium: 'star', hard: 'crown', extreme: 'bolt' };
   function unlockText(m) {
     var prev = MODE_ORDER[MODE_ORDER.indexOf(m) - 1], left = E.UNLOCK_WINS - load().wins[prev];
     return 'Win ' + left + ' more ' + E.MODES[prev].label + ' round' + (left === 1 ? '' : 's') + ' to unlock ' + E.MODES[m].label;
@@ -620,16 +689,19 @@
     var b = s.best[m];
     return cfg.series + ' series' + (cfg.questions ? ' + ? blocks' : '') + (BOSS_MODES[m] ? ' + boss' : '') + ' · Wins ' + s.wins[m] + (b && b.time != null ? ' · Best ' + fmtTime(b.time) : '');
   }
-  $('#mode-seg').addEventListener('click', function (e) {
-    var b = e.target.closest('[data-mode]'); if (!b) return;
-    var m = b.getAttribute('data-mode');
-    if (!isUnlocked(m)) { sfx.bad(); toast(unlockText(m)); return; }
-    load().lastMode = m; save(); renderModeSeg(); sfx.pick();
-  });
+  $('#btn-mode').addEventListener('click', function () { sfx.pick(); openModePick(); });
   $('#btn-play').addEventListener('click', function () { var m = load().lastMode; startGame(isUnlocked(m) ? m : 'beginner'); });
-  $('#shelf').addEventListener('click', function (e) {
-    var b = e.target.closest('[data-series]'); if (!b) return;
-    var sr = SERIES_BY_ID[b.getAttribute('data-series')], c = load().mastery[sr.id] || 0, st = PL.stage(c), an = PL.ANIMALS[sr.id];
+  function tapLab(e) {   // PROTOTYPE: tap anywhere on the lab to open it (locked labs show a grey lab and say when it opens)
+    if (e && e.target.closest('button')) return;
+    if (!labOpen()) { sfx.bad(); labLockedModal(); return; }
+    sfx.pick(); show('lab');
+  }
+  $('#lb-lab').addEventListener('click', tapLab);
+  $('#lb-bench').addEventListener('click', function (e) { var b = e.target.closest('[data-series]'); if (b) { e.stopPropagation(); openJar(b.getAttribute('data-series')); } });
+  $('#lb-lab').addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tapLab(e); } });
+  $('#btn-plush').addEventListener('click', function (e) { e.stopPropagation(); sfx.pick(); openShelf(); });
+  function openJar(id, fromShelf) {
+    var sr = SERIES_BY_ID[id], c = load().mastery[sr.id] || 0, st = PL.stage(c), an = PL.ANIMALS[sr.id];
     var next = PL.STAGES[st + 1], left = next ? next.min - c : 0;
     openModal('<div class="pj-big st' + st + '">' + PL.jar(sr.id, st, 150) + '</div>' +
       '<h2>' + (st >= 4 ? 'The ' + an.name + ' is free!' : sr.name + ' plushie') + '</h2>' +
@@ -638,8 +710,8 @@
         : c === 0 ? 'Something is trapped inside this frosted glass… Clear a full set of ' + sr.name.toLowerCase() + ' cards in any round to crack it.'
         : 'Clear ' + left + ' more ' + sr.name.toLowerCase() + ' set' + (left === 1 ? '' : 's') + ' to ' + (st + 1 >= 4 ? 'shatter the glass and free the plushie.' : 'break the glass further.')) + '</p>' +
       '<div class="result-grid"><div><small>Functional group</small><b>' + D.fmt(sr.fg) + '</b></div><div><small>General formula</small><b>' + D.fmt(sr.gf) + '</b></div></div>' +
-      '<p>Examples: ' + sr.ex.map(function (x) { return '<b>' + D.fmt(x[0]) + '</b> (' + x[1] + ')'; }).join(', ') + '</p>', [{ label: 'OK' }]);
-  });
+      '<p>Examples: ' + sr.ex.map(function (x) { return '<b>' + D.fmt(x[0]) + '</b> (' + x[1] + ')'; }).join(', ') + '</p>', [fromShelf ? { label: 'Back to shelf', onClick: openShelf } : null, { label: 'OK' }], fromShelf ? { back: openShelf } : null);
+  }
 
   /* ---------------- Orgo-Snap! ----------------
      Unlimited missions: find an everyday item, snap or upload a photo, see the main organic
@@ -659,11 +731,8 @@
   function snapStore() { var s = load(); s.snap = s.snap || { done: 0, points: 0, recent: [], bankHints: 0, bankShuffles: 0, tutorial: false }; return s.snap; }
   function renderSnapCard() {
     var st = snapStore();
-    $('#snapcard').innerHTML = '<div class="in"><div class="snap-ico">' + ico('camera') + '</div><div><div class="eyebrow">Orgo-Snap!</div><h3>Find the chemistry at home</h3>' +
-      '<p>' + (st.done ? st.done + ' snap' + (st.done === 1 ? '' : 's') + ' · ' + st.points + ' bonus marks' : 'Missions or snap anything · fun facts & eco score') +
-      (st.bankHints || st.bankShuffles ? ' · banked: ' + (st.bankHints ? '+' + st.bankHints + ' hint' + (st.bankHints > 1 ? 's' : '') : '') + (st.bankHints && st.bankShuffles ? ', ' : '') + (st.bankShuffles ? '+' + st.bankShuffles + ' shuffle' + (st.bankShuffles > 1 ? 's' : '') : '') : '') + '</p></div>' +
-      '<button class="go" id="btn-snap">Play</button></div>';
-    $('#btn-snap').addEventListener('click', function () { show('snap'); });
+    $('#snapcard').innerHTML = '<span class="win">' + LB_ART.snap + '</span><b>Orgo-Snap!</b><small>Snap a real item</small>';
+    $('#snapcard').onclick = function () { show('snap'); };
   }
   function snapTutorial(then) {   // PROTOTYPE: short looping demo (Vinegar mission) so first-time players see what Orgo-Snap! does
     var steps = [
@@ -1202,10 +1271,8 @@
   }
   function renderDrawCard() {
     var st = drawStore();
-    $('#drawcard').innerHTML = '<div class="in"><div class="snap-ico draw-ico">' + ico('pencil') + '</div><div><div class="eyebrow">Draw It!</div><h3>Draw the structure</h3>' +
-      '<p>' + (st.done ? st.right + ' right of ' + st.done + ' · ' + st.coins + ' coins earned' : 'Unlimited questions · ' + DRAW_COINS + ' coins for each right answer') + '</p></div>' +
-      '<button class="go" id="btn-draw">Play</button></div>';
-    $('#btn-draw').addEventListener('click', function () { show('draw'); });
+    $('#drawcard').innerHTML = '<span class="win">' + LB_ART.draw + '</span><b>Draw It!</b><small>Draw from the name</small>';
+    $('#drawcard').onclick = function () { show('draw'); };
   }
   function drawGuided() { return !!drawStore().guided; }
   function drawNext() {
@@ -1930,25 +1997,7 @@
       '<div class="lab-lock-bar"><i style="width:' + li.pct + '%"></i></div><p class="small-note">Win rounds from Easy up to earn XP. Keep the coins you win – you can spend them as soon as the lab opens.</p>', [{ label: 'OK' }]);
   }
   /* --- home banner: your own lab --- */
-  function renderLabChip() {
-    var band = $('#home-scene') && $('#home-scene').parentElement;
-    if (!labOpen()) {
-      var li = labLockedInfo();
-      if (band) {
-        band.classList.add('lab-locked');
-        var v = $('#lab-veil') || band.appendChild(el('<div class="lab-veil" id="lab-veil" role="button" tabindex="0"></div>'));
-        v.innerHTML = '<span class="lk">' + ICON.lock + '</span><b>Your lab opens at Level ' + LAB_LEVEL + '</b><small>' + li.name + ' · ' + li.left + ' XP to go</small><div class="bar"><i style="width:' + li.pct + '%"></i></div>';
-        v.onclick = labLockedModal; v.onkeydown = function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); labLockedModal(); } };
-      }
-      $('#lab-chip').classList.add('locked');
-      $('#lab-chip').innerHTML = ICON.lock + '<span>My lab · Level ' + LAB_LEVEL + '</span>';
-      return;
-    }
-    if (band) { band.classList.remove('lab-locked'); var ov = $('#lab-veil'); if (ov) ov.remove(); }
-    $('#lab-chip').classList.remove('locked');
-    var b = bank(), n = LB.fixedCount(b);
-    $('#lab-chip').innerHTML = coinHtml(coinsNow()) + '<span>' + (n < LB.RENO.length ? 'My lab · ' + n + '/' + LB.RENO.length + ' renovated' : 'My lab · Shop') + '</span>' + ICON.back.replace('<svg', '<svg class="chev"');
-  }
+  function renderLabChip() {}   // PROTOTYPE: the lab itself is the button now (see tapLab)
 
   /* small picture of each shop item (power-ups use their own icons) */
   var ITEM_ICO = {
@@ -2015,7 +2064,7 @@
     view.innerHTML = LB.svg(b, labSky, { sparkle: done, label: 'Your lab, ' + n + ' of ' + LB.RENO.length + ' jobs done', extra: LP ? LP.plushLayer() : '' }) + spots;
     if (LP) LP.attach(view);
     $('#lab-head').innerHTML = '<button class="lab-back" data-go="home" aria-label="Back">' + ICON.back + '</button><div class="lab-h"><b>My lab</b><small>' +
-      (done ? 'Renovated! Decorate it in the shop' : n + '/' + LB.RENO.length + ' renovated · tap a job to fix it') + '</small></div><span class="lab-pill coins">' + coinHtml(coinsNow()) + '</span><button class="home-fab in-lab" data-go="home" aria-label="Home">' + ICON.home + '</button>';
+      (done ? 'Renovated! Decorate it in the shop' : n + '/' + LB.RENO.length + ' renovated · tap a job to fix it') + '</small></div><span class="lab-pill coins">' + coinHtml(coinsNow()) + '</span>';
     if (flash) { view.classList.remove('flash'); void view.offsetWidth; view.classList.add('flash'); }
     if (!labTab) labTab = done ? 'deco' : 'reno';
     var tabs = [['reno', 'Renovate'], ['deco', 'Decorate'], ['up', 'Upgrades'], ['power', 'Power-ups']];
@@ -2183,12 +2232,10 @@
       '<div class="set-row">' + ico('sun') + '<div><b>Real weather in the window</b><small id="wx-desc">' + weatherDesc() + '</small></div><button class="switch' + (s.weather.on ? ' on' : '') + '" id="sw-wx" aria-label="Real weather"></button></div>' +
       (s.weather.on ? '<button class="btn small alt" id="wx-city">' + ico('pin') + ' Change location</button>' : '') +
       (inst ? '<button class="btn small" id="btn-install">Install app on this phone</button>' : '') +
-      '<div class="set-row">' + ico('flask') + '<div><b>App tour</b><small>See where everything is in the app again</small></div><button class="btn small alt" id="btn-tour">Replay</button></div>' +
       (ME ? '<div class="set-row">' + ico('learn') + '<div><b>Help centre</b><small>How to play, sign-in problems, coins and the lab</small></div><button class="btn small alt" id="btn-help">Open</button></div>' +
         '<div class="set-row">' + ico('pencil') + '<div><b>Feedback centre</b><small>Report a bug or share an idea</small></div><button class="btn small alt" id="btn-feedback">Open</button></div>' : '') +
       '<div class="share-qr"><img src="icons/share-qr.svg" alt="QR code for the Orgo-Go! game" width="168" height="168"><p>Share the game to your friends!</p></div>' +
       '</div>', [{ label: 'Done' }]);
-    $('#btn-tour', m).addEventListener('click', function () { closeModal(); setTimeout(function () { tourStart(null); }, 200); });
     if (ME) { $('#btn-help', m).addEventListener('click', function () { ME.openHelp(); }); $('#btn-feedback', m).addEventListener('click', function () { ME.openFeedback(); }); }
     $('#sw-sound', m).addEventListener('click', function () { s.muted = !s.muted; save(); this.classList.toggle('on', !s.muted); sfx.pick(); });
     $('#sw-music', m).addEventListener('click', function () { s.musicOff = !s.musicOff; save(); this.classList.toggle('on', !s.musicOff); musicUpdate(); });
@@ -2656,8 +2703,8 @@
         '<div class="tv-grid four">' +
           '<div class="tv-tile">' + ico('flask') + '<b>XP & rank</b><small>Easy and up</small></div>' +
           '<div class="tv-tile">' + ico('flame') + '<b>Streak</b><small>Play every day</small></div>' +
-          '<div class="tv-tile">' + ico('star') + '<b>Today\'s Experiment</b><small>Daily twist, bonus pts</small></div>' +
-          '<div class="tv-tile">' + ico('tubes') + '<b>Plushie shelf</b><small>Clear sets to free them</small></div>' +
+          '<div class="tv-tile">' + ico('star') + '<b>Daily mission</b><small>Daily twist, +' + DAILY_BONUS + ' pts</small></div>' +
+          '<div class="tv-tile">' + ico('tubes') + '<b>Plushies</b><small>Free them, they walk in your lab</small></div>' +
         '</div>' +
         '<div class="btns" style="margin-top:14px"><button class="btn" id="tut-practice">Try a practice round</button></div>';
     })() }
@@ -2668,6 +2715,13 @@
       var gb = el('<div class="card tut-guided" id="tut-guided"><div class="tg-ico">' + BEE_MINI.replace('width="40" height="40"', 'width="56" height="56"') + '</div><div><b>Guided tutorial round</b><p>Play a real board while I show you what to do, step by step.</p></div><button class="btn small" id="btn-tut-round">Start</button></div>');
       var stk = $('#tut-card').parentNode; stk.insertBefore(gb, stk.firstChild);
       $('#btn-tut-round').addEventListener('click', tutStart);
+      /* PROTOTYPE: the full app tour lives here too, as step 1 before the guided round */
+      var tb = el('<div class="card tut-guided tut-tour" id="tut-tour"><div class="tg-ico"><svg viewBox="4 8 92 92" width="56" height="56" aria-hidden="true">' + Plush.plush(guidePlush()) + '</svg></div>' +
+        '<div><b>App tour</b><p>A quick walk around the home screen: what each button does and where to find things.</p></div><button class="btn small" id="btn-tut-tour">Start</button></div>');
+      stk.insertBefore(tb, gb);
+      stk.insertBefore(el('<div class="tut-start-h">Start here</div>'), tb);
+      stk.insertBefore(el('<div class="tut-start-h">The rules</div>'), $('#tut-card'));
+      $('#btn-tut-tour').addEventListener('click', function () { sfx.pick(); tourStart(null); });
     }
     var s = TUT[tutIdx];
     $('#tut-card').innerHTML = '<h3>' + s.t + '</h3>' + s.h;
@@ -2890,10 +2944,10 @@
       { target: null, dim: true, btn: 'Show me around', text: '<b>Welcome to Orgo-Go!</b><br>Here\'s a quick look at where everything is.' },
       { target: '#snapcard', text: '<b>Orgo-Snap!</b><br>Find chemistry in everyday things at home: snap a photo and discover the compound inside.' },
       { target: '#drawcard', text: '<b>Draw It!</b><br>Draw structures and get them marked. Stuck? <b>Guided</b> shows you step by step.' },
-      { target: '#sec-play .play-card', text: '<b>The main game</b><br>Match cards of the same class of compound to clear the board. Start with <b>Beginner</b>.' },
-      { target: '#sec-collection .shelf-card', text: '<b>Plushie shelf</b><br>Clear a class\'s set 3 times in games to free its plushie.' },
-      { target: '#lab-chip', scroll: 'top', text: lab },
-      { target: function () { return $('#tabbar'); }, place: 'above', text: '<b>Down here</b><br>Tutorial, Notes & memory tricks, Battle, Ranks and Settings (you can replay this tour there).' },
+      { target: '#sec-play', text: '<b>The main game</b><br>Match cards of the same class of compound to clear the board. Tap <b>Beginner ▾</b> to change the mode.' },
+      { target: '#btn-plush', text: '<b>Plushies</b><br>Clear a class\'s set 3 times in games to free its plushie. Freed plushies walk around in your lab.' },
+      { target: '#lb-lab', scroll: 'top', text: lab + '<br>Tap <b>anywhere on the lab</b> to go in.' },
+      { target: function () { return $('#tabbar'); }, place: 'above', text: '<b>Down here</b><br>Tutorial, Notes & memory tricks, Battle, Ranks and Settings. You can replay this tour from <b>Tutorial</b>.' },
       { target: null, dim: true, last: true, skip: false, text: '<b>Let\'s warm up!</b><br>Before your first game: snap something from home, draw it, then play a board with it. About 5 minutes.' }
     ];
   }
@@ -3982,7 +4036,7 @@
     var extra = '', before = rankInfo(s.xp), xp = 0;
     if (won && ui.daily && s.daily.done !== dayKey()) {
       G.score += DAILY_BONUS; s.daily.done = dayKey();
-      extra += '<div class="badge-new">Today\'s Experiment done · +' + DAILY_BONUS + ' bonus</div>';
+      extra += '<div class="badge-new">Daily mission done · +' + DAILY_BONUS + ' bonus</div>';
     }
     xp = G.setsCleared * 10 + (won ? WIN_XP[mode] : 0) + (won && ui.daily ? 25 : 0) + G.qRight * 5 + (ui.boss && ui.boss.bonus != null ? 20 : 0);
     if (ui.boss && ui.boss.bonus != null) extra = '<div class="badge-new">Boss beaten: ' + ui.boss.name + ' · +' + ui.boss.bonus + '</div>' + extra;

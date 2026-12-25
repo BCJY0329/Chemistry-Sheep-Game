@@ -72,35 +72,33 @@
   </script>
   <!-- ============ HOME ============ -->
   <section id="screen-home" class="screen page-screen active">
-    <div class="scroll">
-      <div class="scene-band home-band">
-        <div class="scene" id="home-scene"></div>
-        <div class="home-title"><h1>Orgo-Go!</h1><p>SK025 Chemistry Lab</p></div>
-        <button class="lab-chip" id="lab-chip" data-go="lab" aria-label="Open my lab"></button>
-      </div>
-      <div class="stack" id="home-stack">
-        <div class="layout-pick" id="layout-pick"></div>
-        <div id="home-feature"></div>
+    <div class="scroll lobby" id="lobby">
+      <div class="lobby-in">
+        <div class="lb-head">
+        <div class="lb-title"><h1>Orgo-Go!</h1><p>SK025 Chemistry Lab</p>
+          <svg class="atom" viewBox="0 0 80 80" fill="none" stroke="#2E5544" stroke-width="2.4" aria-hidden="true"><ellipse cx="40" cy="40" rx="34" ry="13" transform="rotate(-30 40 40)"/><ellipse cx="40" cy="40" rx="34" ry="13" transform="rotate(40 40 40)"/><circle cx="40" cy="40" r="5" fill="#2E5544" stroke="none"/><circle cx="66" cy="28" r="4" fill="#D9A43A" stroke="none"/></svg></div>
         <div class="card labid" id="labid"></div>
-        <div id="sec-today"><div class="sec-head">Today</div>
-        <div class="card daily" id="daily"></div></div>
-        <div id="sec-play"><div class="sec-head">Play</div>
-        <div class="card play-card">
-          <div class="seg" id="mode-seg" role="tablist" aria-label="Difficulty"></div>
-          <p class="mode-note" id="mode-note"></p>
-          <button class="btn-main" id="btn-play"></button>
-        </div></div>
-        <div id="sec-more"><div class="sec-head" id="more-head">More ways to learn</div>
-        <div class="duo">
-          <div class="card snapcard" id="snapcard"></div>
-          <div class="card snapcard drawcard" id="drawcard"></div>
-        </div></div>
-        <div id="sec-collection"><div class="sec-head">Collection</div>
-        <div class="card shelf-card">
-          <div class="card-head"><h3>Plushie shelf</h3><span id="shelf-count"></span></div>
-          <div class="shelf" id="shelf"></div>
-          <p class="small-note">Clear a set to collect its series. Clear it 3 times to fill the tube. Tap a tube to revise it.</p>
-        </div></div>
+        </div>
+        <div class="lb-lab" id="lb-lab" role="button" tabindex="0" aria-label="Open my lab">
+          <div class="scene" id="home-scene"></div>
+          <div class="lb-fest" id="lb-fest" aria-hidden="true"></div>
+          <div class="lb-rail">
+            <button class="lb-tile" id="btn-daily" aria-label="Daily mission"></button>
+            <button class="lb-tile" id="btn-plush" aria-label="Plushies"></button>
+            <button class="lb-tile" data-go="records" aria-label="Ranks"></button>
+          </div>
+          <div class="lb-bench" id="lb-bench"></div>
+        </div>
+        <div class="lb-floor">
+        <div class="lb-cards">
+          <button class="lb-card snap" id="snapcard"></button>
+          <button class="lb-card draw" id="drawcard"></button>
+          <div class="lb-card go play-card" id="sec-play">
+            <button class="go-main" id="btn-play"></button>
+            <button class="go-mode" id="btn-mode" aria-label="Choose difficulty"></button>
+          </div>
+        </div>
+        </div>
       </div>
     </div>
   </section>
@@ -153,7 +151,7 @@
   <!-- ============ ORGO-SNAP! ============ -->
   <section id="screen-snap" class="screen page-screen">
     <div class="scroll">
-      <div class="scene-band page-band"><div class="scene"></div><div class="page-title"><h2>Orgo-Snap!</h2><p>Find the chemistry in your home</p></div></div>
+      <div class="scene-band page-band"><div class="scene"></div><button class="page-back" data-back aria-label="Back"></button><div class="page-title"><h2>Orgo-Snap!</h2><p>Find the chemistry in your home</p></div></div>
       <div class="stack" id="snap-body"></div>
     </div>
   </section>
@@ -161,7 +159,7 @@
   <!-- ============ DRAW IT! ============ -->
   <section id="screen-draw" class="screen page-screen">
     <div class="scroll">
-      <div class="scene-band page-band"><div class="scene"></div><div class="page-title"><h2>Draw It!</h2><p>Draw the structure · get it marked</p></div></div>
+      <div class="scene-band page-band"><div class="scene"></div><button class="page-back" data-back aria-label="Back"></button><div class="page-title"><h2>Draw It!</h2><p>Draw the structure · get it marked</p></div></div>
       <div class="stack" id="draw-body"></div>
     </div>
   </section>
@@ -169,7 +167,7 @@
   <!-- ============ BATTLE ============ -->
   <section id="screen-battle" class="screen page-screen">
     <div class="scroll">
-      <div class="scene-band page-band"><div class="scene"></div><div class="page-title"><h2>Battle</h2><p>1 vs 1 · same board · fastest wins</p></div></div>
+      <div class="scene-band page-band"><div class="scene"></div><button class="page-back" data-back aria-label="Back"></button><div class="page-title"><h2>Battle</h2><p>1 vs 1 · same board · fastest wins</p></div></div>
       <div class="stack" id="battle-body"></div>
     </div>
   </section>
@@ -177,7 +175,7 @@
   <!-- ============ NOTES ============ -->
   <section id="screen-notes" class="screen page-screen">
     <div class="scroll">
-      <div class="scene-band page-band"><div class="scene"></div><div class="page-title"><h2>Summary notes</h2><p>All 17 classes of compound</p></div></div>
+      <div class="scene-band page-band"><div class="scene"></div><button class="page-back" data-back aria-label="Back"></button><div class="page-title"><h2>Summary notes</h2><p>All 17 classes of compound</p></div></div>
       <div class="stack wide">
         <div class="seg notes-tabs" id="notes-tabs" role="tablist" aria-label="Notes sections">
           <button role="tab" data-ntab="notes" class="on" aria-selected="true"></button>
@@ -200,7 +198,7 @@
   <!-- ============ TUTORIAL ============ -->
   <section id="screen-tutorial" class="screen page-screen">
     <div class="scroll">
-      <div class="scene-band page-band"><div class="scene"></div><div class="page-title"><h2>How to play</h2><p>Learn the rules in 6 steps</p></div></div>
+      <div class="scene-band page-band"><div class="scene"></div><button class="page-back" data-back aria-label="Back"></button><div class="page-title"><h2>How to play</h2><p>Learn the rules in 6 steps</p></div></div>
       <div class="stack">
         <div class="card tut-card" id="tut-card"></div>
         <div class="tut-nav">
@@ -215,7 +213,7 @@
   <!-- ============ RANKING ============ -->
   <section id="screen-records" class="screen page-screen">
     <div class="scroll">
-      <div class="scene-band page-band"><div class="scene"></div><div class="page-title"><h2>Ranking</h2><p>Your records and the online rankings</p></div></div>
+      <div class="scene-band page-band"><div class="scene"></div><button class="page-back" data-back aria-label="Back"></button><div class="page-title"><h2>Ranking</h2><p>Your records and the online rankings</p></div></div>
       <div class="stack"><div id="records" class="records"></div></div>
     </div>
   </section>
@@ -223,7 +221,7 @@
   <!-- ============ MY PROGRESS (check-ups + accuracy; research results for admins) ============ -->
   <section id="screen-progress" class="screen page-screen">
     <div class="scroll">
-      <div class="scene-band page-band"><div class="scene"></div><div class="page-title"><h2>My progress</h2><p>Check-ups and accuracy</p></div></div>
+      <div class="scene-band page-band"><div class="scene"></div><button class="page-back" data-back aria-label="Back"></button><div class="page-title"><h2>My progress</h2><p>Check-ups and accuracy</p></div></div>
       <div class="stack" id="progress-body"></div>
     </div>
   </section>
@@ -256,6 +254,7 @@
   <script src="js/cloud.js"></script>
   <script src="js/vision.js"></script>
   <script src="js/draw.js"></script>
+  <script src="js/festive.js"></script>
   <script src="js/plush.js"></script>
   <script src="js/lab.js"></script>
   <script src="js/labplay.js"></script>

@@ -185,7 +185,7 @@
         '<div class="ck-bar"><i style="width:' + (i / items.length * 100) + '%"></i></div>' +
         '<h2 class="ck-q">' + prompt(it) + '</h2><div class="ck-opts">' +
         it.opts.map(function (id, k) { return '<button class="ck-opt" data-k="' + k + '"><span class="fc-letter">' + 'ABCD'.charAt(k) + '</span><span>' + optHtml(it, id) + '</span></button>'; }).join('') +
-        '</div>', []);
+        '</div>', [], { noBack: true });
       m.classList.add('ck-modal');
       m.querySelectorAll('.ck-opt').forEach(function (b) {
         b.addEventListener('click', function () {
