@@ -555,43 +555,26 @@
     var s = load(), r = rankInfo(s.xp), days = streakNow();
     var pct = r.next ? Math.round((s.xp - r.from) / (r.next - r.from) * 100) : 100;
     var pfh = s.profile || {}, who = pfh.username || (C && C.user() ? firstName() : '');
-    /* PROTOTYPE: game-lobby home – a soft lab background picked at random each time the app opens */
-    var bg = $('#lobby-bg');
-    if (bg && !bg.firstChild && window.HomeBG) {
-      if (!homeTheme) { homeTheme = HomeBG.pick(s.homeTheme); s.homeTheme = homeTheme; save(); }
-      bg.innerHTML = HomeBG.svg(homeTheme); $('#lobby').setAttribute('data-theme', homeTheme);
-    }
+    /* PROTOTYPE: lobby home – your own lab fills the screen, freed plushies walk around in it; tap the lab to open it */
     $('#labid').innerHTML = '<div class="badge-ico">' + ((ME && ME.avatarHtml()) || (C && C.user() && C.user().photoURL ? '<img src="' + C.user().photoURL + '" alt="" referrerpolicy="no-referrer">' : ico('flask'))) + '</div>' +
-      '<div class="mid"><b>' + (who ? who.replace(/</g, '') + ' · ' : '') + 'Level ' + r.level + '</b><small>' + r.name + '</small>' +
-      '<div class="xpbar" title="' + (r.next ? s.xp + ' / ' + r.next + ' XP to ' + r.nextName : s.xp + ' XP · top rank!') + '"><i style="width:' + pct + '%"></i></div></div>';
-    $('#lb-streak').className = 'lb-chip lb-streak' + (days ? '' : ' off');
-    $('#lb-streak').innerHTML = ico('flame') + '<b>' + days + '</b>';
+      '<div class="mid"><div class="eyebrow">Lab ID · Level ' + r.level + (who ? ' · ' + who.replace(/</g, '') : ' · Guest') + '</div>' +
+      '<h3>' + r.name + '</h3><div class="xpbar"><i style="width:' + pct + '%"></i></div>' +
+      '<div class="xp-txt">' + (r.next ? s.xp + ' / ' + r.next + ' XP to ' + r.nextName : s.xp + ' XP · top rank!') + '</div></div>' +
+      '<div class="streak' + (days ? '' : ' off') + '" title="Days in a row you have played">' + ico('flame') + '<b>' + days + '</b><small>DAY' + (days === 1 ? '' : 'S') + '</small></div>';
+    $('#lb-lab').classList.toggle('locked', !labOpen());
+    $('#lb-lab').setAttribute('aria-label', labOpen() ? 'Open my lab' : 'My lab – unlocks at Level ' + LAB_LEVEL);
 
     var d = dailyInfo();
-    $('#btn-daily').innerHTML = '<span class="sq gold">' + LB_ICO.gift + (d.done ? '<span class="badge ok">' + ICON.check + '</span>' : '<span class="badge">+' + DAILY_BONUS + '</span>') + '</span><span class="t">Daily bonus</span>';
-    $('#btn-daily').onclick = function () { openDaily(d); };
-    $('.lb-btn[data-go="notes"]').innerHTML = '<span class="sq">' + ICON.notes + '</span><span class="t">Notes</span>';
-    $('.lb-btn[data-go="records"]').innerHTML = '<span class="sq">' + ICON.trophy + '</span><span class="t">Ranks</span>';
+    $('#btn-daily').innerHTML = LB_ICO.gift + '<span>Daily bonus</span>' + (d.done ? '<i class="badge ok">' + ICON.check + '</i>' : '<i class="badge">+' + DAILY_BONUS + '</i>');
+    $('#btn-daily').onclick = function (e) { e.stopPropagation(); openDaily(d); };
+    $('.lb-tile[data-go="records"]').innerHTML = ICON.trophy + '<span>Ranks</span>';
 
     renderSnapCard(); renderDrawCard(); renderLabChip(); homeLayout(d);
     renderModeSeg();
-    /* Plushies: freed ones stand on the bench; the full shelf (glass that cracks as you clear sets) opens from the Plushies button */
-    var seen = s.plushSeen = s.plushSeen || {}, news = 0, free = [], jars = [];
-    D.SERIES.forEach(function (sr) {
-      var c = s.mastery[sr.id] || 0, st = PL.stage(c);
-      if (st > (seen[sr.id] || 0)) news++;
-      if (st >= 4) free.push(sr.id); else jars.push({ id: sr.id, st: st, c: c });
-    });
-    jars.sort(function (x, y) { return y.c - x.c; });
-    var show5 = free.slice(-5).map(function (id) { return { id: id, st: 4 }; }).concat(jars.slice(0, Math.max(0, 5 - free.length)));
-    $('#lb-bench').innerHTML = '<div class="row">' + show5.map(function (p) {
-      var sr = SERIES_BY_ID[p.id];
-      return '<button class="lb-pl' + (p.st >= 4 ? '' : ' jar') + '" data-series="' + p.id + '" aria-label="' + sr.name + ' plushie">' +
-        (p.st >= 4 ? '<svg viewBox="4 8 92 92">' + PL.plush(p.id) + '</svg>' : PL.jar(p.id, p.st, 46)) + '</button>';
-    }).join('') + '</div><div class="ledge"></div>';
-    $('#btn-plush').innerHTML = '<span class="sq">' + LB_ICO.paw + (news ? '<span class="dot"></span>' : '') + '</span><span class="t">Plushies</span>';
+    var seen = s.plushSeen = s.plushSeen || {}, news = 0;
+    D.SERIES.forEach(function (sr) { if (PL.stage(s.mastery[sr.id] || 0) > (seen[sr.id] || 0)) news++; });
+    $('#btn-plush').innerHTML = LB_ICO.paw + '<span>Plushies</span>' + (news ? '<i class="dot"></i>' : '');
   }
-  var homeTheme = null;
   var LB_ICO = {
     gift: svgI('<rect x="3" y="9" width="18" height="12" rx="2"/><path d="M12 9v12M3 13h18M12 9c-2-4-6-4-6-1s6 1 6 1zm0 0c2-4 6-4 6-1s-6 1-6 1z"/>'),
     paw: svgI('<circle cx="6.5" cy="11" r="2"/><circle cx="17.5" cy="11" r="2"/><circle cx="10" cy="6.5" r="2"/><circle cx="14" cy="6.5" r="2"/><path d="M8 17.5c0-3 1.8-5 4-5s4 2 4 5c0 2-1.8 2.5-4 2.5s-4-.5-4-2.5z"/>'),
@@ -625,12 +608,10 @@
   /* ---------------- PROTOTYPE: two home layouts to compare ----------------
      carousel: big swipeable cards on top (Orgo-Snap! and Draw It! first), like the reference video, then Play.
      tiles: Orgo-Snap! and Draw It! as two big tiles on top, then Play.  current: the live game's layout. */
-  var LB_ART = {   // PROTOTYPE: pictures on the Orgo-Snap! and Draw It! cards
-    snap: '<svg class="art" viewBox="0 0 100 80" aria-hidden="true"><rect x="8" y="22" width="84" height="52" rx="11" fill="#2F3A33"/><rect x="30" y="12" width="30" height="14" rx="4" fill="#2F3A33"/><rect x="70" y="16" width="12" height="7" rx="2" fill="#2F3A33"/>' +
-      '<circle cx="50" cy="48" r="20" fill="#56645A" stroke="#FBF6EA" stroke-width="4"/><circle cx="50" cy="48" r="12" fill="#22302A"/><circle cx="45" cy="43" r="4" fill="#FBF6EA" opacity=".7"/><circle cx="80" cy="32" r="3.5" fill="#E9C46A"/></svg>',
-    draw: '<svg class="art" viewBox="0 0 100 80" aria-hidden="true"><g transform="rotate(-8 50 40)"><rect x="10" y="12" width="66" height="62" rx="5" fill="#FBF6EA" stroke="#2F3A33" stroke-width="2.5"/>' +
-      '<path d="M18 12v-5M28 12v-5M38 12v-5M48 12v-5M58 12v-5M68 12v-5" stroke="#2F3A33" stroke-width="2.5" stroke-linecap="round"/><path d="M18 56l10-14 12 10 10-16 12 12" fill="none" stroke="#2F3A33" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>' +
-      '<path d="M46 36v-10M50 36v-10" stroke="#C2412D" stroke-width="2.5"/></g><path d="M70 76l22-34 7 5-22 34-9 3z" fill="#E9C46A" stroke="#2F3A33" stroke-width="2.5" stroke-linejoin="round"/></svg>'
+  var LB_ART = {   // PROTOTYPE: pictures on the Orgo-Snap!, Draw It! and PLAY cards
+    snap: '<svg viewBox="0 0 64 52" aria-hidden="true"><rect x="4" y="12" width="56" height="36" rx="8" fill="#2F3A33"/><rect x="18" y="5" width="20" height="10" rx="3" fill="#2F3A33"/><circle cx="32" cy="30" r="13" fill="#5E6E64" stroke="#FBF7EC" stroke-width="3"/><circle cx="32" cy="30" r="7.5" fill="#1F2A25"/><circle cx="29" cy="27" r="2.5" fill="#FBF7EC" opacity=".75"/><circle cx="51" cy="19" r="2.6" fill="#E9C46A"/></svg>',
+    draw: '<svg viewBox="0 0 64 52" aria-hidden="true"><g transform="rotate(-7 30 26)"><rect x="8" y="6" width="40" height="42" rx="4" fill="#FBF7EC" stroke="#2F3A33" stroke-width="2.4"/><path d="M14 6V2M21 6V2M28 6V2M35 6V2M42 6V2" stroke="#2F3A33" stroke-width="2.4" stroke-linecap="round"/><path d="M14 36l7-9 7 6 7-10 7 7" fill="none" stroke="#2F3A33" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></g><path d="M44 50l14-22 5 3-14 22-6 2z" fill="#E9C46A" stroke="#2F3A33" stroke-width="2.2" stroke-linejoin="round"/></svg>',
+    play: '<svg viewBox="0 0 64 52" aria-hidden="true"><circle cx="32" cy="26" r="21" fill="#FBF7EC"/><path d="M26 15l17 11-17 11z" fill="#33507E"/></svg>'
   };
   var HC_ART = {
     snap: '<svg viewBox="0 0 120 90"><rect x="14" y="26" width="92" height="56" rx="12" fill="#1F4035"/><rect x="40" y="16" width="34" height="16" rx="5" fill="#1F4035"/><circle cx="60" cy="54" r="21" fill="#D9EBDD" stroke="#F4F5E5" stroke-width="5"/>' +
@@ -646,15 +627,24 @@
   };
   function homeLayout(d) {   // Original home layout (same as the live game): Lab ID, Today, Play, More ways to learn, Collection
   }
-  function renderModeSeg() {
+  function renderModeSeg() {   // PROTOTYPE: PLAY card with a small mode chip; tap the chip to pick a mode
     var s = load(), sel = isUnlocked(s.lastMode) ? s.lastMode : 'beginner';
-    $('#mode-seg').innerHTML = MODE_ORDER.map(function (m) {
-      var un = isUnlocked(m);
-      return '<button role="tab" data-mode="' + m + '" class="' + (m === sel ? 'on' : '') + (un ? '' : ' locked') + '">' + '<i class="ico">' + (un ? LB_ICO[MODE_ICO[m]] : ICON.lock) + '</i>' + E.MODES[m].label + '</button>';
-    }).join('');
-    $('#mode-note').innerHTML = modeNote(sel);
-    $('#btn-play').innerHTML = ico('play') + 'PLAY';
+    $('#btn-play').innerHTML = '<span class="win">' + LB_ART.play + '</span><b>PLAY</b>';
     $('#btn-play').setAttribute('aria-label', 'Play ' + E.MODES[sel].label);
+    $('#btn-mode').innerHTML = E.MODES[sel].label + ' ▾';
+  }
+  function openModePick() {
+    var s = load(), sel = isUnlocked(s.lastMode) ? s.lastMode : 'beginner';
+    var m = openModal('<h2>Choose a mode</h2><div class="mode-pick">' + MODE_ORDER.map(function (k) {
+      var un = isUnlocked(k);
+      return '<button data-mode="' + k + '" class="' + (k === sel ? 'on' : '') + (un ? '' : ' locked') + '"><i class="ico">' + (un ? LB_ICO[MODE_ICO[k]] : ICON.lock) + '</i><span><b>' + E.MODES[k].label + '</b><small>' + (un ? modeNote(k) : unlockText(k)) + '</small></span></button>';
+    }).join('') + '</div>', [{ label: 'Close', cls: 'alt' }]);
+    $('.mode-pick', m).addEventListener('click', function (e) {
+      var b = e.target.closest('[data-mode]'); if (!b) return;
+      var k = b.getAttribute('data-mode');
+      if (!isUnlocked(k)) { sfx.bad(); toast(unlockText(k)); return; }
+      load().lastMode = k; save(); renderModeSeg(); sfx.pick(); closeModal();
+    });
   }
   var MODE_ICO = { beginner: 'sprout', easy: 'star', medium: 'star', hard: 'crown', extreme: 'bolt' };
   function unlockText(m) {
@@ -667,15 +657,16 @@
     var b = s.best[m];
     return cfg.series + ' series' + (cfg.questions ? ' + ? blocks' : '') + (BOSS_MODES[m] ? ' + boss' : '') + ' · Wins ' + s.wins[m] + (b && b.time != null ? ' · Best ' + fmtTime(b.time) : '');
   }
-  $('#mode-seg').addEventListener('click', function (e) {
-    var b = e.target.closest('[data-mode]'); if (!b) return;
-    var m = b.getAttribute('data-mode');
-    if (!isUnlocked(m)) { sfx.bad(); toast(unlockText(m)); return; }
-    load().lastMode = m; save(); renderModeSeg(); sfx.pick();
-  });
+  $('#btn-mode').addEventListener('click', function () { sfx.pick(); openModePick(); });
   $('#btn-play').addEventListener('click', function () { var m = load().lastMode; startGame(isUnlocked(m) ? m : 'beginner'); });
-  $('#lb-bench').addEventListener('click', function (e) { var b = e.target.closest('[data-series]'); if (b) openJar(b.getAttribute('data-series')); });
-  $('#btn-plush').addEventListener('click', function () { sfx.pick(); openShelf(); });
+  function tapLab(e) {   // PROTOTYPE: tap anywhere on the lab to open it (locked labs show a grey lab and say when it opens)
+    if (e && e.target.closest('button')) return;
+    if (!labOpen()) { sfx.bad(); labLockedModal(); return; }
+    sfx.pick(); show('lab');
+  }
+  $('#lb-lab').addEventListener('click', tapLab);
+  $('#lb-lab').addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tapLab(e); } });
+  $('#btn-plush').addEventListener('click', function (e) { e.stopPropagation(); sfx.pick(); openShelf(); });
   function openJar(id, fromShelf) {
     var sr = SERIES_BY_ID[id], c = load().mastery[sr.id] || 0, st = PL.stage(c), an = PL.ANIMALS[sr.id];
     var next = PL.STAGES[st + 1], left = next ? next.min - c : 0;
@@ -707,7 +698,7 @@
   function snapStore() { var s = load(); s.snap = s.snap || { done: 0, points: 0, recent: [], bankHints: 0, bankShuffles: 0, tutorial: false }; return s.snap; }
   function renderSnapCard() {
     var st = snapStore();
-    $('#snapcard').innerHTML = '<span class="pill">New mission</span><b>Orgo-Snap!</b><i>Snap a real item, find its compound!</i>' + LB_ART.snap;
+    $('#snapcard').innerHTML = '<span class="win">' + LB_ART.snap + '</span><b>Orgo-Snap!</b><small>Snap a real item</small>';
     $('#snapcard').onclick = function () { show('snap'); };
   }
   function snapTutorial(then) {   // PROTOTYPE: short looping demo (Vinegar mission) so first-time players see what Orgo-Snap! does
@@ -1247,7 +1238,7 @@
   }
   function renderDrawCard() {
     var st = drawStore();
-    $('#drawcard').innerHTML = '<span class="pill">+' + DRAW_COINS + ' coins</span><b>Draw It!</b><i>Draw the molecule from its name</i>' + LB_ART.draw;
+    $('#drawcard').innerHTML = '<span class="win">' + LB_ART.draw + '</span><b>Draw It!</b><small>Draw from the name</small>';
     $('#drawcard').onclick = function () { show('draw'); };
   }
   function drawGuided() { return !!drawStore().guided; }
@@ -1973,11 +1964,7 @@
       '<div class="lab-lock-bar"><i style="width:' + li.pct + '%"></i></div><p class="small-note">Win rounds from Easy up to earn XP. Keep the coins you win – you can spend them as soon as the lab opens.</p>', [{ label: 'OK' }]);
   }
   /* --- home banner: your own lab --- */
-  function renderLabChip() {   // PROTOTYPE: the coins chip at the top opens My lab (locked until Level 3)
-    var chip = $('#lab-chip'); if (!chip) return;
-    chip.classList.toggle('locked', !labOpen());
-    chip.innerHTML = coinHtml(coinsNow()) + (labOpen() ? '' : '<span class="lk">' + ICON.lock + '</span>');
-  }
+  function renderLabChip() {}   // PROTOTYPE: the lab itself is the button now (see tapLab)
 
   /* small picture of each shop item (power-ups use their own icons) */
   var ITEM_ICO = {
@@ -2685,8 +2672,8 @@
         '<div class="tv-grid four">' +
           '<div class="tv-tile">' + ico('flask') + '<b>XP & rank</b><small>Easy and up</small></div>' +
           '<div class="tv-tile">' + ico('flame') + '<b>Streak</b><small>Play every day</small></div>' +
-          '<div class="tv-tile">' + ico('star') + '<b>Today\'s Experiment</b><small>Daily twist, bonus pts</small></div>' +
-          '<div class="tv-tile">' + ico('tubes') + '<b>Plushie shelf</b><small>Clear sets to free them</small></div>' +
+          '<div class="tv-tile">' + ico('star') + '<b>Daily bonus</b><small>Daily twist, +' + DAILY_BONUS + ' pts</small></div>' +
+          '<div class="tv-tile">' + ico('tubes') + '<b>Plushies</b><small>Free them, they walk in your lab</small></div>' +
         '</div>' +
         '<div class="btns" style="margin-top:14px"><button class="btn" id="tut-practice">Try a practice round</button></div>';
     })() }
@@ -2919,9 +2906,9 @@
       { target: null, dim: true, btn: 'Show me around', text: '<b>Welcome to Orgo-Go!</b><br>Here\'s a quick look at where everything is.' },
       { target: '#snapcard', text: '<b>Orgo-Snap!</b><br>Find chemistry in everyday things at home: snap a photo and discover the compound inside.' },
       { target: '#drawcard', text: '<b>Draw It!</b><br>Draw structures and get them marked. Stuck? <b>Guided</b> shows you step by step.' },
-      { target: '#sec-play', text: '<b>The main game</b><br>Match cards of the same class of compound to clear the board. Start with <b>Beginner</b>.' },
-      { target: '#btn-plush', text: '<b>Plushies</b><br>Clear a class\'s set 3 times in games to free its plushie. Freed plushies stand on the bench here.' },
-      { target: '#lab-chip', scroll: 'top', text: lab + '<br>Tap your <b>coins</b> up here to open it.' },
+      { target: '#sec-play', text: '<b>The main game</b><br>Match cards of the same class of compound to clear the board. Tap <b>Beginner ▾</b> to change the mode.' },
+      { target: '#btn-plush', text: '<b>Plushies</b><br>Clear a class\'s set 3 times in games to free its plushie. Freed plushies walk around in your lab.' },
+      { target: '#lb-lab', scroll: 'top', text: lab + '<br>Tap <b>anywhere on the lab</b> to go in.' },
       { target: function () { return $('#tabbar'); }, place: 'above', text: '<b>Down here</b><br>Tutorial, Notes & memory tricks, Battle, Ranks and Settings (you can replay this tour there).' },
       { target: null, dim: true, last: true, skip: false, text: '<b>Let\'s warm up!</b><br>Before your first game: snap something from home, draw it, then play a board with it. About 5 minutes.' }
     ];

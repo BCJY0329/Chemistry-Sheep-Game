@@ -12,7 +12,7 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Orgo-Go!">
-  <link rel="stylesheet" href="css/styles.css?v=p12252039">
+  <link rel="stylesheet" href="css/styles.css?v=p12260015">
 </head>
 <body>
   <!-- Loading screen: a flask fills and bubbles while the game loads (about 1.5 s each time the game opens) -->
@@ -75,7 +75,7 @@
   <script>
     /* PROTOTYPE: always run the newest version – if a newer one is online, reload into it (no old saved copy) */
     (function () {
-      var mine = 'p12252039';
+      var mine = 'p12260015';
       fetch('version.txt?t=' + Date.now(), { cache: 'no-store' }).then(function (r) { return r.ok ? r.text() : ''; }).then(function (v) {
         v = (v || '').trim();
         if (v && v !== mine && sessionStorage.getItem('pv-reload') !== v) { sessionStorage.setItem('pv-reload', v); location.replace(location.pathname + '?v=' + v + location.hash); }
@@ -85,33 +85,25 @@
   <!-- ============ HOME ============ -->
   <section id="screen-home" class="screen page-screen active">
     <div class="scroll lobby" id="lobby">
-      <div class="lobby-bg" id="lobby-bg" aria-hidden="true"></div>
       <div class="lobby-in">
-        <div class="lb-title"><h1>Orgo-Go!</h1><p>SK025 Chemistry Lab</p></div>
-        <div class="lb-row">
-          <div class="lb-box labid" id="labid"></div>
-          <button class="lb-chip" id="lab-chip" data-go="lab" aria-label="My lab and coins"></button>
-          <div class="lb-chip lb-streak" id="lb-streak" title="Days in a row you have played"></div>
-        </div>
-        <div class="lb-stage">
+        <div class="lb-title"><h1>Orgo-Go!</h1><p>SK025 Chemistry Lab</p>
+          <svg class="atom" viewBox="0 0 80 80" fill="none" stroke="#2E5544" stroke-width="2.4" aria-hidden="true"><ellipse cx="40" cy="40" rx="34" ry="13" transform="rotate(-30 40 40)"/><ellipse cx="40" cy="40" rx="34" ry="13" transform="rotate(40 40 40)"/><circle cx="40" cy="40" r="5" fill="#2E5544" stroke="none"/><circle cx="66" cy="28" r="4" fill="#D9A43A" stroke="none"/></svg></div>
+        <div class="card labid" id="labid"></div>
+        <div class="lb-lab" id="lb-lab" role="button" tabindex="0" aria-label="Open my lab">
+          <div class="scene" id="home-scene"></div>
           <div class="lb-rail">
-            <button class="lb-btn" id="btn-daily" aria-label="Daily bonus"></button>
-            <button class="lb-btn" data-go="notes" aria-label="Notes"></button>
-          </div>
-          <div class="lb-rail">
-            <button class="lb-btn" id="btn-plush" aria-label="Plushies"></button>
-            <button class="lb-btn" data-go="records" aria-label="Ranks"></button>
+            <button class="lb-tile" id="btn-daily" aria-label="Daily bonus"></button>
+            <button class="lb-tile" id="btn-plush" aria-label="Plushies"></button>
+            <button class="lb-tile" data-go="records" aria-label="Ranks"></button>
           </div>
         </div>
-        <div class="lb-bench" id="lb-bench"></div>
-        <div class="lb-feat">
-          <button class="lb-fc snap" id="snapcard"></button>
-          <button class="lb-fc draw" id="drawcard"></button>
-        </div>
-        <div class="lb-play play-card" id="sec-play">
-          <div class="seg" id="mode-seg" role="tablist" aria-label="Difficulty"></div>
-          <button class="lb-go" id="btn-play"></button>
-          <p class="mode-note" id="mode-note"></p>
+        <div class="lb-cards">
+          <button class="lb-card snap" id="snapcard"></button>
+          <button class="lb-card draw" id="drawcard"></button>
+          <div class="lb-card go play-card" id="sec-play">
+            <button class="go-main" id="btn-play"></button>
+            <button class="go-mode" id="btn-mode" aria-label="Choose difficulty"></button>
+          </div>
         </div>
       </div>
     </div>
@@ -257,25 +249,24 @@
   </div>
   <div id="toast" class="toast"></div>
 
-  <script src="js/data.js?v=p12252039"></script>
-  <script src="js/engine.js?v=p12252039"></script>
-  <script src="js/deco.js?v=p12252039"></script>
-  <script src="js/scene.js?v=p12252039"></script>
-  <script src="js/chem.js?v=p12252039"></script>
-  <script src="js/snapeco.js?v=p12252039"></script>
-  <script src="js/molview.js?v=p12252039"></script>
-  <script src="js/quiz.js?v=p12252039"></script>
-  <script src="js/cloud.js?v=p12252039"></script>
-  <script src="js/vision.js?v=p12252039"></script>
-  <script src="js/draw.js?v=p12252039"></script>
-  <script src="js/homebg.js?v=p12252039"></script>
-  <script src="js/plush.js?v=p12252039"></script>
-  <script src="js/lab.js?v=p12252039"></script>
-  <script src="js/labplay.js?v=p12252039"></script>
-  <script src="js/me.js?v=p12252039"></script>
-  <script src="js/notespics.js?v=p12252039"></script>
-  <script src="js/study.js?v=p12252039"></script>
-  <script src="js/ui.js?v=p12252039"></script>
+  <script src="js/data.js?v=p12260015"></script>
+  <script src="js/engine.js?v=p12260015"></script>
+  <script src="js/deco.js?v=p12260015"></script>
+  <script src="js/scene.js?v=p12260015"></script>
+  <script src="js/chem.js?v=p12260015"></script>
+  <script src="js/snapeco.js?v=p12260015"></script>
+  <script src="js/molview.js?v=p12260015"></script>
+  <script src="js/quiz.js?v=p12260015"></script>
+  <script src="js/cloud.js?v=p12260015"></script>
+  <script src="js/vision.js?v=p12260015"></script>
+  <script src="js/draw.js?v=p12260015"></script>
+  <script src="js/plush.js?v=p12260015"></script>
+  <script src="js/lab.js?v=p12260015"></script>
+  <script src="js/labplay.js?v=p12260015"></script>
+  <script src="js/me.js?v=p12260015"></script>
+  <script src="js/notespics.js?v=p12260015"></script>
+  <script src="js/study.js?v=p12260015"></script>
+  <script src="js/ui.js?v=p12260015"></script>
   <script>
     /* Installable app: offline support + "Install app" button (needs http/https, not a double-clicked file) */
     /* PROTOTYPE: no offline service worker, so the prototype never mixes with the live game's saved files */
