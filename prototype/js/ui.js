@@ -583,6 +583,7 @@
       '<div class="xp-txt">' + (r.next ? s.xp + ' / ' + r.next + ' XP to ' + r.nextName : s.xp + ' XP · top rank!') + '</div></div>' +
       '<div class="streak' + (days ? '' : ' off') + '" title="Days in a row you have played">' + ico('flame') + '<b>' + days + '</b><small>DAY' + (days === 1 ? '' : 'S') + '</small></div>';
     $('#lb-lab').classList.toggle('locked', !labOpen());
+    if (window.Festive) { var fk = Festive.active(), fh = fk.join(','); if ($('#lb-fest').getAttribute('data-k') !== fh) { $('#lb-fest').setAttribute('data-k', fh); $('#lb-fest').innerHTML = Festive.html(fk); } }   // PROTOTYPE: festival decorations by date
     $('#lb-lab').setAttribute('aria-label', labOpen() ? 'Open my lab' : 'My lab – unlocks at Level ' + LAB_LEVEL);
 
     var d = dailyInfo();
