@@ -2231,12 +2231,10 @@
       '<div class="set-row">' + ico('sun') + '<div><b>Real weather in the window</b><small id="wx-desc">' + weatherDesc() + '</small></div><button class="switch' + (s.weather.on ? ' on' : '') + '" id="sw-wx" aria-label="Real weather"></button></div>' +
       (s.weather.on ? '<button class="btn small alt" id="wx-city">' + ico('pin') + ' Change location</button>' : '') +
       (inst ? '<button class="btn small" id="btn-install">Install app on this phone</button>' : '') +
-      '<div class="set-row">' + ico('flask') + '<div><b>App tour</b><small>See where everything is in the app again</small></div><button class="btn small alt" id="btn-tour">Replay</button></div>' +
       (ME ? '<div class="set-row">' + ico('learn') + '<div><b>Help centre</b><small>How to play, sign-in problems, coins and the lab</small></div><button class="btn small alt" id="btn-help">Open</button></div>' +
         '<div class="set-row">' + ico('pencil') + '<div><b>Feedback centre</b><small>Report a bug or share an idea</small></div><button class="btn small alt" id="btn-feedback">Open</button></div>' : '') +
       '<div class="share-qr"><img src="icons/share-qr.svg" alt="QR code for the Orgo-Go! game" width="168" height="168"><p>Share the game to your friends!</p></div>' +
       '</div>', [{ label: 'Done' }]);
-    $('#btn-tour', m).addEventListener('click', function () { closeModal(); setTimeout(function () { tourStart(null); }, 200); });
     if (ME) { $('#btn-help', m).addEventListener('click', function () { ME.openHelp(); }); $('#btn-feedback', m).addEventListener('click', function () { ME.openFeedback(); }); }
     $('#sw-sound', m).addEventListener('click', function () { s.muted = !s.muted; save(); this.classList.toggle('on', !s.muted); sfx.pick(); });
     $('#sw-music', m).addEventListener('click', function () { s.musicOff = !s.musicOff; save(); this.classList.toggle('on', !s.musicOff); musicUpdate(); });
@@ -2948,7 +2946,7 @@
       { target: '#sec-play', text: '<b>The main game</b><br>Match cards of the same class of compound to clear the board. Tap <b>Beginner ▾</b> to change the mode.' },
       { target: '#btn-plush', text: '<b>Plushies</b><br>Clear a class\'s set 3 times in games to free its plushie. Freed plushies walk around in your lab.' },
       { target: '#lb-lab', scroll: 'top', text: lab + '<br>Tap <b>anywhere on the lab</b> to go in.' },
-      { target: function () { return $('#tabbar'); }, place: 'above', text: '<b>Down here</b><br>Tutorial, Notes & memory tricks, Battle, Ranks and Settings (you can replay this tour there).' },
+      { target: function () { return $('#tabbar'); }, place: 'above', text: '<b>Down here</b><br>Tutorial, Notes & memory tricks, Battle, Ranks and Settings. You can replay this tour from <b>Tutorial</b>.' },
       { target: null, dim: true, last: true, skip: false, text: '<b>Let\'s warm up!</b><br>Before your first game: snap something from home, draw it, then play a board with it. About 5 minutes.' }
     ];
   }
