@@ -453,6 +453,11 @@
     return w.on && w.cache && Date.now() - w.cache.t < 3 * 3600 * 1000 ? w.cache : null;
   }
   var lastSkyKey = '';
+  function SHOW_LAB() {   // PROTOTYPE: the finished lab shown on the home screen (every job fixed, every decoration, teal floor and benches)
+    var b = { fix: {}, deco: {}, up: { bench: 2, floor: 2, light: 1 } };
+    LB.RENO.forEach(function (r) { b.fix[r.id] = true; }); LB.DECO.forEach(function (r) { b.deco[r.id] = true; });
+    return b;
+  }
   function homePlush() { try { return LP ? LP.plushLayer(110) : ''; } catch (e) { return ''; } }   // LabPlay may not be ready on the very first paint
   function paintScenes() {
     var sky = S.skyFor(new Date(), weatherCache());
@@ -461,7 +466,7 @@
     scr.querySelectorAll('.scene').forEach(function (sc) {
       var W = sc.clientWidth, H = sc.clientHeight; if (!W || !H) return;
       var game = sc.id === 'game-scene', home = sc.id === 'home-scene';
-      if (home) { sc.innerHTML = LB.svg(bank(), labSky, { slice: true, sparkle: LB.renovated(bank()), extra: homePlush() }); return; }   // freed plushies walk around the home lab too
+      if (home) { sc.innerHTML = LB.svg(SHOW_LAB(), labSky, { slice: true }); return; }   // PROTOTYPE: home always shows the fully renovated lab; your own lab is inside
       var minX = 12;
       if (game) { var t = $('.g-title'); minX = Math.max(140, t.getBoundingClientRect().right - sc.getBoundingClientRect().left + 14); }
       else if (!home) minX = Math.min(W * 0.55, 230);
@@ -504,6 +509,7 @@
     setTimeout(musicUpdate, 0);   // the right track for this page / round
     current = name;
     document.body.classList.toggle('in-game', name === 'game');
+    document.body.classList.toggle('at-home', name === 'home');   // PROTOTYPE: no Play tab on the home screen itself
     document.querySelectorAll('#tabbar [data-go]').forEach(function (b) { b.classList.toggle('on', b.getAttribute('data-go') === (name === 'snap' || name === 'draw' || name === 'lab' ? 'home' : name === 'progress' ? 'records' : name)); });
     var sc = $('#screen-' + name + ' .scroll'); if (sc) sc.scrollTop = 0;
     window.scrollTo(0, 0);
@@ -574,6 +580,16 @@
     var seen = s.plushSeen = s.plushSeen || {}, news = 0;
     D.SERIES.forEach(function (sr) { if (PL.stage(s.mastery[sr.id] || 0) > (seen[sr.id] || 0)) news++; });
     $('#btn-plush').innerHTML = LB_ICO.paw + '<span>Plushies</span>' + (news ? '<i class="dot"></i>' : '');
+    /* the bench: freed plushies walk along it; ones still trapped wait in their glass */
+    var free = [], jars = [];
+    D.SERIES.forEach(function (sr) { var c = s.mastery[sr.id] || 0, st = PL.stage(c); if (st >= 4) free.push(sr.id); else jars.push({ id: sr.id, st: st, c: c }); });
+    jars.sort(function (x, y) { return y.c - x.c; });
+    var row = free.slice(-5).map(function (id) { return { id: id, st: 4 }; }).concat(jars.slice(0, Math.max(0, 5 - free.length)));
+    $('#lb-bench').innerHTML = '<div class="row">' + row.map(function (p, i) {
+      var sr = SERIES_BY_ID[p.id], walk = p.st >= 4;
+      return '<button class="lb-pl' + (walk ? ' walk' : ' jar') + '" data-series="' + p.id + '" aria-label="' + sr.name + ' plushie" style="--d:' + (5 + (i % 3) * 1.3) + 's;--dl:-' + (i * 1.7) + 's;--dx:' + (i % 2 ? -14 : 14) + 'px">' +
+        (walk ? '<span class="bob"><svg viewBox="4 8 92 92">' + PL.plush(p.id) + '</svg></span>' : PL.jar(p.id, p.st, 44)) + '</button>';
+    }).join('') + '</div><div class="slab"></div>';
   }
   var LB_ICO = {
     gift: svgI('<rect x="3" y="9" width="18" height="12" rx="2"/><path d="M12 9v12M3 13h18M12 9c-2-4-6-4-6-1s6 1 6 1zm0 0c2-4 6-4 6-1s-6 1-6 1z"/>'),
@@ -665,6 +681,7 @@
     sfx.pick(); show('lab');
   }
   $('#lb-lab').addEventListener('click', tapLab);
+  $('#lb-bench').addEventListener('click', function (e) { var b = e.target.closest('[data-series]'); if (b) { e.stopPropagation(); openJar(b.getAttribute('data-series')); } });
   $('#lb-lab').addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tapLab(e); } });
   $('#btn-plush').addEventListener('click', function (e) { e.stopPropagation(); sfx.pick(); openShelf(); });
   function openJar(id, fromShelf) {
