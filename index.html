@@ -70,7 +70,6 @@
       });
     })();
   </script>
-
   <!-- ============ HOME ============ -->
   <section id="screen-home" class="screen page-screen active">
     <div class="scroll">
@@ -79,27 +78,29 @@
         <div class="home-title"><h1>Orgo-Go!</h1><p>SK025 Chemistry Lab</p></div>
         <button class="lab-chip" id="lab-chip" data-go="lab" aria-label="Open my lab"></button>
       </div>
-      <div class="stack">
+      <div class="stack" id="home-stack">
+        <div class="layout-pick" id="layout-pick"></div>
+        <div id="home-feature"></div>
         <div class="card labid" id="labid"></div>
-        <div class="sec-head">Today</div>
-        <div class="card daily" id="daily"></div>
-        <div class="sec-head">Play</div>
+        <div id="sec-today"><div class="sec-head">Today</div>
+        <div class="card daily" id="daily"></div></div>
+        <div id="sec-play"><div class="sec-head">Play</div>
         <div class="card play-card">
           <div class="seg" id="mode-seg" role="tablist" aria-label="Difficulty"></div>
           <p class="mode-note" id="mode-note"></p>
           <button class="btn-main" id="btn-play"></button>
-        </div>
-        <div class="sec-head">More ways to learn</div>
+        </div></div>
+        <div id="sec-more"><div class="sec-head" id="more-head">More ways to learn</div>
         <div class="duo">
           <div class="card snapcard" id="snapcard"></div>
           <div class="card snapcard drawcard" id="drawcard"></div>
-        </div>
-        <div class="sec-head">Collection</div>
+        </div></div>
+        <div id="sec-collection"><div class="sec-head">Collection</div>
         <div class="card shelf-card">
           <div class="card-head"><h3>Plushie shelf</h3><span id="shelf-count"></span></div>
           <div class="shelf" id="shelf"></div>
           <p class="small-note">Clear a set to collect its series. Clear it 3 times to fill the tube. Tap a tube to revise it.</p>
-        </div>
+        </div></div>
       </div>
     </div>
   </section>
@@ -120,9 +121,13 @@
     </div>
     <div class="hud-opp hidden" id="hud-opp"></div>
     <div class="hud-q hidden" id="hud-q"></div>
-    <div class="g-board-wrap" id="board-wrap">
-      <div class="g-board" id="board"></div>
-      <div class="scroll-hint hidden" id="scroll-hint">↓ More cards below – scroll</div>
+    <div class="g-mid">
+      <div class="match-list" id="match-list" aria-label="Classes matched this round"></div>
+      <div class="g-board-wrap" id="board-wrap">
+        <div class="g-board" id="board"></div>
+        <div class="scroll-hint hidden" id="scroll-hint">↓ More cards below – scroll</div>
+      </div>
+      <div class="match-pop" id="match-pop" aria-live="polite"></div>
     </div>
     <div class="g-bottom">
       <div class="g-tray" id="tray"></div>
@@ -180,7 +185,7 @@
           <button role="tab" data-ntab="cards" aria-selected="false"></button>
         </div>
         <div class="ntab" id="ntab-notes">
-          <p class="notes-intro">Each card set is <b>Class of compound</b>, <b>Functional group</b>, <b>General formula</b> and <b>Example</b>.</p>
+          <p class="notes-intro">Each card set is <b>Class of compound</b>, <b>Functional group</b>, <b>General formula</b> and <b>Example</b>. Classes that are easy to mix up are grouped together, each with a memory trick.</p>
           <div id="notes-list" class="notes-list"></div>
         </div>
         <div class="ntab hidden" id="ntab-tricks">
@@ -245,6 +250,7 @@
   <script src="js/deco.js"></script>
   <script src="js/scene.js"></script>
   <script src="js/chem.js"></script>
+  <script src="js/snapeco.js"></script>
   <script src="js/molview.js"></script>
   <script src="js/quiz.js"></script>
   <script src="js/cloud.js"></script>

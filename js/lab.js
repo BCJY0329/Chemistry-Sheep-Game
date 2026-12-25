@@ -139,6 +139,7 @@
       s += R(336, 56, 58, 5, '#9b6a45') + '<g transform="rotate(14 340 92)">' + R(336, 88, 58, 5, '#9b6a45') + '</g>' + R(336, 150, 58, 5, '#9b6a45');
       s += L('M348 64v6M362 60v9M380 150l6 6', '#6e3f24', 1.2) + P('M350 148l8-10l6 10z', '#c9c2ae', S('#6e5a3a', 1));
     }
+    if (st.green) s += '<g class="green-plant">' + R(160, 94, 80, 4, '#c9d6d2', S('#9fbab3', 1)) + plant(greenStage(st.green), 222, 94) + '</g>';   // PROTOTYPE: grows with green points from Orgo-Snap!
     if (d.plant) s += item('plant', P('M352 34l4 16h14l4-16z', '#d07a4a', S('#8c4a25', 1.2)) + '<g class="li-leaves">' + P('M363 34q-14-14-6-26q8 10 6 26zM363 34q12-16 2-28M363 34q16-4 18-18q-14 2-18 18z', '#5fae6a', S('#3d7a46', 1)) + '</g>', pos);
     /* --- benches --- */
     var top = ['#f2f4f3', '#2f3438', '#0f7a7a'][u.bench || 0], topEdge = ['#c9cfcd', '#1b1f22', '#0a5757'][u.bench || 0];
@@ -196,6 +197,21 @@
     return '<svg class="lab-svg" viewBox="0 0 400 250" preserveAspectRatio="' + (opts.slice ? 'xMidYMid slice' : 'xMidYMid meet') + '" role="img" aria-label="' + (opts.label || 'Your lab') + '">' + s + '</svg>';
   }
 
+  /* PROTOTYPE: green points (picking the greener product in Orgo-Snap!) grow a plant on the windowsill */
+  var GREEN_STAGES = [1, 3, 6, 10, 15];   // points needed for stage 1..5
+  var GREEN_NAMES = ['', 'Seedling', 'Sprout', 'Young plant', 'Bushy plant', 'In flower'];
+  function greenStage(n) { var k = 0; GREEN_STAGES.forEach(function (t, i) { if (n >= t) k = i + 1; }); return k; }
+  function plant(stage, x, y) {   // pot base at (x, y); grows upwards
+    var s = P('M' + (x - 9) + ' ' + (y - 12) + 'h18l-3 12h-12z', '#d07a4a', S('#8c4a25', 1.1)) + R(x - 10, y - 14, 20, 3, '#b8653a');
+    var g = '#5fae6a', gs = S('#3d7a46', 0.9);
+    if (stage >= 1) s += L('M' + x + ' ' + (y - 14) + 'v-5', '#3d7a46', 1.6) + P('M' + x + ' ' + (y - 18) + 'q-6-1-7-6q6 0 7 6z', g, gs) + P('M' + x + ' ' + (y - 18) + 'q6-1 7-6q-6 0-7 6z', g, gs);
+    if (stage >= 2) s += L('M' + x + ' ' + (y - 18) + 'v-9', '#3d7a46', 1.6) + P('M' + x + ' ' + (y - 26) + 'q-8-1-10-8q8 0 10 8z', g, gs) + P('M' + x + ' ' + (y - 24) + 'q8-2 10-9q-8 1-10 9z', g, gs);
+    if (stage >= 3) s += L('M' + x + ' ' + (y - 27) + 'v-10', '#3d7a46', 1.6) + P('M' + x + ' ' + (y - 35) + 'q-10 0-13-8q10-1 13 8z', g, gs) + P('M' + x + ' ' + (y - 33) + 'q10-2 13-10q-10 0-13 10z', g, gs);
+    if (stage >= 4) s += P('M' + x + ' ' + (y - 37) + 'q-4-10 0-16q4 6 0 16z', '#6fbf78', gs) + P('M' + (x - 3) + ' ' + (y - 22) + 'q-12 2-15-4q10-4 15 4z', g, gs) + P('M' + (x + 3) + ' ' + (y - 30) + 'q12 1 15-5q-10-3-15 5z', g, gs);
+    if (stage >= 5) [[-9, -44], [8, -42], [0, -52], [-14, -30], [14, -36]].forEach(function (f) { s += C(x + f[0], y + f[1], 3.2, '#f2a7c3', S('#c2577f', 0.8)) + C(x + f[0], y + f[1], 1.2, '#ffd54a'); });
+    return s;
+  }
+  function plantSvg(stage) { return '<svg viewBox="196 34 52 64" width="78" height="96" aria-hidden="true">' + plant(stage, 222, 94) + '</svg>'; }
   function fixedCount(st) { return RENO.filter(function (r) { return (st.fix || {})[r.id]; }).length; }
   function renovated(st) { return fixedCount(st) === RENO.length; }
   /* coins = earned − everything bought (works with max-merging across devices) */
@@ -216,5 +232,5 @@
   function coins(st) { return Math.max(0, Math.floor(st.earned || 0) + giftSum(st) - priceOf(st)); }
   function owned(st, id) { return Math.max(0, ((st.buys || {})[id] || 0) - ((st.used || {})[id] || 0)); }
 
-  root.Lab = { FLOOD_CLEAN: FLOOD_CLEAN, flooded: flooded, legacyPowerSpent: legacyPowerSpent, RENO: RENO, DECO: DECO, UP: UP, POWER: POWER, COIN_RATE: COIN_RATE, svg: svg, fixedCount: fixedCount, renovated: renovated, coins: coins, owned: owned, priceOf: priceOf };
+  root.Lab = { greenStage: greenStage, plantSvg: plantSvg, GREEN_STAGES: GREEN_STAGES, GREEN_NAMES: GREEN_NAMES, FLOOD_CLEAN: FLOOD_CLEAN, flooded: flooded, legacyPowerSpent: legacyPowerSpent, RENO: RENO, DECO: DECO, UP: UP, POWER: POWER, COIN_RATE: COIN_RATE, svg: svg, fixedCount: fixedCount, renovated: renovated, coins: coins, owned: owned, priceOf: priceOf };
 })(window);

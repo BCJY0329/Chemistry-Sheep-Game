@@ -379,6 +379,7 @@
     if (opts.noHelp) { mode.undos = 0; mode.hints = 0; mode.shuffles = 0; }
     if (opts.questions != null) mode.questions = opts.questions;
     if (opts.repeats != null) mode.repeats = opts.repeats;
+    if (opts.types) mode.types = opts.types;   // PROTOTYPE: the guided tutorial uses Beginner's 3 card types
     var traySize = opts.traySize || TRAY_SIZE;
     mode.maxHeld = Math.min(mode.maxHeld, traySize - 1);
     var seed = opts.seed != null ? opts.seed : Math.floor(Math.random() * 1e9);
