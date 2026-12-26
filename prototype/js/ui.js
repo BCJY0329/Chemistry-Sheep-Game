@@ -3819,8 +3819,6 @@
       var sel = Object.keys(picked).filter(function (g) { return picked[g]; });
       var wrong = sel.filter(function (g) { return b.groups.indexOf(g) < 0; }), missing = b.groups.filter(function (g) { return sel.indexOf(g) < 0; });
       var msg = $('#boss-msg');
-      it.groups = it.groups.filter(function (g) { return g !== 'alkane'; });   // alkane is not a functional group
-    if (!sel.length && it.groups.length) { toast('Tick at least one functional group'); return; }
       if (!wrong.length && !missing.length) { win(); return; }
       wrongs++; sfx.bad();
       $('#boss-tries').textContent = (MAX_TRIES - wrongs) + '/' + MAX_TRIES;
