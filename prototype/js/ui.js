@@ -1472,6 +1472,13 @@
       return x.text ? '<div class="read-text big">' + esc(x.text).replace(/(\d+)/g, '<sub>$1</sub>') + '</div>' :
         /structural|expanded|condensed/.test(x.style || '') ? DW.svgExpanded(x.smiles, 260, 180) : DW.svg(x.smiles, 240, 150);
     }
+    /* PROTOTYPE: drop readings the AI sent back as a broken structure (nothing can be drawn), so the student gets
+       "We could not read your drawing" with the stronger AI, never an empty picture */
+    if (draw.read && draw.read.structures && !draw.read.checked && DW.ready()) {
+      draw.read.structures = draw.read.structures.filter(function (x) { if (x.text) return true; try { return !!(x.smiles && DW.svg(x.smiles, 60, 40)); } catch (e) { return false; } });
+      if (!draw.read.structures.length) draw.read.readable = false;
+      draw.read.checked = true;
+    }
     var readHtml = draw.read && draw.read.structures && draw.read.structures.length ? draw.read.structures.map(readPic).join('') : '';
     if ((draw.stage === 'confirm' || draw.stage === 'confirmNo') && draw.read) {
       var rd = draw.read, ok = rd.readable && rd.structures.length;
