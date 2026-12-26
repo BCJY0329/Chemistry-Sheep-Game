@@ -1,6 +1,14 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
+  <script>
+    /* PROTOTYPE: the prototype lives inside the real game's address, so an installed Orgo-Go! app could open it.
+       If this page is running inside the installed app, go straight to the real game. Test the prototype in a normal browser tab. */
+    (function () {
+      var app = (window.matchMedia && (matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches || matchMedia('(display-mode: minimal-ui)').matches)) || navigator.standalone === true;
+      if (app) location.replace('../');
+    })();
+  </script>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#D9EBDD">
